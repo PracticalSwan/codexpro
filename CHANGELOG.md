@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recognize Node 24 spec-reporter test counts as well as TAP; keep baseline classification conservative. Added explicit reporter regressions and diagnostic assertion evidence.
+
 - 0.35.0 candidate: added Counterfactual Test Lab (`challenge_tests`) and Offline Contract Lab (`simulate_contract`) with explicit bounded inputs, workspace-policy enforcement, deterministic evidence, and focused MCP/CLI regressions.
 - Stabilized the process shutdown regression by waiting for actual child readiness before termination; retained mandatory cleanup and exit assertions.
 - Added `codexpro labs` commands, bilingual website guidance, a fuller quick-start README, and automatic scoped maintenance/cleanup instructions. Public stable download remains 0.34.1 until a separate release.

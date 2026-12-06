@@ -37,7 +37,7 @@ function summaryCount(text: string, label: "passed" | "failed" | "skipped"): num
   const patterns = [
     new RegExp(`(?:^|\\s)(\\d+)\\s+(?:tests?\\s+)?${label}\\b`, "i"),
     new RegExp(`\\b${label}\\s*[:=]\\s*(\\d+)`, "i"),
-    new RegExp(`^#\\s+${label === "passed" ? "pass" : label === "failed" ? "fail" : "skip"}\\s+(\\d+)`, "im")
+    new RegExp(`^(?:#|\\u2139)\\s+${label === "passed" ? "pass" : label === "failed" ? "fail" : "skip(?:ped)?"}\\s+(\\d+)`, "im")
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);

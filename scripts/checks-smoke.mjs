@@ -72,6 +72,10 @@ try {
   assert.equal(timed.complete, true);
   assert.equal(timed.results.length, 1);
   assert.equal(timed.results[0].terminationReason, 'timeout');
+  for (const marker of ['#', '\u2139']) {
+    const summary = parseTestOutput('node', `${marker} pass 3\n${marker} fail 1\n${marker} skipped 2`, '');
+    assert.deepEqual([summary.passed, summary.failed, summary.skipped], [3, 1, 2], 'Node TAP/spec summary');
+  }
   const parsed = parseTestOutput(
     'generic',
     '',

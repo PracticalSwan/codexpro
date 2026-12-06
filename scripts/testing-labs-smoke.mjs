@@ -53,7 +53,7 @@ try {
     {path:'logic.mjs',old_text:'n >= 2',new_text:')'}
   ]});
   assert.notEqual(experiment.isError,true,JSON.stringify(experiment.structuredContent));
-  assert.equal(experiment.structuredContent.baseline.status,'passed');
+  assert.equal(experiment.structuredContent.baseline.status,'passed',JSON.stringify(experiment.structuredContent.baseline));
   assert.deepEqual(experiment.structuredContent.mutations.map(m=>m.status),['detected','survived','invalid','invalid']);
   assert.equal(await fs.readFile(path.join(root,'logic.mjs'),'utf8'),original);
   assert.equal(git('status','--porcelain').trim(),'');
