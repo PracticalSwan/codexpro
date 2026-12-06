@@ -36,6 +36,10 @@ The main differences are:
 - The normal workflow emphasizes diffs, `show_changes`, smoke tests, and handoff status files.
 - CodexPro keeps a strict boundary: no model proxying, account pooling, third-party Pro site scraping, quota bypassing, or OS sandbox claims.
 
+## What changed in 0.35.0?
+
+Testing Labs, unified global/project instructions, startup auto-update, safer Full Access operations, macOS support and per-command Bash transcripts. Auto is compact on normal exit 0 and expanded on failure; the MCP Bash tool accepts a `transcript` override without a restart.
+
 ## What changed in release 0.34.1?
 
 0.34.1 improves baseline-aware secret detection, larger opt-in screenshots, opt-in reconnect recovery, transcript observation and verification provenance. It simplifies the public README and includes the November 2026 upstream security dependency fixes. The existing workspace security and manual runtime-start boundaries remain unchanged.
@@ -123,10 +127,10 @@ For the full first-time setup, OpenAI tunnel/key steps, and multi-project exampl
 Install the latest tagged/stable artifact directly from GitHub Releases:
 
 ```bash
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
+npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
 ```
 
-Stable **0.34.1** includes the verified Plans 38?46 plus released Plans 47?48, 0.33.9 usability and dependency improvements, and previous Windows/tunnel fixes. The official release tarball is available on GitHub; build main only for later unreleased changes.
+Version **0.35.0** includes the earlier usability and reliability fixes plus the new testing, instruction, safety, transcript and platform features. Use the matching GitHub release archive.
 
 ```bash
 git clone https://github.com/PracticalSwan/codexpro.git
@@ -135,7 +139,7 @@ git checkout main
 npm install
 npm run build
 npm pack
-npm install -g ./codexpro-full-0.34.1.tgz
+npm install -g ./codexpro-full-0.35.0.tgz
 ```
 
 Then run setup from the repository you want ChatGPT to work on:
@@ -163,7 +167,7 @@ git pull origin main
 npm install
 npm run build
 npm pack
-npm install -g ./codexpro-full-0.34.1.tgz
+npm install -g ./codexpro-full-0.35.0.tgz
 codexpro --version
 ```
 

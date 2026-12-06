@@ -118,9 +118,9 @@ Options:
   --port <port>             Local port. Default: 8787.
   --bash <off|safe|full>    Bash mode. Default: safe.
   --no-bash                 Shortcut for --bash off.
-  --bash-transcript <compact|full>
-                             Chat transcript for bash results. Default: compact.
-                             full prints raw stdout/stderr in chat.
+  --bash-transcript <auto|compact|full>
+                             Default Bash transcript: auto (compact success, detailed failure).
+                             Each MCP Bash call can override with transcript; output remains bounded.
   --bash-runtime <auto|native-bash|wsl>
                              Windows Bash runtime. auto prefers Git for Windows and never silently uses WSL.
   --bash-executable <path>  Explicit bash.exe/wsl.exe path for the selected runtime.
@@ -1370,9 +1370,9 @@ function bashSessionOptions(args, profile = {}) {
 }
 
 function bashTranscriptOption(args, profile = {}) {
-  const value = optionValue(args, profile, 'bashTranscript', ['CODEXPRO_BASH_TRANSCRIPT'], 'compact');
-  if (value === 'compact' || value === 'full') return value;
-  throw new Error('--bash-transcript must be compact or full.');
+  const value = optionValue(args, profile, 'bashTranscript', ['CODEXPRO_BASH_TRANSCRIPT'], 'auto');
+  if (value === 'auto' || value === 'compact' || value === 'full') return value;
+  throw new Error('--bash-transcript must be auto, compact, or full.');
 }
 
 function bashRuntimeOption(args, profile = {}) {
@@ -3656,7 +3656,7 @@ function printConnectorBlock(endpoint, token, options = {}) {
   console.log(paint('bold', 'CodexPro ready'));
   if (options.root) console.log(`  Workspace  ${options.root}`);
   console.log(`  Mode       ${modeTitle}  tools=${options.toolMode ?? 'standard'}  write=${options.write ?? 'workspace'}  bash=${options.bash ?? 'safe'}`);
-  console.log(`  Transcript bash=${options.bashTranscript ?? 'compact'}`);
+  console.log(`  Transcript bash=${options.bashTranscript ?? 'auto'}`);
   if (options.codexSessions && options.codexSessions !== 'off') console.log(`  Codex      sessions=${options.codexSessions}`);
   if (options.bashSession) console.log(`  Bash       session=${options.bashSession}${options.requireBashSession ? ' required' : ''}`);
   console.log(`  Connector  ${publicHttps ? 'public HTTPS' : 'local HTTP'}`);
@@ -4073,7 +4073,7 @@ function profileFromPreference(root, args, profile, preference) {
       : {}),
     ...(token ? { token } : {}),
     ...(bash ? { bash } : {}),
-    ...(bashTranscript !== 'compact' ? { bashTranscript } : {}),
+    ...(bashTranscript !== 'auto' ? { bashTranscript } : {}),
     ...(bashRuntime !== 'auto' ? { bashRuntime } : {}),
     ...(bashExecutable ? { bashExecutable } : {}),
     ...(gitExecutable ? { gitExecutable } : {}),
@@ -4215,7 +4215,7 @@ async function runSetupWizard(argv) {
     const widgetDomain = optionValue(defaults, profile, 'widgetDomain', ['CODEXPRO_WIDGET_DOMAIN'], '');
     const toolCardsEntry = toolCardsProfileEntry(defaults, profile);
     if (bash) args.push('--bash', bash);
-    if (bashTranscript !== 'compact') args.push('--bash-transcript', bashTranscript);
+    if (bashTranscript !== 'auto') args.push('--bash-transcript', bashTranscript);
     if (codexSessions !== 'off') args.push('--codex-sessions', codexSessions);
     if (codexDir) args.push('--codex-dir', codexDir);
     const { bashSession, requireBashSession } = bashSessionOptions(defaults, profile);
@@ -4322,7 +4322,7 @@ async function runSetupWizard(argv) {
         ...(profile.tunnel === 'ngrok' && profile.ngrokConfig ? { ngrokFallbackConfig: profile.ngrokConfig } : profile.ngrokFallbackConfig ? { ngrokFallbackConfig: profile.ngrokFallbackConfig } : {}),
         ...(profileToken ? { token: profileToken } : {}),
         ...(bash ? { bash } : {}),
-        ...(bashTranscript !== 'compact' ? { bashTranscript } : {}),
+        ...(bashTranscript !== 'auto' ? { bashTranscript } : {}),
         ...(codexSessions !== 'off' ? { codexSessions } : {}),
         ...(codexDir ? { codexDir } : {}),
         ...(bashSession ? { bashSession } : {}),
@@ -4390,7 +4390,7 @@ function printProfile(root, profile) {
     labelValue('LSP', safe.lspEnabled ? 'on' : 'off'),
     labelValue('Git push', safe.allowGitPush ? 'on' : 'off'),
     labelValue('Environment inheritance', safe.inheritEnv ? 'on' : 'off'),
-    labelValue('Bash transcript', safe.bashTranscript ?? 'compact'),
+    labelValue('Bash transcript', safe.bashTranscript ?? 'auto'),
     labelValue('Bash runtime', safe.bashRuntime ?? 'auto'),
     ...(safe.bashExecutable ? [labelValue('Bash executable', safe.bashExecutable)] : []),
     ...(safe.gitExecutable ? [labelValue('Git executable', safe.gitExecutable)] : []),
@@ -4521,7 +4521,7 @@ async function saveSettingsFromArgs(root, args, profile) {
     ...(ngrokFallbackConfig ? { ngrokFallbackConfig } : {}),
     ...(token ? { token } : {}),
     ...(bash ? { bash } : {}),
-    ...(bashTranscript !== 'compact' ? { bashTranscript } : {}),
+    ...(bashTranscript !== 'auto' ? { bashTranscript } : {}),
     ...(bashRuntime !== 'auto' ? { bashRuntime } : {}),
     ...(bashExecutable ? { bashExecutable } : {}),
     ...(gitExecutable ? { gitExecutable } : {}),

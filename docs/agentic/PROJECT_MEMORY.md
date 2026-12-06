@@ -22,6 +22,8 @@ Last verified: 2026-12-07 (Asia/Bangkok)
 
 - Plan 54 candidate: Full Access direct-command accident guard, live-receipt scratch allocation and ownership-validated cleanup, Testing Lab integration, capability-aware MCP routing. Local focused build/guard/scratch/labs smokes passed; no arbitrary-subprocess sandbox or guaranteed model selection is claimed. Plan 55 candidate: canonical fixture paths, POSIX process inventory compatibility and real macOS ARM64/Intel hosted lanes; hosted platform status remains unverified until CI completes.
 
+- Plan 56: Bash transcript defaults to auto; optional per-command `transcript` overrides presentation only, with effective/requested modes returned and original bounded redacted output preserved. No new tool or execution path. Prior candidate 6a9c089 passed full local release gate and all four hosted CI lanes (run 47700645049); release must reverify final transcript changes.
+
 ## Product boundary
 
 CodexPro Full is a local MCP bridge for explicitly allowed development workspaces. It is not a hosted SaaS, model proxy, quota/account pool, approval bypass, generic remote desktop, autonomous model loop, or default cloud source/prompt store.

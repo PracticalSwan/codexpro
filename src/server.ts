@@ -12,7 +12,7 @@ import { CheckpointStore } from "./checkpoints/store.js";
 import { createMutationCheckpoint, finalizeMutationCheckpoint, restoreCheckpoint } from "./checkpoints/ops.js";
 import { runHooks } from "./hooks/runner.js";
 import { z } from "zod";
-import type { CodexProConfig } from "./config.js";
+import type { BashTranscriptMode, CodexProConfig } from "./config.js";
 import { CODEXPRO_PACKAGE_NAME, CODEXPRO_VERSION } from "./packageIdentity.js";
 import { buildIdentity } from "./buildIdentity.js";
 import { classifyExecutionHint, executionHintPublic } from "./executionGuidance.js";
@@ -96,9 +96,14 @@ function countTextLines(value: string | undefined): number {
   return value.split(/\r?\n/).filter((line) => line.length > 0).length;
 }
 
-function bashTextResult(config: CodexProConfig, result: Awaited<ReturnType<typeof runBash>>): string {
-  if (config.bashTranscript === "full") {
-    return `# Bash\n\n\`\`\`bash\n$ ${result.command}\n\`\`\`\n\nCWD: ${result.cwd}\nExit: ${result.exitCode}${result.signal ? ` (${result.signal})` : ""}\nDuration: ${result.durationMs} ms\n\n## stdout\n\n\`\`\`text\n${result.stdout || ""}\n\`\`\`\n\n## stderr\n\n\`\`\`text\n${result.stderr || ""}\n\`\`\``;
+function effectiveBashTranscript(mode: BashTranscriptMode, result: Awaited<ReturnType<typeof runBash>>): "compact" | "full" {
+  if (mode !== "auto") return mode;
+  return result.exitCode === 0 && !result.signal && result.terminationReason === "normal" ? "compact" : "full";
+}
+
+function bashTextResult(mode: "compact" | "full", result: Awaited<ReturnType<typeof runBash>>): string {
+  if (mode === "full") {
+    return `# Bash\n\n\`\`\`bash\n$ ${result.command}\n\`\`\`\n\nCWD: ${result.cwd}\nExit: ${result.exitCode}${result.signal ? ` (${result.signal})` : ""}\nDuration: ${result.durationMs} ms\nTermination: ${result.terminationReason}${result.truncated ? " (output truncated)" : ""}\n\n## stdout\n\n\`\`\`text\n${result.stdout || ""}\n\`\`\`\n\n## stderr\n\n\`\`\`text\n${result.stderr || ""}\n\`\`\``;
   }
 
   const stdoutLines = countTextLines(result.stdout);
@@ -111,9 +116,10 @@ function bashTextResult(config: CodexProConfig, result: Awaited<ReturnType<typeo
     `CWD: ${result.cwd}`,
     `Exit: ${result.exitCode}${result.signal ? ` (${result.signal})` : ""}`,
     `Duration: ${result.durationMs} ms`,
+    `Termination: ${result.terminationReason}${result.truncated ? " (output truncated)" : ""}`,
     `Output: stdout ${stdoutLines} line${stdoutLines === 1 ? "" : "s"}, stderr ${stderrLines} line${stderrLines === 1 ? "" : "s"}.`,
     "",
-    "Raw stdout/stderr are available in the structured tool result. Start with `--bash-transcript full` to print raw output in chat."
+    "Raw stdout/stderr are available in the structured tool result. Inspect this result rather than rerunning. For future commands, set transcript: full to include detailed output in chat."
   ].join("\n");
 }
 
@@ -4052,6 +4058,7 @@ export function createCodexProServer(
       inputSchema: {
         workspace_id: z.string().optional().describe("Workspace id from open_workspace. Omit to use the workspace selected for this MCP session."),
         command: z.string().describe("Command to run."),
+        transcript: z.enum(["auto", "compact", "full"]).optional().describe("Per-command output presentation override, without changing the workspace default: auto expands failed or abnormally terminated commands; compact always summarizes; full includes retained stdout/stderr. Omit to use the configured default (auto by default). Choose full when successful command output itself is diagnostic evidence; inspect existing structured output before repeating a command."),
         session_id: z.string().optional().describe(config.requireBashSession && config.bashSessionId ? `Required bash session id for this server: ${config.bashSessionId}.` : "Optional bash session id. If configured on the server, a provided value must match it."),
         cwd: z.string().optional().describe("Working directory relative to workspace root. Default: ."),
         timeout_ms: z
@@ -4080,8 +4087,10 @@ export function createCodexProServer(
       );
       if (execution.replayed || !execution.result) return textResult("# Bash\n\nOperation " + execution.receipt.id + " already " + execution.receipt.state + "; command not repeated.", { operation: execution.receipt, replayed: true });
       const result = execution.result;
-      const text = bashTextResult(workspaceConfig, result);
-      return textResult(text, { workspace_id: workspace.id, root: workspace.root, ...result, bash_session_id: result.bashSessionId ?? null, operation: execution.receipt });
+      const transcriptMode: BashTranscriptMode = args.transcript ?? workspaceConfig.bashTranscript;
+      const effectiveTranscript = effectiveBashTranscript(transcriptMode, result);
+      const text = bashTextResult(effectiveTranscript, result);
+      return textResult(text, { workspace_id: workspace.id, root: workspace.root, ...result, transcript_mode: transcriptMode, transcript_effective: effectiveTranscript, bash_session_id: result.bashSessionId ?? null, operation: execution.receipt });
     }
   );
 

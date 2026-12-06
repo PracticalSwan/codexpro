@@ -11,13 +11,13 @@ CodexPro Full is the `PracticalSwan/codexpro` fork. The installed command is sti
 Use the GitHub Release artifact when you want the latest tagged/stable build:
 
 ```bash
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
+npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
 codexpro --version
 ```
 
 ### Latest `main`
 
-Release **0.34.1** is published as the tagged GitHub artifact above after hosted verification. It includes Plan 47's simpler setup/status and Plan 48's complete retirement of obsolete per-tool-call deadlines. Build main only for future unreleased work; independent timeouts and manual startup remain.
+The **0.35.0** release includes Testing Labs, global instruction discovery, startup auto-update, Full Access accident guards, Auto Bash transcripts and macOS support. Build main only for later unreleased work; independent timeouts and manual startup remain.
 
 ```bash
 git clone https://github.com/PracticalSwan/codexpro.git
@@ -27,25 +27,29 @@ git pull --ff-only origin main
 npm install
 npm run build
 npm pack
-npm install -g ./codexpro-full-0.34.1.tgz
+npm install -g ./codexpro-full-0.35.0.tgz
 codexpro --version
 ```
 
-Release 0.34.1 includes the earlier 0.33.9 UI improvements and targeted security dependency updates, the ownership-safe tunnel and Windows process fixes, and deadline-feature retirement. The operator must start CodexPro manually after installation.
+Version 0.35.0 preserves the earlier usability, dependency, tunnel and process fixes. The operator must start CodexPro manually after installation.
 
 When an existing runtime uses the configured port, `codexpro doctor` reports the identity-verified running instance from that workspace as a warning rather than an unrelated conflict. Do not launch a second instance; use `codexpro status --root <workspace>` to check the current runtime.
 
 Do **not** install `codexpro@latest` from npm expecting CodexPro Full; that is the upstream distribution, not this fork.
 
-### Full Access accident prevention (0.35.0 candidate)
+### Bash transcript controls
+
+Bash uses `auto` by default: compact success and detailed failure. In ChatGPT, the Bash tool accepts `transcript: "auto"`, `"compact"` or `"full"` for a single command. Use the existing structured stdout/stderr rather than rerunning for display. The local settings page and `codexpro settings set --bash-transcript auto` configure the default for future starts. Output remains bounded and redacted.
+
+### Full Access accident prevention (0.35.0)
 
 Full mode keeps normal trusted development commands available. Selected direct destructive shell/Git commands are blocked; use guarded exact-file edits and `scratch_artifact` for task-owned temporary files. The latter requires Full host Bash and workspace-write mode. The server provides capability-aware tool-routing guidance, but model usage is not guaranteed. See [Security](SECURITY.md) and [Advanced workflows](docs/usage-workflows.md).
 
-### Instruction discovery (0.35.0 candidate)
+### Instruction discovery (0.35.0)
 
 Opening a workspace returns the selected global `AGENTS.override.md` or `AGENTS.md` from `CODEX_HOME` (default `~/.codex`), then the selected workspace-root instructions. Resolve nested guidance with `instructions_for_path` before editing. More specific project conventions refine general defaults without weakening security or authorization. Only the recognized instruction files are read outside the workspace; no generic home access is granted. Guidance is redacted and bounded, and incomplete chains are explicitly reported. Do not put secrets in instruction files.
 
-### Startup auto-update (0.35.0 candidate)
+### Startup auto-update (0.35.0)
 
 Globally npm-installed CodexPro checks for strictly newer stable GitHub releases at manual startup. It verifies SHA-256 before replacing the package, defers while any CodexPro runtime is active or cannot be safely excluded, and never restarts a service. Use `codexpro settings user-default --auto-update off` to disable updates, `on` to enable them, or `codexpro start --auto-update off` to skip a launch. Run `codexpro start` again after an installed update. Source checkouts and isolated installs are not updated. An interrupted or failed replacement may require operator inspection and recovery of its installation lock.
 
@@ -123,7 +127,7 @@ When `open_workspace` returns a `workspace_id`, keep using that ID explicitly af
 
 ## 6. Recommended: multiple ChatGPT sessions, multiple projects
 
-For most users, run **one CodexPro runtime** and allow every project you want that runtime to serve. Release 0.34.1 includes simplified local setup and the current multi-session/isolation fixes and maintenance hardening, including ownership-safe tunnel scratch cleanup. If later changes are listed under **Unreleased** in `CHANGELOG.md`, use current `main` only when you specifically need those newer changes.
+For most users, run **one CodexPro runtime** and allow every project you want that runtime to serve. Version 0.35.0 includes simplified local setup and the current multi-session/isolation fixes and maintenance hardening, including ownership-safe tunnel scratch cleanup. If later changes are listed under **Unreleased** in `CHANGELOG.md`, use current `main` only when you specifically need those newer changes.
 
 Example:
 
@@ -191,9 +195,9 @@ If you see an error that the tunnel is already active, choose one of these fixes
 1. use the existing runtime and add the second project with `--project` / `settings set --project`, or
 2. create and configure a different OpenAI tunnel ID for the second runtime.
 
-## Testing Labs (development candidate)
+## Testing Labs
 
-The 0.35.0 development build adds `codexpro labs` for counterfactual tests and offline contract fixtures. For setup, permissions and examples, see [Testing Labs](docs/testing-labs.md). These tools are not in the 0.34.1 stable download.
+Version 0.35.0 includes `codexpro labs` for counterfactual tests and offline contract fixtures. For setup, permissions and examples, see [Testing Labs](docs/testing-labs.md).
 
 ## 8. Common problems
 
@@ -245,7 +249,7 @@ git pull --ff-only origin main
 npm install
 npm run build
 npm pack
-npm install -g ./codexpro-full-0.34.1.tgz
+npm install -g ./codexpro-full-0.35.0.tgz
 codexpro --version
 codexpro doctor
 ```

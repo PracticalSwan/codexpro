@@ -597,12 +597,13 @@ try {
   const localProfile = await fetch(`${baseUrl}/admin/profile?codexpro_token=${encodeURIComponent(token)}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ tunnel: 'none' })
+    body: JSON.stringify({ tunnel: 'none', bashTranscript: 'auto' })
   });
   const localProfileJson = await localProfile.json();
   const localSavedProfile = JSON.parse(await fs.readFile(localProfileJson.profile_path, 'utf8'));
   if (
     localProfile.status !== 200 ||
+    localSavedProfile.bashTranscript !== 'auto' ||
     localSavedProfile.hostname ||
     localSavedProfile.ngrokConfig ||
     localSavedProfile.tunnelName ||

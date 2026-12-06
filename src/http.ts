@@ -61,7 +61,7 @@ function copyCommand(title: string, description: string, command: string, displa
 const TUNNELS = ["openai", "ngrok", "cloudflare", "cloudflare-named", "tailscale", "none"] as const;
 const MODES = ["agent", "handoff", "pro"] as const;
 const BASH_MODES = ["safe", "off", "full"] as const;
-const BASH_TRANSCRIPTS = ["compact", "full"] as const;
+const BASH_TRANSCRIPTS = ["auto", "compact", "full"] as const;
 const CODEX_SESSIONS = ["off", "metadata", "read"] as const;
 const WRITE_MODES = ["workspace", "handoff", "off"] as const;
 const TOOL_MODES = ["standard", "minimal", "full"] as const;
@@ -136,7 +136,7 @@ interface ProfileFormValues {
   cloudflareConfig: string;
   cloudflareTokenFile: string;
   bash: "off" | "safe" | "full";
-  bashTranscript: "compact" | "full";
+  bashTranscript: "auto" | "compact" | "full";
   codexSessions: "off" | "metadata" | "read";
   codexDir: string;
   bashSession: string;
@@ -500,7 +500,7 @@ function buildProfilePayload(config: CodexProConfig, existing: WorkspaceProfile,
     ...(existing.bashRuntime === "native-bash" || existing.bashRuntime === "wsl" ? { bashRuntime: existing.bashRuntime } : {}),
     ...(typeof existing.bashExecutable === "string" && existing.bashExecutable ? { bashExecutable: existing.bashExecutable } : {}),
     ...(typeof existing.gitExecutable === "string" && existing.gitExecutable ? { gitExecutable: existing.gitExecutable } : {}),
-    ...(next.bashTranscript !== "compact" ? { bashTranscript: next.bashTranscript } : {}),
+    bashTranscript: next.bashTranscript,
     ...(next.codexSessions !== "off" ? { codexSessions: next.codexSessions } : {}),
     ...(next.codexDir ? { codexDir: next.codexDir } : {}),
     ...(next.bashSession ? { bashSession: next.bashSession } : {}),
@@ -646,7 +646,7 @@ function onboardingPage(config: CodexProConfig): string {
     copyCommand("Require explicit bash target", "Restart so bash calls must include this matching session_id.", `codexpro start --root ${rootArg} --bash-session ${sessionArg} --require-bash-session`),
     copyCommand("Show Codex session list", "Restart with read-only local Codex session metadata in full tool mode.", `codexpro start --root ${rootArg} --tool-mode full --codex-sessions metadata`),
     copyCommand("Read Codex transcripts", "Restart with bounded local transcript reads from Codex JSONL history.", `codexpro start --root ${rootArg} --tool-mode full --codex-sessions read`),
-    copyCommand("Use full bash transcript", "Restart with the raw stdout/stderr transcript instead of compact tool cards.", `codexpro start --root ${rootArg} --bash-transcript full`)
+    copyCommand("Set full bash transcript default", "For one command, set transcript: full without restarting. This launch option changes the default for all Bash commands.", `codexpro start --root ${rootArg} --bash-transcript full`)
   ].join("");
   return `<!doctype html>
 <html lang="en">

@@ -2,7 +2,7 @@
 
 CodexPro Full is PracticalSwan's independently maintained CodexPro fork. It keeps the `codexpro` CLI and MCP compatibility while adding the 0.31–0.33 agentic, continuity, safety, code-intelligence, artifact, and Durable Goal features. The release package is `codexpro-full`; installing it still provides the `codexpro` CLI.
 
-**Release status:** CodexPro Full **0.34.1** is the latest tagged GitHub Release. It includes the 0.33.9 operator usability and hook fixes and removes the configurable synchronous MCP-call deadline and `tool_time_probe`. Independent command/network safety limits, approval gates, jobs, processes, batches, Goals, and default-off local-service probe remain. Cross-platform and tag-triggered release checks succeeded.
+**Release line: 0.35.0.** Includes Testing Labs, global AGENTS discovery, startup auto-update, Full Access accident guards, Auto Bash transcripts and expanded macOS support. Previous runtime ownership, permissions, bounded output, and manual startup remain.
 
 > Repository: `https://github.com/PracticalSwan/codexpro`
 > Upstream lineage: `https://github.com/rebel0789/codexpro`
@@ -16,17 +16,21 @@ Feature availability depends on the active profile. Use `server_config` and `too
 - **Recovery and observation:** optional `workspace_snapshot.include_recovery` summarizes prior operations/jobs without replay; `read_codex_session.observation` returns bounded page counts labeled transcript-only evidence.
 - **Verification provenance:** synchronous checks and structured verification jobs include Git source identity and a current-state freshness indicator, with incomplete/untracked coverage labeled unknown.
 
-## Testing Labs (0.35.0 development candidate)
+## Testing Labs (0.35.0)
 
 - **Counterfactual Test Lab:** test explicit source replacements in independent temporary snapshots, with a passing baseline, trusted existing tests, and conservative outcome classification.
 - **Offline Contract Lab:** deterministic synthetic JSON and HTTP-error scenarios from a supported JSON Schema subset or OpenAPI 3.1 JSON response. No network or persistent service.
-- Full mode; local CLI: `codexpro labs`. See [examples, safety and limits](docs/testing-labs.md). Not part of the 0.34.1 public stable artifact.
+- Full mode; local CLI: `codexpro labs`. See [examples, safety and limits](docs/testing-labs.md).
 
-## Tool routing and Full Access safety (0.35.0 candidate)
+## Tool routing and Full Access safety (0.35.0)
 
 - Mode-aware MCP instructions recommend relevant specialist inspection, verification, recovery and publication tools, not a mandatory tool quota.
 - Full Access retains unrestricted trusted program execution but rejects selected direct destructive shell/Git commands. `scratch_artifact` creates and removes only live-receipt-owned disposable directories using bounded identity-validated enumeration. See [Security](SECURITY.md) and [Advanced workflows](docs/usage-workflows.md).
-- CI includes Windows, Linux, and Apple Silicon/Intel macOS verification lanes; macOS is not advertised as fully verified until actual hosted tests pass.
+- CI covers Windows, Linux, and Apple Silicon/Intel macOS, including isolated macOS package installation. Hosted tests do not establish live authenticated tunnel behavior on a personal Mac.
+
+### Bash transcripts
+
+`auto` is the default (compact success, expanded failure). The Bash tool accepts an optional `transcript` override of `auto`, `compact`, or `full` for a single command. Retained, redacted structured stdout/stderr are available in all modes. The override does not execute a command again or change saved settings.
 
 ## Quick start
 
@@ -317,7 +321,7 @@ The executor/watch/loop commands remain local CLI features; they are not exposed
 
 ## 16. ChatGPT cards and UI
 
-Global npm installations in the 0.35.0 candidate support default-on startup auto-update. Only strictly newer stable releases from the canonical GitHub repository are eligible; SHA-256 is verified before installation. Active or uncertain runtime ownership defers replacement. Disable per user with `codexpro settings user-default --auto-update off` or skip one launch with `codexpro start --auto-update off`. No background updater or automatic service restart; after installation, start manually again.
+Global npm installations in the 0.35.0 support default-on startup auto-update. Only strictly newer stable releases from the canonical GitHub repository are eligible; SHA-256 is verified before installation. Active or uncertain runtime ownership defers replacement. Disable per user with `codexpro settings user-default --auto-update off` or skip one launch with `codexpro start --auto-update off`. No background updater or automatic service restart; after installation, start manually again.
 
 Tool cards are enabled by default for normal runtimes. Disable them if your MCP client does not render cards:
 

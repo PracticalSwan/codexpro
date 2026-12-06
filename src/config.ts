@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { DEFAULT_ANALYSIS_LIMITS, type AnalysisLimits } from "./analysis/types.js";
 export type BashMode = "off" | "safe" | "full";
-export type BashTranscriptMode = "compact" | "full";
+export type BashTranscriptMode = "auto" | "compact" | "full";
 export type BashRuntimePreference = "auto" | "native-bash" | "wsl";
 export type CodexSessionsMode = "off" | "metadata" | "read";
 export type WriteMode = "off" | "handoff" | "workspace";
@@ -277,8 +277,8 @@ function decimalFrom(value: string | undefined, fallback: number, min: number, m
   return Math.max(min, Math.min(max, parsed));
 }
 function bashTranscriptFrom(value: string | undefined): BashTranscriptMode {
-  if (value === "compact" || value === "full") return value;
-  return "compact";
+  if (value === "auto" || value === "compact" || value === "full") return value;
+  return "auto";
 }
 
 function codexSessionsFrom(value: string | undefined): CodexSessionsMode {

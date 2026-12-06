@@ -54,11 +54,11 @@
             Install the CLI, run setup inside a project, then connect ChatGPT with the OpenAI Secure MCP Tunnel ID. ChatGPT gets bounded tools for the launch project and any additional projects you explicitly allow; ngrok and other Server URL transports remain explicit fallbacks.
           </p>
           <div class="install-line" role="group" aria-label="Install command">
-            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
+            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
 codexpro setup</code>
-            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz&#10;codexpro setup">Copy</button>
+            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz&#10;codexpro setup">Copy</button>
           </div>
-          <p class="eyebrow"><strong>Stable: 0.34.1.</strong> Development candidate: 0.35.0 with Testing Labs. Start CodexPro manually after setup.</p>
+          <p class="eyebrow"><strong>Release: 0.35.0.</strong> Testing Labs, Full Access safeguards and Auto Bash transcripts. Start CodexPro manually after setup.</p>
           <div class="hero-proof" aria-label="Core capabilities">
             <span>explicit project access</span>
             <span>loopback + bearer protected</span>
@@ -120,7 +120,7 @@ codexpro setup</code>
         <div>
           <span>01</span>
           <strong>Install</strong>
-          <p>Install tagged 0.34.1 for the stable build. Use current <code>main</code> only for later verified items listed under Unreleased.</p>
+          <p>Install tagged 0.35.0. Use current <code>main</code> only for later verified items listed under Unreleased.</p>
         </div>
         <div>
           <span>02</span>
@@ -140,11 +140,11 @@ codexpro setup</code>
           <h2 id="reliability-title">Long-lived tunnel sessions recover without restarting CodexPro.</h2>
           <p>The tunnel client has its own finite transport lifetime and checks <code>/readyz</code> after startup. Command limits, durable jobs and transport recovery are independent; there is no configurable global MCP deadline.</p>
           <p>If the tunnel child exits or becomes persistently not-ready, the launcher marks transport unavailable, replaces only the tunnel-client child with bounded backoff, then returns to ready after the replacement passes its readiness check. The local MCP server, runtime generation, workspace selection, bearer boundary, and tunnel lease stay in place.</p>
-          <p>This recovery behavior is included in the 0.34.1 stable artifact.</p>
+          <p>This recovery behavior is included in the 0.35.0 release.</p>
         </div>
         <div class="value-matrix">
-          <div><small>Stable artifact</small><strong>0.34.1 from GitHub Releases</strong></div>
-          <div><small>Release line</small><strong>0.34.1 with prior continuity and tunnel fixes</strong></div>
+          <div><small>Stable artifact</small><strong>0.35.0 from GitHub Releases</strong></div>
+          <div><small>Release line</small><strong>0.35.0 with prior continuity and tunnel fixes</strong></div>
           <div><small>Recovery scope</small><strong>Restart only tunnel-client, not the local MCP runtime</strong></div>
           <div><small>Runtime truth</small><strong><code>transportState</code> is unavailable during recovery and ready only after <code>/readyz</code> succeeds</strong></div>
         </div>
@@ -250,9 +250,9 @@ codexpro setup</code>
 
       <section id="testing-labs" class="section">
         <div class="section-heading">
-          <p class="eyebrow">New in the 0.35.0 development candidate</p>
+          <p class="eyebrow">New in 0.35.0</p>
           <h2>Test the behavior, not just the happy path.</h2>
-          <p>Two bounded testing labs for Full mode. These are on the current development line, not in the 0.34.1 stable download above.</p>
+          <p>Two bounded testing labs for Full mode.</p>
           <p>Capability-aware tool guidance recommends relevant specialist workflows. Full Access accident guards block selected destructive shell/Git commands; <code>scratch_artifact</code> supports ownership-validated temporary cleanup. Not an OS sandbox.</p>
         </div>
         <div class="reference-grid">
@@ -285,7 +285,7 @@ codexpro setup</code>
             <span>1</span>
             <div>
               <strong>Install globally</strong>
-              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
+              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
 codexpro --version</code></pre>
             </div>
           </div>
@@ -446,7 +446,7 @@ cloudflared tunnel route dns codexpro codexpro.example.com</code></pre>
           <article>
             <small>Install</small>
             <h3>Install globally once</h3>
-            <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz</code></pre>
+            <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz</code></pre>
             <p>The release package is <code>codexpro-full</code> and installs the compatible <code>codexpro</code> CLI. GitHub Releases are canonical; the npm-registry package is not published yet.</p>
           </article>
           <article>
@@ -593,6 +593,7 @@ codexpro settings delete --yes</code></pre>
           <article>
             <small>Local web admin</small>
             <h3>Edit next-run profile defaults</h3>
+            <p>Bash transcript defaults to Auto: compact on success, expanded on failure. Set <code>transcript: "full"</code>, <code>"compact"</code> or <code>"auto"</code> on a single Bash tool call without restarting.</p>
             <p>The token-protected local page can save tunnel/runtime modes, Bash transcript, Codex sessions, analysis, artifact export, Durable Goals, CodeGraph/LSP settings, Git-push gating, environment inheritance, widget origin, and tunnel paths for the next <code>codexpro start</code>. Authentication tokens remain hidden.</p>
           </article>
           <article>

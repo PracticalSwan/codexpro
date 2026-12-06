@@ -1,6 +1,6 @@
 # Testing Labs
 
-Available in the 0.35.0 development candidate. Both labs require Full tool mode for MCP. Use `codexpro labs` for the equivalent local commands. Local CLI invocations honor saved mode settings and workspace policy, do not start a tunnel, and do not change profiles.
+Available in the 0.35.0. Both labs require Full tool mode for MCP. Use `codexpro labs` for the equivalent local commands. Local CLI invocations honor saved mode settings and workspace policy, do not start a tunnel, and do not change profiles.
 
 ## When agents should use the labs
 

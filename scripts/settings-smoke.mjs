@@ -347,6 +347,12 @@ run([
   '--clear-projects'
 ], env);
 const clearedProjectsProfile = await readProfile(root, home);
+if (clearedProjectsProfile.bashTranscript !== 'full') throw new Error('unrelated settings update changed transcript');
+run(['settings','set','--root',root,'--bash-transcript','auto'],env);
+const autoProfile = await readProfile(root,home);
+if ((autoProfile.bashTranscript ?? 'auto') !== 'auto' || !run(['settings','show','--root',root],env).includes('auto')) throw new Error('auto transcript setting did not persist');
+run(['settings','set','--root',root,'--bash-transcript','compact'],env);
+if ((await readProfile(root,home)).bashTranscript !== 'compact') throw new Error('explicit compact transcript preference was lost');
 if (clearedProjectsProfile.allowedRoots !== undefined) {
   throw new Error(`settings profile did not clear saved projects: ${JSON.stringify(clearedProjectsProfile)}`);
 }

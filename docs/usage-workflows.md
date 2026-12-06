@@ -57,6 +57,12 @@ Guidance is advisory: a client may not inject initialization instructions, and m
 
 Call `scratch_artifact` with `{"action":"create"}` and retain the returned `id` and `path`. Put only disposable task-owned files there. Once the task and any processes are finished, call `{"action":"preview","artifact_id":"scratch_..."}`, then `{"action":"remove","artifact_id":"scratch_..."}`. Never supply arbitrary paths, bypass a cleanup denial, or use raw recursive deletion. Live receipt ownership expires when the service restarts; abandoned paths require separate reviewed recovery. The guard is not a sandbox. See [Security](../SECURITY.md).
 
+### Bash transcript selection
+
+The default `auto` transcript is compact for normal exit 0 and expanded for nonzero exits, timeouts, signals and output-limit termination. `compact` always summarizes; `full` includes retained stdout and stderr. Every mode preserves bounded, redacted structured output. Use that existing output before considering another execution. Pass `transcript: "full"` to the Bash MCP tool when the next command's successful output matters; `transcript: "compact"` or `"auto"` also override just that call. No restart or saved-profile change is required. The result records `transcript_mode` and `transcript_effective`; replayed receipts do not re-execute or reconstruct prior output.
+
+For persistent preferences, select Auto/Compact/Full on the local settings page, or use `codexpro settings set --bash-transcript auto`. The default for new profiles is Auto.
+
 ## Core CLI
 
 ```bash
@@ -87,11 +93,11 @@ Tool cards are enabled by default. The v12 cards summarize health, tool availabi
 codexpro start --tool-cards off
 ```
 
-## Global and project instructions (0.35.0 candidate)
+## Global and project instructions (0.35.0)
 
 Workspace open returns current global guidance first, then workspace-root guidance. Global discovery uses the local operator's `CODEX_HOME` (default `~/.codex`), selecting one nonempty `AGENTS.override.md` or `AGENTS.md`. Project discovery selects one file per directory, preserving the existing lowercase and dotfile fallbacks. Before editing a nested target, call `instructions_for_path`. `codex_context` and `gather_context` share the resolver. Narrower conventions refine broad defaults; host permissions and security, privacy, authorization and data-loss safeguards remain binding. Incomplete or over-budget guidance is reported; resolve it before editing. The bounded chain uses at most 80,000 source bytes (or a lower configured read limit); smaller gather-context budgets may omit guidance and report a warning. Changes invalidate instruction-sensitive context caches. This is instruction delivery, not a semantic conflict detector or permission mechanism. The selected text is sent to the authorized MCP client, with existing secret redaction; keep secrets and unrelated personal data out of AGENTS files.
 
-## Startup auto-update (0.35.0 candidate)
+## Startup auto-update (0.35.0)
 
 The default-enabled updater checks only on a manual start of a global npm installation. It accepts strictly newer stable GitHub releases and verifies the exact archive SHA-256 sidecar (and GitHub asset digest when present). It never updates a source checkout, downgrades a candidate, or stops a running service. An active or uncertain runtime defers the update; offline checks continue with the current installation. A failed installation retains its update lock and blocks subsequent startup for inspection. After a successful installation, run start again.
 
@@ -204,7 +210,7 @@ For optional Docker-backed Bash/process execution, set `CODEXPRO_EXECUTION_BACKE
 
 ## Testing Labs (development candidate)
 
-Use `codexpro labs challenge --root .` to discover existing test checks and `codexpro labs contract --path schema.json --seed 42` for offline fixtures. Both are available via Full-mode MCP in 0.35.0 development builds. See [Testing Labs](testing-labs.md) for consent, policy, supported schemas, and examples.
+Use `codexpro labs challenge --root .` to discover existing test checks and `codexpro labs contract --path schema.json --seed 42` for offline fixtures. Both are available via Full-mode MCP in 0.35.0. See [Testing Labs](testing-labs.md) for consent, policy, supported schemas, and examples.
 
 ## Code intelligence
 

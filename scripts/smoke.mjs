@@ -1183,7 +1183,7 @@ if (!codexContext.content?.[0]?.text?.includes('Smoke Agents')) throw new Error(
 const pwdBash = await client.request('tools/call', { name: 'bash', arguments: { workspace_id: ws, command: 'pwd' } });
 const pwdBashText = pwdBash.content?.[0]?.text ?? '';
 if (!pwdBashText.includes('Exit: 0') || pwdBashText.includes('## stdout') || pwdBashText.includes('## stderr')) {
-  throw new Error(`default bash transcript should be compact: ${pwdBashText}`);
+  throw new Error(`default auto bash transcript should be compact on success: ${pwdBashText}`);
 }
 const normalizedPwd = (pwdBash.structuredContent.stdout ?? '').trim().replaceAll('\\', '/').toLowerCase();
 const expectedPwdLeaf = path.basename(tmp).toLowerCase();

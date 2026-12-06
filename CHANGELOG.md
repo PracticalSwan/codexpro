@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+## 0.35.0 (2026-12-07)
+
+- Make Bash transcripts default to `auto`: compact for successful commands, detailed retained stdout/stderr for failed or abnormally terminated commands. Optional per-call `transcript` (`auto`, `compact`, `full`) overrides presentation without restarting, rerunning or changing workspace settings. Preserve output limits, redaction and idempotent receipts.
+
 - Add capability-aware MCP routing guidance for specialist inspection, verification, recoverable mutations, authorized Git publication, diagnostics, task continuity and Testing Labs; keep routing advisory rather than forcing irrelevant calls.
 - Add default-active Full Access accident prevention for direct removal and selected destructive Git commands; add a workspace-bound `scratch_artifact` allocator/preview/remove tool with canonical identity checks and enumerated cleanup. Counterfactual Test Lab uses the same ownership-validated cleanup. No OS sandbox is claimed.
-- Canonicalize temporary test fixture paths, improve global AGENTS diagnostics, account for absolute POSIX process names in updater inventory, and add Apple Silicon and Intel macOS smoke/package CI jobs. macOS support remains subject to hosted results.
+- Canonicalize temporary test fixture paths, improve global AGENTS diagnostics, account for absolute POSIX process names in updater inventory, and add Apple Silicon and Intel macOS smoke/package CI jobs. Unix Git lookup now follows the Bash toolchain, resolving Apple Git/Homebrew Git mismatch.
 
 - Simplify local setup/status into four responsive views with clear effective capabilities, next-launch settings, accessible toggles, connection guidance, and separate diagnostics. Verify save/discard, validation, navigation and mobile layout in Chromium.
 - Make Counterfactual Test Lab inventory junction-safe on Windows using guarded traversal and Git ignore rules. Hash eligible source contents and executable permissions before/after the experiment, and report omitted paths as incomplete evidence.
@@ -16,9 +20,9 @@
 
 - Recognize Node 24 spec-reporter test counts as well as TAP; keep baseline classification conservative. Added explicit reporter regressions and diagnostic assertion evidence.
 
-- 0.35.0 candidate: added Counterfactual Test Lab (`challenge_tests`) and Offline Contract Lab (`simulate_contract`) with explicit bounded inputs, workspace-policy enforcement, deterministic evidence, and focused MCP/CLI regressions.
+- Added Counterfactual Test Lab (`challenge_tests`) and Offline Contract Lab (`simulate_contract`) with explicit bounded inputs, workspace-policy enforcement, deterministic evidence, and focused MCP/CLI regressions.
 - Stabilized the process shutdown regression by waiting for actual child readiness before termination; retained mandatory cleanup and exit assertions.
-- Added `codexpro labs` commands, bilingual website guidance, a fuller quick-start README, and automatic scoped maintenance/cleanup instructions. Public stable download remains 0.34.1 until a separate release.
+- Added `codexpro labs` commands, bilingual website guidance, a fuller quick-start README, and automatic scoped maintenance/cleanup instructions.
 
 - Updated the locked `cross-spawn` and `minimatch` dependency versions to address reported security advisories without a forced or major dependency upgrade.
 - Made activity-ledger failure summaries actionable using fixed, privacy-safe categories for known image, file, edit, process, and safety errors. Unknown failures remain generic; raw errors and arguments are not persisted. Extended the ledger regression fixture to verify classification, unchanged rejected edits, and cleanup.

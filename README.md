@@ -28,12 +28,12 @@ CodexPro is not a new AI model, a model API proxy, a quota bypass, an autonomous
 
 ## Quick start
 
-**Requirements:** Node.js 20+, Git for repository workflows, a supported Windows or Linux environment, and access to custom MCP apps in your ChatGPT plan/workspace.
+**Requirements:** Node.js 20+, Git for repository workflows, Windows, Linux or macOS (Apple Silicon or Intel), and access to custom MCP apps in your ChatGPT plan/workspace.
 
 1. Install the current public stable release:
 
    ```powershell
-   npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
+   npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
    ```
 
 2. Open a terminal in the project you want to connect:
@@ -46,7 +46,7 @@ CodexPro is not a new AI model, a model API proxy, a quota bypass, an autonomous
 
 3. In ChatGPT's custom MCP app settings, choose **Tunnel** and select or enter the OpenAI Tunnel ID from your setup. Follow the [connection guide](GETTING_STARTED.md) for account/workspace prerequisites, multi-project access and alternate transports.
 
-After initial setup, use `codexpro start` from the same project to reuse its profile. The 0.35.0 candidate returns global Codex-home AGENTS guidance first, then project guidance when opening a workspace; resolve nested guidance with `instructions_for_path` before edits. CodexPro starts only when you request it. The 0.35.0 candidate also checks for newer stable releases at manual startup, enabled by default; use `codexpro settings user-default --auto-update off` to disable it. If an update is installed, run `codexpro start` again.
+After initial setup, use `codexpro start` from the same project to reuse its profile. Version 0.35.0 returns global Codex-home AGENTS guidance first, then project guidance when opening a workspace; resolve nested guidance with `instructions_for_path` before edits. CodexPro starts only when you request it. Version 0.35.0 also checks for newer stable releases at manual startup, enabled by default; use `codexpro settings user-default --auto-update off` to disable it. If an update is installed, run `codexpro start` again.
 
 ### Choose the right access level
 
@@ -57,18 +57,20 @@ After initial setup, use `codexpro start` from the same project to reuse its pro
 
 You can allow more than one project through the same tunnel. Keep the allowed roots specific rather than granting access to your entire home directory.
 
-## Full Access guardrails (0.35.0 development candidate)
+Bash uses automatic transcripts: concise on success, detailed on failure. ChatGPT can request `transcript: "full"` (or `"compact"`/`"auto"`) per command without a restart.
+
+## Full Access guardrails (0.35.0)
 
 Full Bash keeps trusted development commands available while blocking selected direct destructive shell/Git operations. Use `scratch_artifact` for disposable task files and ownership-validated cleanup. The MCP server recommends relevant tools by capability and task; this is not a sandbox or a guarantee of model tool selection. See [Security](SECURITY.md) and [Advanced workflows](docs/usage-workflows.md).
 
-## Testing Labs (0.35.0 development candidate)
+## Testing Labs (0.35.0)
 
-Two new engineering workflows are available on the current development line, not the tagged 0.34.1 stable archive:
+Two engineering workflows are included in 0.35.0:
 
 - **Counterfactual Test Lab** — deliberately change selected source behavior in disposable copies and see whether existing tests detect the change. A passing baseline is required; invalid and inconclusive cases remain separate.
 - **Offline Contract Lab** — generate repeatable JSON fixtures and HTTP failure scenarios from supported JSON Schema and OpenAPI 3.1 JSON contracts, without calling a real provider.
 
-Run `codexpro labs` in a development build to see the commands, or ask ChatGPT to use `challenge_tests` or `simulate_contract` in Full mode. See the [Testing Labs guide](docs/testing-labs.md) for examples, access requirements and limits.
+Run `codexpro labs` to see the commands, or ask ChatGPT to use `challenge_tests` or `simulate_contract` in Full mode. See the [Testing Labs guide](docs/testing-labs.md) for examples, access requirements and limits.
 
 ## Everyday commands
 
