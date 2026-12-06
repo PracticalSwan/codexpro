@@ -2574,7 +2574,7 @@ export function createCodexProServer(
                 check("bash policy", pwd.exitCode === 0 ? "pass" : "warn", "safe bash allowed pwd and blocked environment expansion");
               }
             } else {
-              check("bash policy", pwd.exitCode === 0 ? "pass" : "fail", "full bash active; CodexPro safe-command restrictions are disabled for this trusted local workspace");
+              check("bash policy", pwd.exitCode === 0 ? "pass" : "fail", "full bash active; narrow Full Access accident guard enabled; arbitrary scripts remain trusted local execution");
             }
           }
         } catch (error) {

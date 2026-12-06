@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import type { CodexProConfig } from "./config.js";
-import { resolveBashRuntime } from "./bashOps.js";
+import { makeRestrictedBashEnv, resolveBashRuntime } from "./bashOps.js";
 import type { Workspace } from "./guard.js";
 import { CodexProError, PathGuard } from "./guard.js";
 import { redactSensitiveText } from "./redact.js";
@@ -33,9 +33,15 @@ function resolveGitExecutable(config?: CodexProConfig): string | null {
       }
     } catch {}
   }
+  // On Unix, use the same login Bash and environment as the Bash tool. A
+  // different login shell can reorder PATH (notably Apple Git vs Homebrew Git).
+  const unixBash = process.platform !== "win32" && config ? resolveBashRuntime(config) : undefined;
   const lookup = process.platform === "win32"
     ? spawnSync("where.exe", ["git"], { encoding: "utf8", windowsHide: true })
-    : spawnSync("/bin/sh", ["-lc", "command -v git"], { encoding: "utf8" });
+    : spawnSync(unixBash?.executable ?? "/bin/bash", ["-lc", "command -v git"], {
+        encoding: "utf8", timeout: 2_000,
+        env: config ? makeRestrictedBashEnv(config) : process.env
+      });
   if (lookup.error || lookup.status !== 0) return null;
   return String(lookup.stdout ?? "").split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? null;
 }
