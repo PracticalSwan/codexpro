@@ -62,14 +62,13 @@ function addUnit(state: ContextBatchPrivate, unit: Omit<StoredUnit, "bytes">, te
 }
 async function rebuildSections(input: {
   config: CodexProConfig; guard: PathGuard; workspace: Workspace; targetPath: string;
-  units: StoredUnit[]; status: string; commitsText: string;
+  units: StoredUnit[]; status: string; commitsText: string; instructions: Awaited<ReturnType<typeof instructionsForPath>>;
 }): Promise<GatheredContextSection[]> {
   const sections: GatheredContextSection[] = [];
   for (const unit of input.units) {
     try {
       if (unit.kind === "instructions") {
-        const instructions = await instructionsForPath(input.config, input.guard, input.workspace, input.targetPath);
-        sections.push(sectionFrom(unit, instructions.text));
+        sections.push(sectionFrom(unit, input.instructions.text));
       } else if (unit.kind === "git") sections.push(sectionFrom(unit, input.status));
       else if (unit.kind === "commits") sections.push(sectionFrom(unit, input.commitsText));
       else if (unit.path) {
@@ -102,7 +101,8 @@ export async function gatherContextResumable(input: {
   const commits = input.includeRecentChanges === false ? [] : gitRecentCommits(input.config, input.workspace, 5);
   const commitsText = commits.map((commit) => `${commit.shortSha} ${commit.subject}`).join("\n");
   const providerFingerprint = createHash("sha256").update(providerEvidence.providers.join(",")).update("\0").update(providerEvidence.warnings.join("\0")).digest("hex").slice(0, 16);
-  const sourceFingerprint = createHash("sha256").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.shortSha ?? "no-head").update("\0").update(providerFingerprint).digest("hex");
+  const instructions = await instructionsForPath(input.config, input.guard, input.workspace, targetPath);
+  const sourceFingerprint = createHash("sha256").update(instructions.fingerprint).update("\0").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.shortSha ?? "no-head").update("\0").update(providerFingerprint).digest("hex");
   const requestHash = requestFingerprint({ strategy, targetPath, targetSymbol: input.targetSymbol, changedPaths, includeTests: input.includeTests !== false, includeRecentChanges: input.includeRecentChanges !== false, maxBytes, targetTokens: input.targetTokens });
   const cacheKey = requestHash.slice(0, 24);
   if (!input.continuationToken) {
@@ -144,8 +144,7 @@ export async function gatherContextResumable(input: {
 
   while (state.phase !== "done") {
     if (state.phase === "instructions") {
-      const instructions = await instructionsForPath(input.config, input.guard, input.workspace, targetPath);
-      const item = { path: instructions.sources[0] ?? "AGENTS.md", kind: "instructions" as const, score: 1000, reasons: ["applicable project instructions"], bytes: 0 };
+      const item = { path: instructions.sources[0] ?? "AGENTS.md", kind: "instructions" as const, score: 1000, reasons: ["applicable global and project instructions"], bytes: 0 };
       addUnit(state, { kind: "instructions", source: instructions.sources.join(", ") || "none", item }, instructions.text);
       state.phase = "target";
       await checkpoint();
@@ -199,7 +198,7 @@ export async function gatherContextResumable(input: {
   }
   const complete = state.phase === "done";
   if (complete && batch.state !== "completed") batch = await input.store.markState(batch.id, "completed");
-  const sections = await rebuildSections({ config: input.config, guard: input.guard, workspace: input.workspace, targetPath, units: state.units, status, commitsText });
+  const sections = await rebuildSections({ config: input.config, guard: input.guard, workspace: input.workspace, targetPath, units: state.units, status, commitsText, instructions });
   const selectedItems = state.units.flatMap((unit) => unit.item ? [unit.item] : []);
   const bytes = maxBytes - state.remainingBytes;
   const result: GatheredContextV2 = {
@@ -211,7 +210,7 @@ export async function gatherContextResumable(input: {
     estimatedTokens: Math.ceil(bytes / 4),
     ...(input.targetTokens ? { targetTokens: Math.max(1, Math.floor(input.targetTokens)) } : {}),
     cache: { hit: false, key: cacheKey, fingerprint: sourceFingerprint },
-    ...(providerEvidence.warnings.length ? { warnings: providerEvidence.warnings } : {})
+    ...((providerEvidence.warnings.length || !instructions.complete || Buffer.byteLength(instructions.text, "utf8") > maxBytes) ? { warnings: [...providerEvidence.warnings, ...instructions.warnings, ...(Buffer.byteLength(instructions.text, "utf8") > maxBytes ? ["Instruction context truncated; use instructions_for_path before edits."] : [])] } : {})
   };
   if (complete) input.cache?.set(cacheKey, sourceFingerprint, result);
   return { ...result, complete, ...(complete ? {} : { continuationToken: batch.id }), batch };

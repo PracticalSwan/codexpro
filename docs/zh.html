@@ -389,8 +389,9 @@ codexpro start --tunnel none</code></pre>
           </article>
           <article>
             <small>可视卡片</small>
-            <h3>默认关闭，需要时开启</h3>
+            <h3>关键结果的紧凑卡片</h3>
             <p>默认开启 v12 MCP Apps 卡片，展示工作区、Git、改动、终端、运行诊断、验证任务、操作凭据、安全扫描和测试实验室。卡片为有界快照，read/search 保持普通聊天输出。可使用 <code>--tool-cards off</code> 关闭卡片。</p>
+            <p>打开工作区时先读取全局 Codex 主目录的 AGENTS 指令，再读取项目指令。编辑前解析适用的嵌套指令；指令不得扩大权限。</p>
             <p>全局安装默认在手动启动时检查更新的稳定发行版。使用 <code>codexpro settings user-default --auto-update off</code> 关闭自动更新。不会停止现有实例，更新后请手动再次启动。</p>
           </article>
           <article>

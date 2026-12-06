@@ -66,6 +66,10 @@ Tool cards are enabled by default. The v12 cards summarize health, tool availabi
 codexpro start --tool-cards off
 ```
 
+## Global and project instructions (0.35.0 candidate)
+
+Workspace open returns current global guidance first, then workspace-root guidance. Global discovery uses the local operator's `CODEX_HOME` (default `~/.codex`), selecting one nonempty `AGENTS.override.md` or `AGENTS.md`. Project discovery selects one file per directory, preserving the existing lowercase and dotfile fallbacks. Before editing a nested target, call `instructions_for_path`. `codex_context` and `gather_context` share the resolver. Narrower conventions refine broad defaults; host permissions and security, privacy, authorization and data-loss safeguards remain binding. Incomplete or over-budget guidance is reported; resolve it before editing. The bounded chain uses at most 80,000 source bytes (or a lower configured read limit); smaller gather-context budgets may omit guidance and report a warning. Changes invalidate instruction-sensitive context caches. This is instruction delivery, not a semantic conflict detector or permission mechanism. The selected text is sent to the authorized MCP client, with existing secret redaction; keep secrets and unrelated personal data out of AGENTS files.
+
 ## Startup auto-update (0.35.0 candidate)
 
 The default-enabled updater checks only on a manual start of a global npm installation. It accepts strictly newer stable GitHub releases and verifies the exact archive SHA-256 sidecar (and GitHub asset digest when present). It never updates a source checkout, downgrades a candidate, or stops a running service. An active or uncertain runtime defers the update; offline checks continue with the current installation. A failed installation retains its update lock and blocks subsequent startup for inspection. After a successful installation, run start again.

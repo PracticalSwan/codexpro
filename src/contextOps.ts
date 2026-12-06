@@ -118,7 +118,8 @@ export async function gatherContextV2(request: ContextRequestV2): Promise<Gather
   const status = gitStatus(request.config, request.workspace);
   const commits = request.includeRecentChanges === false ? [] : gitRecentCommits(request.config, request.workspace, 5);
   const providerFingerprint = createHash("sha256").update(providerEvidence.providers.join(",")).update("\0").update(providerEvidence.warnings.join("\0")).digest("hex").slice(0, 16);
-  const fingerprint = createHash("sha256").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.shortSha ?? "no-head").update("\0").update(providerFingerprint).digest("hex");
+  const instructions = await instructionsForPath(request.config, request.guard, request.workspace, targetPath);
+  const fingerprint = createHash("sha256").update(instructions.fingerprint).update("\0").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.shortSha ?? "no-head").update("\0").update(providerFingerprint).digest("hex");
   const key = requestKey(request, targetPath, changedPaths);
   const cached = request.cache?.get(key, fingerprint);
   if (cached) return { ...cached, cache: { hit: true, key, fingerprint } };
@@ -137,8 +138,7 @@ export async function gatherContextV2(request: ContextRequestV2): Promise<Gather
     return true;
   };
 
-  const instructions = await instructionsForPath(request.config, request.guard, request.workspace, targetPath);
-  add("instructions", instructions.sources.join(", ") || "none", instructions.text, { path: instructions.sources[0] ?? "AGENTS.md", kind: "instructions", score: 1000, reasons: ["applicable project instructions"] });
+  add("instructions", instructions.sources.join(", ") || "none", instructions.text, { path: instructions.sources[0] ?? "AGENTS.md", kind: "instructions", score: 1000, reasons: ["applicable global and project instructions"] });
   try {
     const read = await readTextFile(request.config, request.guard, request.workspace, targetPath, { maxBytes: Math.min(remaining, request.config.maxReadBytes) });
     const reasons = strategy === "symbol" && request.targetSymbol ? [`explicit target for symbol ${request.targetSymbol}`] : strategy === "change" ? ["explicit changed target"] : ["explicit requested target"];
@@ -181,7 +181,7 @@ export async function gatherContextV2(request: ContextRequestV2): Promise<Gather
     bytes, truncated: remaining <= 0 || omittedCandidates > 0, omittedCandidates,
     estimatedTokens: Math.ceil(bytes / 4), ...(request.targetTokens ? { targetTokens: Math.max(1, Math.floor(request.targetTokens)) } : {}),
     cache: { hit: false, key, fingerprint },
-    ...(providerEvidence.warnings.length ? { warnings: providerEvidence.warnings } : {})
+    ...((providerEvidence.warnings.length || !instructions.complete || Buffer.byteLength(instructions.text, "utf8") > maxBytes) ? { warnings: [...providerEvidence.warnings, ...instructions.warnings, ...(Buffer.byteLength(instructions.text, "utf8") > maxBytes ? ["Instruction context truncated; use instructions_for_path before edits."] : [])] } : {})
   };
   request.cache?.set(key, fingerprint, result);
   return result;

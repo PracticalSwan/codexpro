@@ -18,6 +18,8 @@ Last verified: 2026-12-07 (Asia/Bangkok)
 
 - Plan 52: operator-authorized startup-only stable auto-update; global npm installation only, per-user default-on preference, exact GitHub assets/checksum, runtime/installation lock, no background scheduler or automatic restart. Public stable stays separate from the development candidate. Focused regression including an actual offline npm replacement in an isolated global prefix passed. Live GitHub metadata and independent Windows process inventory checks passed; complete local release gate (build, smoke, stress, audit, package and isolated install) passed. No runtime replacement is performed by a running service.
 
+- Plan 53: shared bounded AGENTS resolver loads the operator Codex home first and workspace root/nearest target scopes next; workspace open, path instructions, Codex context and gather context share the chain. Instruction hashes invalidate cache and batch evidence. Guidance does not widen host or workspace permissions; no new MCP tool or persistent copies of global text. RED regression confirmed the missing global source; dedicated MCP regression, context continuity/cache/batch regression, real operator global-file resolution and full local release gate passed. Global replacement remains subject to exact-owner stop authorization.
+
 ## Product boundary
 
 CodexPro Full is a local MCP bridge for explicitly allowed development workspaces. It is not a hosted SaaS, model proxy, quota/account pool, approval bypass, generic remote desktop, autonomous model loop, or default cloud source/prompt store.

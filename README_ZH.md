@@ -23,6 +23,8 @@ codexpro start
 
 在项目目录中运行设置命令，在 ChatGPT 自定义 MCP 应用中选择 Tunnel，并使用相同的 OpenAI Tunnel ID。后续可在同一目录运行 `codexpro start`，自动使用已保存配置。可为一个 Tunnel 授权多个指定项目。
 
+0.35.0 候选版打开工作区时先读取全局 Codex 主目录的 AGENTS 指令，再读取项目指令。编辑前使用 `instructions_for_path` 获取嵌套指令；不得降低安全与授权约束。
+
 0.35.0 候选版默认在手动启动时检查更新的稳定发行版。使用 `codexpro settings user-default --auto-update off` 关闭自动更新，使用 `on` 恢复。更新不会停止现有运行实例；安装完成后手动再次运行 `codexpro start`。
 
 ## Testing Labs（0.35.0 开发候选版）

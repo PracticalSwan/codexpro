@@ -10,6 +10,7 @@ import { WorkspaceEventTracker } from '../dist/workspaceEvents.js';
 import { TaskStateStore } from '../dist/taskStateOps.js';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-context-continuity-'));
+process.env.CODEX_HOME = path.join(root, "isolated-codex-home");
 const taskDir = path.join(root, '.task-state');
 const keys = ['CODEXPRO_ROOT','CODEXPRO_ALLOWED_ROOTS','CODEXPRO_ALLOW_NO_HTTP_TOKEN','CODEXPRO_OPERATION_DIR'];
 const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));

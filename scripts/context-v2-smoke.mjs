@@ -11,6 +11,7 @@ import { ContextCache } from '../dist/contextCache.js';
 import { gatherContextV2, prepareSubtaskContext } from '../dist/contextOps.js';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-context-v2-'));
+process.env.CODEX_HOME = path.join(root, "isolated-codex-home");
 await fs.mkdir(path.join(root, 'src'), { recursive: true });
 await fs.mkdir(path.join(root, 'test'), { recursive: true });
 await fs.writeFile(path.join(root, 'AGENTS.md'), '# Instructions\n\nKeep changes focused.\n');

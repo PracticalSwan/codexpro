@@ -46,7 +46,7 @@ CodexPro is not a new AI model, a model API proxy, a quota bypass, an autonomous
 
 3. In ChatGPT's custom MCP app settings, choose **Tunnel** and select or enter the OpenAI Tunnel ID from your setup. Follow the [connection guide](GETTING_STARTED.md) for account/workspace prerequisites, multi-project access and alternate transports.
 
-After initial setup, use `codexpro start` from the same project to reuse its profile. CodexPro starts only when you request it. The 0.35.0 candidate also checks for newer stable releases at manual startup, enabled by default; use `codexpro settings user-default --auto-update off` to disable it. If an update is installed, run `codexpro start` again.
+After initial setup, use `codexpro start` from the same project to reuse its profile. The 0.35.0 candidate returns global Codex-home AGENTS guidance first, then project guidance when opening a workspace; resolve nested guidance with `instructions_for_path` before edits. CodexPro starts only when you request it. The 0.35.0 candidate also checks for newer stable releases at manual startup, enabled by default; use `codexpro settings user-default --auto-update off` to disable it. If an update is installed, run `codexpro start` again.
 
 ### Choose the right access level
 

@@ -391,7 +391,7 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
         const summary = '<div class="summary"><strong>Ready to work.</strong> This workspace is connected for the current conversation.</div>' +
           factRows([
             ["Root", '<span class="mono path">' + escapeHtml(rootPath) + '</span>', true],
-            ["Instructions", data.agents_loaded ? "AGENTS.md loaded" : "No AGENTS.md found"],
+            ["Instructions", data.instructions_complete === false ? "Incomplete - review warnings" : [data.global_agents_loaded ? "Global" : "", data.agents_loaded ? "Project" : ""].filter(Boolean).join(" + ") || "No AGENTS.md found"],
             ["Access", asText(data.tool_mode, "standard") + " tools · " + asText(data.write_mode, "off") + " writes"],
             ["Shell", asText(data.bash_mode, "off")]
           ]);

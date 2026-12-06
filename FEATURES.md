@@ -99,9 +99,9 @@ Search falls back to a bounded Node implementation when ripgrep is unavailable.
 | Capability | Tools | How to use it |
 | --- | --- | --- |
 | Ranked task context | `gather_context` | Give a target file/symbol and ask for only the context needed to work on it. |
-| Path instructions | `instructions_for_path` | Resolve the applicable `AGENTS.md` chain for a target path. |
+| Path instructions | `instructions_for_path` | Resolve global, root and nested `AGENTS.md` guidance for a guarded target path. |
 | Skill discovery | `codexpro_inventory`, `load_skill` | Discover/load local skills only when the task needs them. |
-| Project context bundle | `codex_context` | Get bounded project instructions, handoff state, and Git context. |
+| Project context bundle | `codex_context` | Get bounded global and project instructions, handoff state, and Git context. |
 | Pro context export | `export_pro_context` | Create a durable context bundle for a model/chat surface that cannot call MCP tools. |
 
 ## 5. Safe file mutation

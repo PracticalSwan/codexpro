@@ -78,6 +78,8 @@ Plan 48 supersedes the deadline-specific runtime behavior in historical Plans 22
 
 | 52 | P1 | Startup auto-update | [plan](../superpowers/plans/2026-12-07-startup-auto-update.md) | Implemented in 0.35.0 candidate; local full release gate passed |
 
+| 53 | P1 | Unified global and project instructions | [plan](../superpowers/plans/2026-12-07-global-instructions.md) | Implemented in 0.35.0 candidate; local full release gate passed |
+
 ## Verified implementation sequence
 
 `38 → 39 → 40 → 41 → 42 → 43 → 44 → 45 → 46`

@@ -37,9 +37,15 @@ When an existing runtime uses the configured port, `codexpro doctor` reports the
 
 Do **not** install `codexpro@latest` from npm expecting CodexPro Full; that is the upstream distribution, not this fork.
 
-### Optional per-user Local Service Probe preference (0.33.2+)
+### Instruction discovery (0.35.0 candidate)
 
-**Startup auto-update (0.35.0 candidate):** globally npm-installed CodexPro checks for strictly newer stable GitHub releases at manual startup. It verifies SHA-256 before replacing the package, defers while any CodexPro runtime is active or cannot be safely excluded, and never restarts a service. Use `codexpro settings user-default --auto-update off` to disable updates, `on` to enable them, or `codexpro start --auto-update off` to skip a launch. Run `codexpro start` again after an installed update. Source checkouts and isolated installs are not updated. An interrupted or failed replacement may require operator inspection and recovery of its installation lock.
+Opening a workspace returns the selected global `AGENTS.override.md` or `AGENTS.md` from `CODEX_HOME` (default `~/.codex`), then the selected workspace-root instructions. Resolve nested guidance with `instructions_for_path` before editing. More specific project conventions refine general defaults without weakening security or authorization. Only the recognized instruction files are read outside the workspace; no generic home access is granted. Guidance is redacted and bounded, and incomplete chains are explicitly reported. Do not put secrets in instruction files.
+
+### Startup auto-update (0.35.0 candidate)
+
+Globally npm-installed CodexPro checks for strictly newer stable GitHub releases at manual startup. It verifies SHA-256 before replacing the package, defers while any CodexPro runtime is active or cannot be safely excluded, and never restarts a service. Use `codexpro settings user-default --auto-update off` to disable updates, `on` to enable them, or `codexpro start --auto-update off` to skip a launch. Run `codexpro start` again after an installed update. Source checkouts and isolated installs are not updated. An interrupted or failed replacement may require operator inspection and recovery of its installation lock.
+
+### Optional per-user Local Service Probe preference (0.33.2+)
 
 The probe remains **off by default** in the distributed package and for every user who has not opted in. To enable it for only your own operating-system account and all workspace profiles you create later, run `codexpro settings user-default --local-service-probe on`. This saves a preference under your account's CodexPro home; it does not change the machine-wide or packaged defaults or retroactively rewrite other users' profiles. Use `codexpro settings set --local-service-probe on --tool-mode full` in each existing profile you want to enable. An individual workspace can override the user preference with `codexpro settings set --local-service-probe off`; an explicit launch flag also overrides it. To restore your account's default-off behavior for new profiles, run `codexpro settings user-default --local-service-probe off`. Changes affect the next launch; the probe is Full-mode only and restricted to explicit loopback GET/HEAD without credentials or redirects.
 

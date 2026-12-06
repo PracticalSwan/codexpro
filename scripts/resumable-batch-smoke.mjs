@@ -11,6 +11,7 @@ import { gatherContextV2 } from '../dist/contextOps.js';
 import { gatherContextResumable } from '../dist/contextBatch.js';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-batch-workspace-'));
+process.env.CODEX_HOME = path.join(root, "isolated-codex-home");
 const batchDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-batch-state-'));
 const tinyDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-batch-tiny-'));
 
