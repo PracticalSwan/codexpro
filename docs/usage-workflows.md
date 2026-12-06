@@ -265,7 +265,7 @@ effective_policy
 
 Diagnostics are designed to expose bounded health/configuration metadata without prompts, source-file contents, raw command transcripts, authentication tokens, or absolute diagnostic paths by default. Current `main` also correlates HTTP requests with bounded `X-CodexPro-Request-Id` values and counts authentication failures in the existing bounded telemetry. Set `CODEXPRO_EXPOSE_ABSOLUTE_PATHS=1` only for trusted local debugging. `server_config` reports the installed package name/version plus the current HTTP session limit/TTL. `connection_diagnostics.active_sessions` is the retained server-side MCP transport count, so recently closed clients can remain counted until explicit session deletion or idle-TTL pruning. Historical failure counters remain visible even after current connection health recovers.
 
-`activity_log` provides a bounded, sanitized per-workspace chronological ledger outside the workspace; it never stores prompts or raw tool output. The authenticated local control page can save non-secret next-run profile settings. Authentication tokens remain hidden.
+`activity_log` provides a bounded, sanitized per-workspace chronological ledger outside the workspace; it never stores prompts or raw tool output. Known tool failures have fixed categories (such as missing file, blocked path, image size or format, edit precondition mismatch, or unavailable process) without storing raw exceptions or arguments. Older records and unclassified failures retain their generic summary. The authenticated local control page can save non-secret next-run profile settings. Authentication tokens remain hidden.
 
 ## Runtime and structured evidence helpers
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Updated the locked `cross-spawn` and `minimatch` dependency versions to address reported security advisories without a forced or major dependency upgrade.
+- Made activity-ledger failure summaries actionable using fixed, privacy-safe categories for known image, file, edit, process, and safety errors. Unknown failures remain generic; raw errors and arguments are not persisted. Extended the ledger regression fixture to verify classification, unchanged rejected edits, and cleanup.
+
 ## 0.34.1 (2026-11-17)
 
 - Made secret scanning baseline-aware for guarded edits, writes, change sets, and safety preflight; added non-secret file/line/category diagnostics and safer staged patch review. New/duplicated secret values remain blocked, preexisting content is never printed, and HEAD-only matches are flagged for separate review.

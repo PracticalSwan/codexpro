@@ -1,6 +1,6 @@
 # CodexPro Project Memory
 
-Last verified: 2026-10-24 (Asia/Bangkok)
+Last verified: 2026-12-06 (Asia/Bangkok)
 
 ## Canonical workspace and identity
 
@@ -9,7 +9,7 @@ Last verified: 2026-10-24 (Asia/Bangkok)
 - Upstream: `rebel0789/codexpro`.
 - Latest fetched upstream baseline observed on 2026-10-05: `113472c6ff0a1516b6f223a43cd355abdf2e61ae`. The five upstream commits since the prior `482d003` baseline were reviewed selectively against the divergent Full fork: the applicable Windows handoff settlement, runner-owned execution-log contract, and packed-package install validation were ported without wholesale merging upstream release/version history.
 - Product identity: **CodexPro Full**. Distribution package: `codexpro-full`; installed CLI and compatibility surface remain `codexpro`.
-- Current public stable release: **v0.34.1**, tagged at `3a8652b531817c04abf110610347050f1ea3e10f`. Hosted CI passed on Ubuntu/Node 20 and Windows/Node 24 (run 44144120850); Pages and tag-triggered full Release run 44145117697 passed at the same source SHA. The official tarball and checksum sidecar match SHA-256 `6550b118d587f17ad7a90ad12a28702a5fbdb96d2762508761648ce19b607d24`; 309 packaged entries were inspected for unsafe/private paths. An isolated install verified all three CLI entrypoints and release-channel metadata. **The global installation remains v0.34.0 and its user-owned runtime is active; global upgrade requires specific stop approval.**
+- Current public stable release: **v0.34.1**, tagged at `3a8652b531817c04abf110610347050f1ea3e10f`. Hosted CI passed on Ubuntu/Node 20 and Windows/Node 24 (run 44144120850); Pages and tag-triggered full Release run 44145117697 passed at the same source SHA. The official tarball and checksum sidecar match SHA-256 `6550b118d587f17ad7a90ad12a28702a5fbdb96d2762508761648ce19b607d24`; 309 packaged entries were inspected for unsafe/private paths. An isolated install verified all three CLI entrypoints and release-channel metadata. **The global installation was verified at v0.34.1 on 2026-12-06; its user-owned runtime is active. Reinstalling a later maintenance build requires specific stop approval.**
 - Exact local/origin HEAD, runtime PIDs, and tunnel state are execution state: recover them from Git/runtime evidence at the start of each task rather than treating old values as durable memory.
 
 ## Product boundary
@@ -79,7 +79,7 @@ Research-only/watch items: future MCP protocol/Tasks/interactive-approval capabi
 
 ## Maintenance and release state
 
-- **Plan 49 / v0.34.1 released (2026-11-18 Bangkok):** Baseline-aware introduced-secret detection, opt-in 6 MB image reading, transcript observation, read-only recovery, source-bound verification and a concise public README. Full local release gate passed, dependency audit reported zero vulnerabilities, both hosted smoke platforms and the tag-triggered release passed. Windows CI fixture retries were validated with exact Node 24.22.2 before tagging. No user-owned CodexPro instance was stopped or restarted. Global installation remains deferred until explicit exact-owner stop approval.
+- **Plan 49 / v0.34.1 released (2026-11-18 Bangkok):** Baseline-aware introduced-secret detection, opt-in 6 MB image reading, transcript observation, read-only recovery, source-bound verification and a concise public README. Full local release gate passed, dependency audit reported zero vulnerabilities, both hosted smoke platforms and the tag-triggered release passed. Windows CI fixture retries were validated with exact Node 24.22.2 before tagging. No user-owned CodexPro instance was stopped or restarted. Global installation was subsequently verified at v0.34.1; later replacements remain subject to exact-owner stop approval.
 
 - **Plan 48 / official v0.34.0 milestone (2026-10-24):** Removed the per-MCP-call deadline subsystem and `tool_time_probe` while preserving operation-specific safety bounds, process ownership, access rules, jobs and Goals. A full local `npm ci` and `npm run release:check` succeeded, including smoke, stress, zero-vulnerability npm audit and package installation. GitHub Actions dispatch recovered; hosted CI (both OSes), Pages and tag-triggered Release passed for exact source SHA `7d4054e`. SHA-256 archive and sidecar, all 304 entries, source provenance and released global package passed independent checks. User-authorized scoped stop terminated only the owned CodexPro runtime; no service restart. Installation preserved 17/17 protected state hashes; 11/11 saved profiles later migrated to remove exactly two deprecated keys each, with byte-identical backups, all doctors passing and port 8787 unbound. CI cost optimization eliminates docs-only OS builds and redundant stress work. Optional GPT-6 metadata edits were skipped without real selection-failure evidence.
 - **Postrelease documentation/CLI maintenance:** Public install guides and Pages now reference v0.34.0; main-channel launcher help stable-version fallback corrected from 0.33.8 to 0.34.0. These are follow-up `main` changes; the tagged release artifact remains unchanged.

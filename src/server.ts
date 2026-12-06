@@ -1454,6 +1454,26 @@ export function createCodexProServer(
     assertWorkspaceToolPolicy(workspace, action, actionArgs);
   });
   const hookSessionStarted = new Set<string>();
+  // Persist only fixed categories, never exception messages, arguments, or private paths.
+  const activityFailureSummary = (error: unknown): string => {
+    if (error instanceof Error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") return "tool call failed: file not found";
+      if (code === "EACCES" || code === "EPERM") return "tool call failed: access denied";
+      if (error instanceof CodexProError) {
+        const message = error.message;
+        if (message.startsWith("Image is too large")) return "tool call failed: image exceeds size limit";
+        if (message.startsWith("Unsupported image format")) return "tool call failed: unsupported image format";
+        if (message.startsWith("Unknown process id:")) return "tool call failed: process unavailable";
+        if (message.startsWith("Secret-looking content is blocked:")) return "tool call failed: introduced sensitive content blocked";
+        if (message.startsWith("Path is blocked by safety rules:") || message.startsWith("Path escapes workspace root:") || message.startsWith("Path resolves outside workspace root")) return "tool call failed: path blocked";
+        if (message.startsWith("old_text was not found") || message.startsWith("old_text matched") || message.startsWith("Expected ") && message.includes(" replacements")) return "tool call failed: edit precondition mismatch";
+        if (message.startsWith("Change set is stale:") || message.startsWith("Change set precondition is stale")) return "tool call failed: stale change set";
+        if (message.startsWith("Process output cursor")) return "tool call failed: invalid output cursor";
+      }
+    }
+    return "tool call failed";
+  };
   const activityInputFor = (workspace: Workspace, name: string, args: Record<string, any>, result: any, error?: unknown) => {
     const structured = result?.structuredContent && typeof result.structuredContent === "object" ? result.structuredContent : {};
     const operationId = structured?.operation?.id ?? structured?.operation_id;
@@ -1472,7 +1492,7 @@ export function createCodexProServer(
     const status: ActivityStatus = error || result?.isError ? "error" : "ok";
     const verificationStatus = structured?.repair?.status;
     const summary = status === "error"
-      ? "tool call failed"
+      ? activityFailureSummary(error)
         : kind === "check" && verificationStatus === "not_run"
           ? "verification not run"
           : kind === "check" && structured?.complete === false
