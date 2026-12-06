@@ -84,7 +84,7 @@ Plan 48 supersedes the deadline-specific runtime behavior in historical Plans 22
 | 55 | P0 | macOS compatibility and hosted validation | [plan](../superpowers/plans/2026-12-07-macos-compatibility.md) | Released v0.35.0; all four final hosted lanes passed |
 | 56 | P1 | Per-command Bash transcript override | Auto/compact/full in existing Bash schema, CLI and saved settings; focused MCP and settings regressions | Released v0.35.0; installed MCP regression passed |
 
-| 57 | P1 | Terminal transcript and tool-card reliability | v13 data-first Bash, complete-envelope delivery, legacy rendering regressions; no cross-chat transcript state | Main candidate; stable release remains v0.35.0 |
+| 57 | P1 | Terminal transcript and tool-card reliability | v13 data-first Bash, complete-envelope delivery, legacy rendering regressions; no cross-chat transcript state | Main candidate d9f88cf installed; four CI lanes and installed MCP verified; stable release remains v0.35.0 |
 
 ## Verified implementation sequence
 
