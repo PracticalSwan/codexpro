@@ -152,4 +152,22 @@ for (const [payload,first,second] of cardCases) {
   assert.doesNotMatch(mounted.root.innerHTML, /<script>bad/);
 }
 
+// A placeholder toolOutput must not mask the canonical MCP envelope.
+const placeholder = mount({toolOutput:{},toolResponseMetadata:{call_tool_result:{structuredContent:bashPayload}}});
+assert.match(placeholder.root.innerHTML,/npm run check/);
+const partial = mount();
+partial.listeners.get("openai:set_globals")({detail:{globals:{toolOutput:{},toolResponseMetadata:{mcp_tool_result:{structuredContent:bashPayload}}}}});
+assert.match(partial.root.innerHTML,/npm run check/);
+const compact = mount({toolOutput:{...bashPayload,transcript_effective:"compact",stdout:"fixture-hidden-output"}});
+assert.match(compact.root.innerHTML,/Compact/);
+assert.doesNotMatch(compact.root.innerHTML,/fixture-hidden-output/);
+const failure = mount({toolOutput:{...bashPayload,transcript_effective:"full",exitCode:7,terminationReason:"timeout",truncated:true,stderr:"fixture-error"}});
+assert.match(failure.root.innerHTML,/timeout/);
+assert.match(failure.root.innerHTML,/truncated/);
+assert.match(failure.root.innerHTML,/fixture-error/);
+const replay = mount({toolOutput:{codexpro_tool:"bash",replayed:true,operation:{id:"op_fixture",state:"completed"}}});
+assert.match(replay.root.innerHTML,/not repeated/);
+assert.doesNotMatch(replay.root.innerHTML,/Verification needs attention/);
+const err = mount({toolOutput:{codexpro_tool:"bash",error:"fixture command rejected"}});
+assert.match(err.root.innerHTML,/fixture command rejected/);
 console.log("✓ widget smoke test passed");

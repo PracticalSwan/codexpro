@@ -1,5 +1,6 @@
-export const TOOL_CARD_URI = "ui://widget/codexpro-tool-card-v12.html";
+export const TOOL_CARD_URI = "ui://widget/codexpro-tool-card-v13.html";
 export const TOOL_CARD_LEGACY_URIS = [
+  "ui://widget/codexpro-tool-card-v12.html",
   "ui://widget/codexpro-tool-card-v11.html",
   "ui://widget/codexpro-tool-card-v10.html",
   "ui://widget/codexpro-tool-card-v9.html",
@@ -471,6 +472,12 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
       }
 
       function renderBash(data) {
+        if (data.replayed) {
+          return card("Command not repeated", asText(data.operation?.id, "Bash"), "Replay", "", '<div class="notice">The existing operation was ' + escapeHtml(asText(data.operation?.state, "recorded")) + '; the command was not repeated. Prior output is not reconstructed from its receipt.</div>');
+        }
+        if (data.error) {
+          return card("Command rejected", "Bash", "Error", "bad", '<div class="notice bad">' + escapeHtml(truncate(data.error, 9000)) + '</div>');
+        }
         const exitCode = data.exitCode ?? data.exit_code;
         const success = exitCode != null && Number(exitCode) === 0 && !data.signal && !data.error &&
           (!data.terminationReason || data.terminationReason === "normal");
@@ -480,9 +487,16 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
         const factsBlock = factRows([
           ["Directory", '<span class="mono path">' + escapeHtml(asText(data.cwd || data.root, "Workspace")) + '</span>', true],
           ["Exit", asText(exitCode, "unknown") + (data.signal ? " · " + asText(data.signal) : "")],
-          ["Duration", number(data.durationMs ?? data.duration_ms) ? number(data.durationMs ?? data.duration_ms) + " ms" : "Not reported"]
+          ["Duration", number(data.durationMs ?? data.duration_ms) ? number(data.durationMs ?? data.duration_ms) + " ms" : "Not reported"],
+          ["Termination", asText(data.terminationReason, "Not reported") + (data.truncated ? " (output truncated)" : "")],
+          ["Transcript", data.transcript_effective === "compact" ? "Compact" : "Full"]
         ]);
-        return card(title, command || "Command finished", success ? "Passed" : "Review", success ? "good" : "warn", factsBlock + codeBlock("Terminal", output, true));
+        const countLines = value => asText(value).split(String.fromCharCode(10)).filter(line => line.replaceAll(String.fromCharCode(13), "").length > 0).length;
+        const compact = data.transcript_effective === "compact";
+        const terminal = compact
+          ? '<div class="notice">stdout ' + countLines(data.stdout) + ' lines · stderr ' + countLines(data.stderr) + ' lines. Raw output remains in the structured tool result.</div>'
+          : codeBlock("Terminal", output, true) + (output.length > 9000 ? '<div class="notice">Card preview truncated; inspect the retained structured output.</div>' : "");
+        return card(title, command || "Command finished", success ? "Passed" : "Review", success ? "good" : "warn", factsBlock + terminal);
       }
 
 
@@ -662,11 +676,13 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
       applyHostTheme();
       renderPending();
       fallbackTimer = window.setTimeout(renderUnavailable, 10000);
-      renderFromHost(window.openai?.toolOutput || window.openai?.toolResponseMetadata || window.openai?.toolResult || {});
+      // Search the entire host envelope: a placeholder toolOutput object is
+      // truthy, but may not contain the result delivered in toolResponseMetadata.
+      renderFromHost(window.openai || {});
       window.addEventListener("openai:set_globals", (event) => {
         const globals = event.detail?.globals || window.openai || {};
         applyHostTheme(globals);
-        renderFromHost(globals.toolOutput || globals.toolResponseMetadata || globals.toolResult || globals);
+        renderFromHost(globals);
       });
       window.addEventListener("message", (event) => {
         if (!host || event.source !== host) return;
@@ -688,7 +704,7 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
       });
       if (host && host !== window) {
         host.postMessage({ jsonrpc: "2.0", id: 1, method: "ui/initialize",
-          params: { appInfo: { name: "CodexPro Tool Card", version: "12.0.0" },
+          params: { appInfo: { name: "CodexPro Tool Card", version: "13.0.0" },
             appCapabilities: {}, protocolVersion: "2026-01-26" } }, "*");
       }
     })();

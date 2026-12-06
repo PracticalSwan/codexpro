@@ -25,6 +25,8 @@ Last verified: 2026-12-07 (Asia/Bangkok)
 
 - Plan 56 (released in v0.35.0): Bash transcript defaults to auto; optional per-command `transcript` overrides presentation only, with effective/requested modes returned and original bounded redacted output preserved. No new tool or execution path. The final exact-commit hosted checks, release workflow, and installed MCP regression all passed. Replayed receipts do not rerun commands or reconstruct previously unretained output.
 
+- Post-v0.35.0 card maintenance (main candidate): v13 keeps Bash data-first to reduce host remounting; the widget searches the complete result envelope rather than letting an empty toolOutput mask canonical metadata. Legacy terminal rendering follows effective transcript mode and distinguishes timeout/truncation, replay, and rejection. Native ChatGPT tool grouping/retention is host-controlled; no cross-conversation buffer or new tools.
+
 ## Product boundary
 
 CodexPro Full is a local MCP bridge for explicitly allowed development workspaces. It is not a hosted SaaS, model proxy, quota/account pool, approval bypass, generic remote desktop, autonomous model loop, or default cloud source/prompt store.

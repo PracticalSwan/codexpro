@@ -5,7 +5,7 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 const scratch = await createScratch();
-const env = {...process.env, CODEXPRO_HOME:scratch.root, CODEXPRO_BASH_TRANSCRIPT:'', CODEXPRO_TOOL_CARDS:'0'};
+const env = {...process.env, CODEXPRO_HOME:scratch.root, CODEXPRO_BASH_TRANSCRIPT:'', CODEXPRO_TOOL_CARDS:'1'};
 const success = "printf 'fixture-success'";
 const failure = "printf 'fixture-stdout'; printf 'fixture-stderr' >&2; exit 7";
 async function test(defaultMode, testCases) {
@@ -18,6 +18,12 @@ async function test(defaultMode, testCases) {
     assert.equal(config.bashTranscript,defaultMode ?? 'auto');
     const bash = (await client.listTools()).tools.find(t=>t.name==='bash');
     assert.deepEqual(bash.inputSchema.properties.transcript.enum,['auto','compact','full']);
+    // Terminal calls are data-first even when rich tool cards are enabled.
+    assert.equal(config.toolCards,true);
+    assert.equal(bash._meta?.ui?.resourceUri,undefined);
+    assert.equal(bash._meta?.['openai/outputTemplate'],undefined);
+    assert.equal(bash._meta?.['openai/toolInvocation/invoking'],undefined);
+    assert.equal(bash._meta?.['openai/toolInvocation/invoked'],undefined);
     for (const [command, override, effective, code] of testCases) {
       const result = await client.callTool({name:'bash',arguments:{command,...(override?{transcript:override}:{})}});
       assert.notEqual(result.isError,true,JSON.stringify(result.structuredContent));

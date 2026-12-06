@@ -39,7 +39,7 @@ Do **not** install `codexpro@latest` from npm expecting CodexPro Full; that is t
 
 ### Bash transcript controls
 
-Bash uses `auto` by default: compact success and detailed failure. In ChatGPT, the Bash tool accepts `transcript: "auto"`, `"compact"` or `"full"` for a single command. Use the existing structured stdout/stderr rather than rerunning for display. The local settings page and `codexpro settings set --bash-transcript auto` configure the default for future starts. Output remains bounded and redacted.
+Bash uses `auto` by default: compact success and detailed failure. In ChatGPT, the Bash tool accepts `transcript: "auto"`, `"compact"` or `"full"` for a single command. Use the existing structured stdout/stderr rather than rerunning for display. On main, v13 uses ordinary MCP results for Bash even with rich cards enabled. The connected client controls activity visibility; request the relevant transcript explicitly if its interface collapses earlier results. The local settings page and `codexpro settings set --bash-transcript auto` configure the default for future starts. Output remains bounded and redacted.
 
 ### Full Access accident prevention (0.35.0)
 

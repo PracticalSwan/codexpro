@@ -87,7 +87,7 @@ codexpro start --mode pro
 codexpro start --headless
 ```
 
-Tool cards are enabled by default. The v12 cards summarize health, tool availability, trusted checks, verification jobs, operation receipts, preflight findings and Testing Labs alongside workspace/Git/terminal cards. They do not run additional tools or poll in the background. To opt out:
+Tool cards are enabled by default. Main's v13 cards summarize health, tool availability, trusted checks, verification jobs, operation receipts, preflight findings and Testing Labs alongside workspace/Git cards. Bash returns ordinary text and structured results, avoiding a new widget for every command. ChatGPT controls native activity grouping and card retention. Inspect retained evidence rather than rerunning; request an explicit transcript if the host collapses activity. Cards do not run extra tools, retain cross-chat output or poll. To opt out:
 
 ```bash
 codexpro start --tool-cards off

@@ -629,7 +629,7 @@ function onboardingPage(config: CodexProConfig): string {
   const capabilityRow = (name: string, state: string, reason: string) =>
     `<div class="capability-row"><span class="feature-name">${escapeHtml(name)}</span><span class="pill ${state === "available" ? "" : state === "disabled" ? "neutral" : "warn"}">${escapeHtml(state === "degraded" ? "Unverified" : state.charAt(0).toUpperCase() + state.slice(1))}</span><span class="feature-reason">${escapeHtml(reason)}</span></div>`;
   const capabilityRows = capabilities.map(c => capabilityRow(capabilityNames[c.id] ?? c.id, c.state, c.reason)).concat([
-    capabilityRow("ChatGPT tool cards", config.toolCards ? "available" : "disabled", config.toolCards ? "Metadata enabled; rendering depends on the connected MCP client." : "Disabled for this runtime."),
+    capabilityRow("ChatGPT tool cards", config.toolCards ? "available" : "disabled", config.toolCards ? "Rich cards enabled for selected results; Bash returns ordinary transcripts. Rendering depends on the connected MCP client." : "Disabled for this runtime."),
     capabilityRow("Counterfactual Test Lab", registeredTools.includes("challenge_tests") ? "available" : "unavailable", registeredTools.includes("challenge_tests") ? "Run trusted tests in disposable source snapshots." : "Requires Full mode, workspace writes and host Bash."),
     capabilityRow("Offline Contract Lab", registeredTools.includes("simulate_contract") ? "available" : "unavailable", registeredTools.includes("simulate_contract") ? "Generate deterministic offline API response fixtures." : "Requires Full mode.")
   ]).join("");

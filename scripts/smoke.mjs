@@ -315,7 +315,7 @@ if (process.platform === 'win32' && diagnosticConfig.structuredContent.bashRunti
     throw new Error(`dedicated Git did not follow selected Git-for-Windows Bash: ${JSON.stringify(diagnosticConfig.structuredContent.gitRuntime)}`);
   }
 }
-const toolCardUri = 'ui://widget/codexpro-tool-card-v12.html';
+const toolCardUri = 'ui://widget/codexpro-tool-card-v13.html';
 const toolsByName = new Map(tools.tools.map((tool) => [tool.name, tool]));
 function hasWidgetMeta(name) {
   const meta = toolsByName.get(name)?._meta ?? {};
@@ -358,7 +358,6 @@ const cardRenderToolNames = new Set([
   'git_status',
   'handoff_to_agent',
   'handoff_to_codex',
-  'bash',
   'codexpro_self_test',
   'connection_diagnostics',
   'tool_surface_diagnostics',
@@ -452,7 +451,7 @@ const resources = await client.request('resources/list', {});
 const toolCard = resources.resources.find((resource) => resource.uri === toolCardUri);
 if (!toolCard) throw new Error(`missing tool-card resource: ${toolCardUri}`);
 if (toolCard.mimeType !== 'text/html;profile=mcp-app') throw new Error(`unexpected tool-card mime type: ${toolCard.mimeType}`);
-const legacyToolCardUris = ['ui://widget/codexpro-tool-card-v11.html', 'ui://widget/codexpro-tool-card-v10.html', 'ui://widget/codexpro-tool-card-v9.html', 'ui://widget/codexpro-tool-card-v8.html'];
+const legacyToolCardUris = ['ui://widget/codexpro-tool-card-v12.html', 'ui://widget/codexpro-tool-card-v11.html', 'ui://widget/codexpro-tool-card-v10.html', 'ui://widget/codexpro-tool-card-v9.html', 'ui://widget/codexpro-tool-card-v8.html'];
 for (const legacyToolCardUri of legacyToolCardUris) {
   const legacyToolCard = resources.resources.find((resource) => resource.uri === legacyToolCardUri);
   if (!legacyToolCard) throw new Error(`missing legacy tool-card resource: ${legacyToolCardUri}`);

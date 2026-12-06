@@ -182,7 +182,8 @@ const TOOL_CARD_RENDER_TOOL_NAMES = new Set<string>([
   "git_status",
   "handoff_to_agent",
   "handoff_to_codex",
-  "bash",
+  // Bash stays data-first: frequent rich results can remount the host iframe
+  // and obscure earlier terminal transcripts. Retain ordinary MCP text/structured evidence.
   "codexpro_self_test",
   "connection_diagnostics",
   "tool_surface_diagnostics",
@@ -267,7 +268,7 @@ function registerToolCardResource(server: McpServer, config: CodexProConfig): vo
                   resourceDomains: []
                 }
               },
-              "openai/widgetDescription": "Renders CodexPro workspace orientation, diagnostics, file diffs, change reviews, terminal checks, Pro context exports, and handoff plans as compact developer cards with bounded previews.",
+              "openai/widgetDescription": "Renders CodexPro workspace orientation, diagnostics, changes, verification and handoff plans as compact developer cards with bounded previews. Routine Bash calls return ordinary MCP transcripts.",
               "openai/widgetPrefersBorder": true,
               "openai/widgetDomain": config.widgetDomain,
               "openai/widgetCSP": {
@@ -790,6 +791,7 @@ export function serverInstructions(config: CodexProConfig): string {
     inspectionInstruction,
     editInstruction,
     bashInstruction,
+    has("bash") ? "Terminal evidence: Bash returns ordinary text and structured results instead of remounting rich cards. Choose Full when retained output matters; inspect existing structured output rather than repeating commands. When the user requests a transcript, include the relevant actual redacted commands, exit status and retained output in the response. The host controls tool-activity visibility and grouping." : "",
     routingInstruction,
     progressInstruction,
     has("inspect_workspace") ? "Use inspect_workspace for a bounded architecture map when the repository is unfamiliar; for a specific code question use gather_context or a focused search instead." : "",
@@ -4070,12 +4072,7 @@ export function createCodexProServer(
           .describe(`Timeout in milliseconds. Default: 30000. Max: ${config.maxBashTimeoutMs}.`),
         idempotency_key: z.string().min(1).max(256).optional().describe("Optional retry key. Reusing it returns the existing durable operation instead of repeating the mutation."),
       },
-      annotations: BASH_ANNOTATIONS,
-      _meta: {
-        ...toolCardMeta(),
-        "openai/toolInvocation/invoking": "Running bash command...",
-        "openai/toolInvocation/invoked": "Bash command finished"
-      }
+      annotations: BASH_ANNOTATIONS
     },
     async (args) => {
       const workspace = workspaces.getWorkspace(args.workspace_id);

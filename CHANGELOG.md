@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep Bash data-first even when rich cards are enabled: ordinary MCP text and structured transcripts do not request a fresh iframe for each command. Fix v13 widget delivery when empty tool output masks a valid MCP result; retain v12 and older resource aliases. Legacy terminal cards honor compact/full, termination, truncation and replay/rejection. ChatGPT controls native activity grouping and retention; no cross-chat transcript buffer or automatic rerun.
+
 ## 0.35.0 (2026-12-07)
 
 - Make Bash transcripts default to `auto`: compact for successful commands, detailed retained stdout/stderr for failed or abnormally terminated commands. Optional per-call `transcript` (`auto`, `compact`, `full`) overrides presentation without restarting, rerunning or changing workspace settings. Preserve output limits, redaction and idempotent receipts.

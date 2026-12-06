@@ -635,7 +635,7 @@ try {
       throw new Error(`HTTP handoff mode should not advertise ${hidden}; got ${queryToolNames.join(', ')}`);
     }
   }
-  const toolCardUri = 'ui://widget/codexpro-tool-card-v12.html';
+  const toolCardUri = 'ui://widget/codexpro-tool-card-v13.html';
   for (const visualTool of queryToolNames) {
     if (hasWidgetMeta(queryTools, visualTool, toolCardUri) || hasToolCardStatusMeta(queryTools, visualTool)) {
       throw new Error(`${visualTool} exposed widget metadata while CODEXPRO_TOOL_CARDS is off`);
@@ -732,7 +732,7 @@ try {
     if (toolCard.mimeType !== 'text/html;profile=mcp-app') {
       throw new Error(`unexpected HTTP tool-card mime type: ${toolCard.mimeType}`);
     }
-    const legacyToolCardUris = ['ui://widget/codexpro-tool-card-v11.html', 'ui://widget/codexpro-tool-card-v10.html', 'ui://widget/codexpro-tool-card-v9.html', 'ui://widget/codexpro-tool-card-v8.html'];
+    const legacyToolCardUris = ['ui://widget/codexpro-tool-card-v12.html', 'ui://widget/codexpro-tool-card-v11.html', 'ui://widget/codexpro-tool-card-v10.html', 'ui://widget/codexpro-tool-card-v9.html', 'ui://widget/codexpro-tool-card-v8.html'];
     for (const legacyToolCardUri of legacyToolCardUris) {
       const legacyToolCard = resources.resources.find((resource) => resource.uri === legacyToolCardUri);
       if (!legacyToolCard) throw new Error(`HTTP MCP resources/list missing legacy ${legacyToolCardUri}`);
@@ -995,7 +995,13 @@ const cliChild = spawn(process.execPath, [
   '--codex-sessions',
   'metadata',
   '--codex-dir',
-  '.codex'
+  '.codex',
+  '--tool-cards',
+  'on',
+  '--bash',
+  'full',
+  '--tool-mode',
+  'full'
 ], {
   cwd: path.resolve('.'),
   env: {
@@ -1009,6 +1015,20 @@ try {
   const expectedCliCodexDir = await fs.realpath(path.join(cliRoot, '.codex'));
   await withClient(`http://127.0.0.1:${cliPort}/mcp`, async (client) => {
     const config = await callTool(client, 'server_config');
+    if (config.structuredContent.toolCards !== true) throw new Error('HTTP card-enabled fixture did not enable cards');
+    const tools = (await client.listTools()).tools;
+    const bash = tools.find(t => t.name === 'bash');
+    const workspace = tools.find(t => t.name === 'open_current_workspace');
+    if (!bash || bash._meta?.ui?.resourceUri || bash._meta?.['openai/outputTemplate'] || bash._meta?.['openai/toolInvocation/invoking'] || bash._meta?.['openai/toolInvocation/invoked']) {
+      throw new Error('HTTP Bash unexpectedly requested a card');
+    }
+    if (workspace?._meta?.ui?.resourceUri !== 'ui://widget/codexpro-tool-card-v13.html') throw new Error('HTTP workspace card missing');
+    const first = await callTool(client, 'bash', {command:"printf 'http-first'",transcript:'full'});
+    const second = await callTool(client, 'bash', {command:"printf 'http-second' >&2; exit 7"});
+    if (first.structuredContent.stdout !== 'http-first' || second.structuredContent.stderr !== 'http-second' || second.structuredContent.exitCode !== 7 ||
+        !first.content.some(p => p.type === 'text' && p.text.includes('http-first')) || !second.content.some(p => p.type === 'text' && p.text.includes('http-second'))) {
+      throw new Error('HTTP Bash transcript evidence missing across sequential calls');
+    }
     const actualCliCodexDir = await fs.realpath(config.structuredContent.codexDir);
     const comparableActual = process.platform === 'win32' ? actualCliCodexDir.toLowerCase() : actualCliCodexDir;
     const comparableExpected = process.platform === 'win32' ? expectedCliCodexDir.toLowerCase() : expectedCliCodexDir;
