@@ -164,6 +164,10 @@ Process handles and event cursors survive separate ChatGPT HTTP/MCP calls while 
 
 For optional Docker-backed Bash/process execution, set `CODEXPRO_EXECUTION_BACKEND=docker` and `CODEXPRO_DOCKER_IMAGE` to an image that already exists locally. CodexPro does not install Docker, pull/build images, log in to registries, expose the Docker socket, or fall back to host execution when Docker was explicitly selected. Containers mount only the selected workspace, use no network, and run with bounded resources. Durable Goals currently stay on the host backend; Windows Stage A is verified, while Linux live validation remains pending.
 
+## Testing Labs (development candidate)
+
+Use `codexpro labs challenge --root .` to discover existing test checks and `codexpro labs contract --path schema.json --seed 42` for offline fixtures. Both are available via Full-mode MCP in 0.35.0 development builds. See [Testing Labs](testing-labs.md) for consent, policy, supported schemas, and examples.
+
 ## Code intelligence
 
 Built-in search/analysis always remains available.

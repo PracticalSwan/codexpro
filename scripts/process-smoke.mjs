@@ -54,6 +54,13 @@ try {
     command: "node -e \"setInterval(()=>console.log('alive'),50)\""
   });
   assert.equal(manager.status(long.id).state, 'running');
+  // Observe the actual child, not just its launcher record, before testing shutdown.
+  // On a loaded Windows runner, immediate tree termination can race shell startup.
+  const readyDeadline = Date.now() + 8000;
+  while (manager.status(long.id).observedOutputBytes === 0 && manager.status(long.id).state === 'running' && Date.now() < readyDeadline) {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.match(manager.readOutput(long.id, { maxBytes: 4096 }).stdout, /alive/, 'long-running child did not become ready');
   await manager.close();
   const stopped = manager.status(long.id);
   assert.equal(stopped.state, 'exited', 'shutdown must observe owned process exit');

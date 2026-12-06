@@ -38,6 +38,9 @@ function patchPaths(patch: unknown): string[] {
 export function policyResourcesForTool(action: string, args: Record<string, any> = {}): string[] {
   if (action === "bash" || action === "start_workspace_process") return [normalizePolicyResource("bash", args.command)];
   if (action === "git_push") return [normalizePolicyResource("git", `${args.remote ?? ""}/${args.branch ?? ""}`)];
+  if (action === "challenge_tests" && Array.isArray(args.mutations)) {
+    return [...new Set(args.mutations.map((item: any) => normalizePolicyResource("path", item?.path)))];
+  }
   if (action === "prepare_change_set" && Array.isArray(args.changes)) {
     return [...new Set(args.changes.map((item: any) => normalizePolicyResource("path", item?.path)))];
   }

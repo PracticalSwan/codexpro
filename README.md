@@ -1,51 +1,88 @@
 <p align="center"><img src="docs/favicon.svg" width="72" height="72" alt="CodexPro Full logo"></p>
 <h1 align="center">CodexPro Full</h1>
-<p align="center">A local MCP bridge for safe ChatGPT development workflows on your own computer.</p>
+<p align="center">Give ChatGPT a real local development workspace through MCP.</p>
 
 <p align="center">
   <a href="https://github.com/PracticalSwan/codexpro/actions"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/PracticalSwan/codexpro/ci.yml?branch=main"></a>
   <a href="https://github.com/PracticalSwan/codexpro/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/PracticalSwan/codexpro"></a>
-  <a href="LICENSE">License</a>
+  <a href="LICENSE">MIT License</a> · <a href="README_ZH.md">中文</a> · <a href="https://practicalswan.github.io/codexpro/">Website</a>
 </p>
 
-## What it does
+## What is CodexPro Full?
 
-CodexPro Full connects a compatible ChatGPT MCP client to **workspaces you explicitly authorize**.
+CodexPro Full connects a compatible ChatGPT MCP client to repositories and directories on your own computer. Instead of uploading files repeatedly or copying terminal output into a conversation, let ChatGPT inspect the current project, make authorized changes, run verification, and recover development context through one workspace-scoped bridge.
 
-- **Understand code:** guarded file reading, repository search, Git context and CodeGraph integration
-- **Edit safely:** patching, preflight secret checks, checkpoints and reviewable change sets
-- **Verify work:** trusted tests, builds, process/job status and source-linked verification evidence
-- **Resume context:** bounded handoffs, operation recovery and optional read-only Codex transcripts
-- **Inspect artifacts:** images, documents, tables and safe file export
+The local server runs on your machine. OpenAI Secure MCP Tunnel connects it to ChatGPT without exposing a public development server; other supported tunnel transports are explicit alternatives. You choose the allowed workspace roots and the permissions available to the assistant.
 
-It is a local, workspace-scoped development bridge, **not** an autonomous agent platform, cloud source index or general-purpose remote desktop.
+**Typical workflows**
+
+| You want to | CodexPro helps ChatGPT |
+|---|---|
+| Understand an unfamiliar repository | Read instructions, search files, inspect symbols, Git history and related tests |
+| Fix or implement a feature | Make guarded edits and patches, inspect diffs, create checkpoints, and run project checks |
+| Debug a long-running task | Read process output, track verification jobs, and inspect bounded recovery evidence |
+| Continue work across sessions | Recover workspace state, task snapshots, handoffs and opt-in local Codex transcripts |
+| Work with research or visual projects | Inspect notebooks, tabular data, screenshots, documents and artifacts |
+
+CodexPro is not a new AI model, a model API proxy, a quota bypass, an autonomous agent platform, or a general-purpose remote desktop. ChatGPT and Codex remain separate product surfaces with their own access and limits.
 
 ## Quick start
 
-Requires **Node.js 20+** and a supported Windows or Linux environment.
+**Requirements:** Node.js 20+, Git for repository workflows, a supported Windows or Linux environment, and access to custom MCP apps in your ChatGPT plan/workspace.
 
-Install the current verified public release:
+1. Install the current public stable release:
 
-```powershell
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
-codexpro setup
-codexpro doctor
-codexpro start
-```
+   ```powershell
+   npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
+   ```
 
-Use `codexpro setup` to choose allowed workspace roots and a connection method. Follow [Getting Started](GETTING_STARTED.md) to connect a ChatGPT MCP client. CodexPro **does not start automatically**; the next release appears on [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases) only after verification.
+2. Open a terminal in the project you want to connect:
+
+   ```powershell
+   codexpro setup
+   codexpro doctor
+   codexpro start
+   ```
+
+3. In ChatGPT's custom MCP app settings, choose **Tunnel** and select or enter the OpenAI Tunnel ID from your setup. Follow the [connection guide](GETTING_STARTED.md) for account/workspace prerequisites, multi-project access and alternate transports.
+
+After initial setup, use `codexpro start` from the same project to reuse its profile. CodexPro starts only when you request it.
+
+### Choose the right access level
+
+- **Minimal / Standard:** start with a smaller tool surface for common repository tasks.
+- **Full:** enable advanced evidence, research and engineering tools where your selected mode and workspace policy allow.
+- **Safe Bash:** common project verification commands. Use Full Bash only for trusted local projects.
+- **Write access:** explicitly choose workspace edits, handoff-only output, or read-only access.
+
+You can allow more than one project through the same tunnel. Keep the allowed roots specific rather than granting access to your entire home directory.
+
+## Testing Labs (0.35.0 development candidate)
+
+Two new engineering workflows are available on the current development line, not the tagged 0.34.1 stable archive:
+
+- **Counterfactual Test Lab** — deliberately change selected source behavior in disposable copies and see whether existing tests detect the change. A passing baseline is required; invalid and inconclusive cases remain separate.
+- **Offline Contract Lab** — generate repeatable JSON fixtures and HTTP failure scenarios from supported JSON Schema and OpenAPI 3.1 JSON contracts, without calling a real provider.
+
+Run `codexpro labs` in a development build to see the commands, or ask ChatGPT to use `challenge_tests` or `simulate_contract` in Full mode. See the [Testing Labs guide](docs/testing-labs.md) for examples, access requirements and limits.
+
+## Everyday commands
+
+| Command | Purpose |
+|---|---|
+| `codexpro setup` | Guided workspace and tunnel configuration |
+| `codexpro start` | Start the saved local server and tunnel |
+| `codexpro status` | Check the current workspace runtime and build |
+| `codexpro doctor` | Diagnose prerequisites and connection issues |
+| `codexpro settings` | Review or change saved preferences |
+| `codexpro stop` | Stop the verified workspace-owned runtime |
 
 ## Safety and privacy
 
-Workspace restrictions, authentication, redaction, mutation approvals, project hooks and process ownership are enforced locally. Credentials and runtime profiles stay outside the repository. Durable Goals never silently commit, push or deploy. See [Security](SECURITY.md).
+Workspace restrictions, authentication, redaction, project rules, guarded writes and process ownership are enforced locally. Your profiles and runtime credentials stay outside source repositories. Full Bash and trusted test execution are not an OS sandbox; only connect projects you trust and grant the minimum access required. See [Security](SECURITY.md).
 
 ## Documentation
 
-- [Installation and ChatGPT connection](GETTING_STARTED.md)
-- [Feature map](FEATURES.md) and [advanced workflows](docs/usage-workflows.md)
-- [FAQ and troubleshooting](FAQ.md)
-- [Workspace policy](docs/workspace-policy.md), [trusted hooks](docs/hooks.md) and [checkpoints](docs/checkpoints.md)
-- [Changelog](CHANGELOG.md) and [contributing](CONTRIBUTING.md)
-- [Project website](https://practicalswan.github.io/codexpro/)
+[Getting started](GETTING_STARTED.md) · [Feature map](FEATURES.md) · [Advanced workflows](docs/usage-workflows.md) · [Testing Labs](docs/testing-labs.md) · [FAQ](FAQ.md) · [Workspace policy](docs/workspace-policy.md) · [Contributing](CONTRIBUTING.md)
 
-CodexPro Full is an independently maintained fork of [rebel0789/codexpro](https://github.com/rebel0789/codexpro), distributed as `codexpro-full` while preserving the `codexpro` CLI name.
+The canonical releases are on [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases). CodexPro Full is an independently maintained MIT-licensed fork of [rebel0789/codexpro](https://github.com/rebel0789/codexpro), distributed as `codexpro-full` with the `codexpro` CLI.

@@ -1,215 +1,48 @@
-<p align="center">
-  <img src="docs/favicon.svg" width="72" height="72" alt="CodexPro Full logo">
-</p>
+# CodexPro Full
 
-<h1 align="center">CodexPro Full</h1>
+通过 MCP 让 ChatGPT 使用你电脑上的本地开发工作区。
 
-<p align="center">
-  让 ChatGPT 在你明确允许的本地仓库上使用编码工具。
-</p>
+[English README](README.md) · [官方网站](https://practicalswan.github.io/codexpro/zh.html) · [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases)
 
-<p align="center">
-  <a href="https://github.com/PracticalSwan/codexpro/actions"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/PracticalSwan/codexpro/ci.yml?branch=main&style=flat-square"></a>
-  <a href="https://github.com/PracticalSwan/codexpro/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/PracticalSwan/codexpro?style=flat-square"></a>
-  <img alt="Stable release 0.33.8" src="https://img.shields.io/badge/stable-0.33.8-2563eb?style=flat-square">
-  <img alt="Main 0.33.9" src="https://img.shields.io/badge/main-0.33.9-0f766e?style=flat-square">
-</p>
+## 用途
 
-<p align="center">
-  <a href="README.md">English</a>
-  ·
-  <a href="https://github.com/PracticalSwan/codexpro">GitHub</a>
-  ·
-  <a href="FAQ_ZH.md">中文 FAQ</a>
-  ·
-  <a href="SECURITY.md">安全说明</a>
-</p>
+CodexPro Full 将兼容的 ChatGPT MCP 客户端连接到你明确授权的本地项目。ChatGPT 可以读取项目说明、搜索代码、检查 Git 状态、在允许的范围内修改代码、运行测试和构建，并通过任务快照与恢复记录延续工作。它不是新的 AI 模型、模型代理、配额绕过工具或远程桌面。
 
-## CodexPro Full fork status
+## 快速开始
 
-`PracticalSwan/codexpro` is the canonical independently maintained fork. It preserves the `codexpro` CLI/MCP/profile compatibility surface while maintaining the 0.31-0.33 feature line. Upstream remains `rebel0789/codexpro` under the existing MIT lineage.
+需要 Node.js 20+、Git（用于代码仓库工作流）、受支持的 Windows 或 Linux 环境，以及 ChatGPT 自定义 MCP 应用权限。
 
-目前已发布的稳定版是 **0.33.8**。main 分支上的 **0.33.9** 尚未正式发布，已改进本地 `/setup` 状态与设置页面，并更新兼容依赖。0.33.8 保留已经验证的 Tunnel 临时目录清理及此前的维护修复。
+当前公开稳定版本为 0.34.1：
 
-CodexPro Full uses the independent distribution package **`codexpro-full`** while the installed CLI remains **`codexpro`**. GitHub Releases are the canonical public release channel. The upstream npm package `codexpro@latest` is not this fork, and `codexpro-full` is not yet published to npm.
-
-## 它是什么
-
-CodexPro 是本地 MCP server。它连接**你的 ChatGPT 会话**、**你的机器**和**你允许的仓库**。
-
-ChatGPT 可以读取、搜索、编辑、审查、验证、导入附件，并写 handoff 计划。范围始终限制在这些 root 内。
-
-它不是托管 SaaS、模型代理、配额绕过、账号池或远程 shell 服务。
-
-## 安装
-
-GitHub Release:
-
-```bash
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.33.8/codexpro-full-0.33.8.tgz
-codexpro --version
-```
-
-目前已发布的稳定版是 **0.33.8**。main 分支上的 **0.33.9** 尚未正式发布，已改进本地 `/setup` 状态与设置页面，并更新兼容依赖。0.33.8 保留已经验证的 Tunnel 临时目录清理及此前的维护修复。
-
-Source build:
-
-需要：
-
-- Node.js 20+
-- 能创建自定义 MCP 插件的 ChatGPT 账号
-- OpenAI Secure MCP Tunnel 的 `tunnel_...` ID；只有使用 HTTP 回退时才需要公网 HTTPS 地址
-
-```bash
-git clone https://github.com/PracticalSwan/codexpro.git
-cd codexpro
-git checkout main
-npm install
-npm run build
-npm pack
-npm install -g ./codexpro-full-0.33.9.tgz
-codexpro --version
-```
-
-## 在 ChatGPT 中连接
-
-1. 在 ChatGPT 的 `Settings -> Apps -> Advanced settings` 打开 **Developer mode**；Business / Enterprise / Edu 可能需要 workspace 管理员先启用。
-2. 保持 CSP enforcement 开启（如果当前界面提供该开关），然后打开自定义 App / MCP 连接界面。
-3. 创建名为 `CodexPro` 的自定义 MCP App/连接。
-4. 连接方式优先选择 **Tunnel**，并填写 OpenAI Platform 创建的 `tunnel_...` ID。
-5. 本机 `codexpro start` 会启动并监管官方 `tunnel-client`。0.32.4 及后续版本在 tunnel 子进程退出或持续 not-ready 时只替换该子进程，不重启本地 MCP runtime。OpenAI runtime API key 可用 `codexpro openai-key save` 保存到受保护的用户级 secret 文件，或只通过当前会话环境变量提供；不要保存到 workspace profile。
-
-OpenAI Tunnel 模式不需要把 CodexPro token 放进 ChatGPT URL。CodexPro 仍在本机 loopback MCP hop 上保持 bearer token 保护，并由 `tunnel-client` 通过环境引用转发该 header。
-
-> ChatGPT 的自定义 App / MCP 界面标签会随 plan/client 变化；以当前 Apps / Developer mode 界面为准，选择 Tunnel 并使用与 CodexPro 相同的 `tunnel_...` ID。
-
-同一仓库日常启动：
-
-```bash
-codexpro start
-```
-
-如果创建插件失败，运行 `codexpro connection-test`，确认 ChatGPT 请求是否到达本地 server。
-
-## ChatGPT 能做什么
-
-在 workspace write 模式（常规 agent 设置）下：
-
-- 读取、搜索、检查仓库
-- 用 `write`、`edit` 或受保护的 `apply_patch` 编辑
-- 用 `import_file` 导入 ChatGPT 附件
-- 用 `bash` 运行白名单检查
-- 用 `show_changes` 审查 diff
-- 在 `.ai-bridge` 下写计划
-- 为不能调工具的会话导出 context bundle
-
-## 多项目
-
-一个 CodexPro 进程可以允许多个仓库：
-
-```bash
-codexpro settings set --project ~/code/web --project ~/code/api
-codexpro settings show
-codexpro start
-```
-
-让 ChatGPT 对已允许项目执行 `open_workspace`。`open_current_workspace` 切回启动仓库。
-
-两个 ChatGPT 账号或需要硬隔离时，用不同本地端口和不同 Tunnel ID（或不同 HTTP 回退 URL）跑两个 CodexPro 进程。
-
-## 命令
-
-```bash
+```powershell
+npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
 codexpro setup
-codexpro start
-codexpro start --root /path/to/repo
 codexpro doctor
-codexpro connection-test
-codexpro settings
-codexpro inspect
-codexpro review
-```
-
-常用模式：
-
-```bash
-codexpro start --no-bash
-codexpro start --tool-mode minimal
-codexpro start --tool-mode full
-codexpro start --mode handoff
-codexpro start --mode pro
-codexpro start --headless
-```
-
-可选工具卡片：
-
-```bash
-CODEXPRO_TOOL_CARDS=1 codexpro start
-```
-
-## 连接方式
-
-默认是 OpenAI Secure MCP Tunnel：
-
-```bash
-# profile 已保存 tunnel ID 后，日常启动
 codexpro start
-
-# 显式 OpenAI 模式
-codexpro start --tunnel openai --openai-tunnel-id tunnel_...
 ```
 
-现有 HTTP tunnel 继续作为回退：
+在项目目录中运行设置命令，在 ChatGPT 自定义 MCP 应用中选择 Tunnel，并使用相同的 OpenAI Tunnel ID。后续可在同一目录运行 `codexpro start`，自动使用已保存配置。可为一个 Tunnel 授权多个指定项目。
 
-```bash
-codexpro ngrok --hostname your.ngrok-free.dev
-codexpro start --tunnel cloudflare
-codexpro stable --hostname codexpro.example.com --tunnel-name codexpro
-codexpro tailscale --hostname your-device.your-tailnet.ts.net
-codexpro start --tunnel none
-```
+## Testing Labs（0.35.0 开发候选版）
 
-从已保存的 ngrok profile 迁移到 OpenAI 后，CodexPro 会保留 ngrok hostname/config 作为显式 `codexpro ngrok` 回退。HTTP 回退使用稳定主机名时请固定 token：
+- **Counterfactual Test Lab**：在临时项目副本中进行明确指定的代码变更，检查现有测试是否能够发现变更。要求基线测试通过，不修改原项目。
+- **Offline Contract Lab**：根据支持的 JSON Schema 或 OpenAPI 3.1 JSON 契约生成可复现的响应与错误样本，无需调用真实服务。
 
-```bash
-mkdir -p ~/.codexpro
-openssl rand -hex 32 > ~/.codexpro/http-token
-chmod 600 ~/.codexpro/http-token
-```
+开发版本运行 `codexpro labs` 查看命令。详细用法与限制见 [Testing Labs 指南](docs/testing-labs.md)。这些功能不包含在当前公开的 0.34.1 稳定安装包中。
 
-客户端支持 header 时优先用 `Authorization: Bearer <token>`。`?codexpro_token=` 只用于 HTTP 个人兼容回退。
+## 日常命令
 
-## 安全默认
+| 命令 | 用途 |
+|---|---|
+| `codexpro setup` | 配置工作区和 Tunnel |
+| `codexpro start` | 手动启动 |
+| `codexpro status` | 检查当前运行状态 |
+| `codexpro doctor` | 检查依赖和连接问题 |
+| `codexpro settings` | 管理配置 |
+| `codexpro stop` | 停止已验证归属的运行实例 |
 
-- 公网 tunnel 需要 CodexPro HTTP token（至少 24 bytes）
-- 非 workspace write 模式不暴露写入工具
-- 默认 safe bash
-- 拦截 `.env`、密钥、`.git`、构建缓存等路径
-- 附件导入只接受已批准 HTTPS 主机上的 ChatGPT Apps SDK 文件对象
-- 当前 `main` 的本地 handoff executor 默认阻止标准 Git/GitHub 远程 mutation；只有显式授权后才使用 `--allow-remote-mutations`
-- interrupted/orphaned handoff 必须先核对 Git 和目标状态，再重试可能产生远程或持久副作用的操作
+选择 Minimal、Standard 或 Full 工具模式，并按需授予 Bash 和写入权限。完整 Bash 和项目测试不是操作系统沙箱，只对可信项目启用。
 
-公网暴露前先读 [SECURITY.md](SECURITY.md)。
+[安装指南](GETTING_STARTED.md) · [功能说明](FEATURES.md) · [常见问题](FAQ_ZH.md) · [安全](SECURITY.md)
 
-## 更新
-
-```bash
-git pull origin main
-npm install
-npm run build
-npm pack
-npm install -g ./codexpro-full-0.33.9.tgz
-codexpro --version
-```
-
-更新后重启 `codexpro start`。`~/.codexpro` 下的配置会保留。
-
-## 文档
-
-- [中文网站](https://practicalswan.github.io/codexpro/zh.html)
-- [Getting Started / 多项目设置](GETTING_STARTED.md)
-- [中文 FAQ](FAQ_ZH.md)
-- [Security](SECURITY.md)
-- [稳定 URL 指南](DOMAIN_SETUP.md)
-- [Changelog](CHANGELOG.md)
-- [Contributors](CONTRIBUTORS.md)
+CodexPro Full 是 [rebel0789/codexpro](https://github.com/rebel0789/codexpro) 的独立维护分支，使用 MIT 许可；分发包名为 `codexpro-full`，命令为 `codexpro`。

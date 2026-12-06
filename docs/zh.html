@@ -33,6 +33,7 @@
         <span>CodexPro Full</span>
       </a>
       <nav aria-label="主导航">
+        <a href="#testing-labs">测试实验室</a>
         <a href="#quickstart">开始</a>
         <a href="#chatgpt">ChatGPT</a>
         <a href="#url">稳定 URL</a>
@@ -53,11 +54,11 @@
             安装 CLI，在项目里运行 setup，然后用 OpenAI Platform 创建的 Tunnel ID 连接 ChatGPT 自定义 MCP App。CodexPro 会处理本地 server、token、`tunnel-client` 和 workspace 工具。
           </p>
           <div class="install-line" role="group" aria-label="安装命令">
-            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.33.8/codexpro-full-0.33.8.tgz
+            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
 codexpro setup</code>
-            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.33.8/codexpro-full-0.33.8.tgz&#10;codexpro setup">复制</button>
+            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz&#10;codexpro setup">复制</button>
           </div>
-          <p class="eyebrow"><strong>稳定版：0.33.8。</strong> 修复外部 stop 后 OpenAI Tunnel 健康检查临时目录可能残留的问题；只删除系统临时目录下经过校验且归属当前 runtime 的精确目录，Tunnel recovery 会刷新路径，Windows 临时删除锁会有界重试。此前 0.33.7：修复 Tunnel 租约在 Windows PID 重用后的错误占用；本地 handoff 在直接子进程退出后会有界完成，即使后代进程仍持有输出管道；执行日志继续由 CodexPro runner 独占写入。发布验证新增打包后干净安装检查，并更新兼容范围内依赖以清除当前高危审计告警。此前 0.33.6：修复 Windows 关闭竞态，启动器退出后有界等待已验证的 MCP 子进程停止，不放宽进程归属校验。此前 0.33.5：Git 工作区检查遵守忽略规则，CLI 帮助提供对应版本的 GitHub 安装地址，压力测试清理临时目录，CI 与发布验证固定 Ubuntu 24.04。此前 0.33.4：结构化任务及 Durable Goal 状态文件现在会对 Windows 临时文件锁进行有界重试。 <code>codexpro doctor</code> 现在能识别同工作区已运行的服务并显示警告，而非误报端口阻断；其他端口冲突仍会阻断启动。 修复 Artifact Export 工具注册诊断，新增当前用户未来配置的本机探测选项，其他用户仍默认关闭。包含 Plans 38–46：构建溯源、运行时状态、诊断、CodeGraph/LSP 上下文、只读 notebook/表格/依赖检查、工作区概览、失败上下文及默认关闭的本机 HTTP 检查，并保留此前的 Tunnel 与 Windows 稳定性修复。</p>
+          <p class="eyebrow"><strong>稳定版：0.34.1。</strong> 开发候选版本 0.35.0 新增测试实验室。完成设置后，请手动启动 CodexPro。</p>
           <div class="hero-proof" aria-label="核心能力">
             <span>AGENTS.md 上下文</span>
             <span>.ai-bridge handoff</span>
@@ -85,7 +86,7 @@ codexpro setup</code>
             <div class="demo-grid">
               <div class="chat-pane">
                 <small>安装</small>
-                <p><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.33.8/codexpro-full-0.33.8.tgz</code><br /><code>codexpro --version</code></p>
+                <p><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz</code><br /><code>codexpro --version</code></p>
                 <div class="message-chip">OpenAI Tunnel 默认连接</div>
               </div>
               <div class="tool-pane">
@@ -123,7 +124,7 @@ codexpro setup</code>
         <div>
           <span>01</span>
           <strong>Install</strong>
-          <p>稳定版安装 0.33.8；只有在明确需要后续 Unreleased 修复时才从当前 <code>main</code> 构建。</p>
+          <p>稳定版安装 0.34.1；只有在明确需要后续 Unreleased 修复时才从当前 <code>main</code> 构建。</p>
         </div>
         <div>
           <span>02</span>
@@ -139,15 +140,15 @@ codexpro setup</code>
 
       <section class="section two-col" aria-labelledby="zh-reliability-title">
         <div>
-          <p class="eyebrow">0.33.0 可靠性</p>
+          <p class="eyebrow">连接可靠性</p>
           <h2 id="zh-reliability-title">长时间 Tunnel 会话可以自动恢复，不需要重启 CodexPro。</h2>
-          <p>CodexPro 0.33.0 把官方 tunnel-client 的 response-forwarding 时间与 CodexPro 的最大 bounded tool-call 窗口对齐：60 分钟加 5 分钟传输余量，并在启动后持续检查 <code>/readyz</code>。</p>
+          <p>Tunnel 客户端使用独立的有限传输生命周期，并持续检查 <code>/readyz</code>。命令限制、持久任务和传输恢复相互独立，不再提供全局 MCP 调用时限设置。</p>
           <p>如果 tunnel 子进程退出或持续 not-ready，launcher 会先把 transport 标记为 unavailable，只替换 tunnel-client 子进程，并使用有上限的退避重试；新子进程通过 readiness 后才恢复 ready。Local MCP server、runtime generation、workspace、bearer 边界和 tunnel lease 都保持不变。</p>
-          <p>该恢复机制已经包含在 <strong>0.33.0</strong> 稳定制品中。</p>
+          <p>该恢复机制已包含在 0.34.1 稳定版中。</p>
         </div>
         <div class="value-matrix">
-          <div><small>稳定制品</small><strong>GitHub Releases 上的 0.33.8</strong></div>
-          <div><small>发布线</small><strong>0.33.0 连续性和 Tunnel 修复</strong></div>
+          <div><small>稳定制品</small><strong>GitHub Releases 上的 0.34.1</strong></div>
+          <div><small>发布线</small><strong>0.34.1 稳定连接与恢复</strong></div>
           <div><small>恢复范围</small><strong>只重启 tunnel-client，不重启本地 MCP runtime</strong></div>
           <div><small>运行状态</small><strong>恢复期间为 unavailable，readiness 成功后才回到 ready</strong></div>
         </div>
@@ -187,6 +188,29 @@ codexpro setup</code>
         </div>
       </section>
 
+      <section id="testing-labs" class="section">
+        <div class="section-heading">
+          <p class="eyebrow">0.35.0 开发候选版本新增功能</p>
+          <h2>验证真实行为，而不只是正常情况。</h2>
+          <p>Full 模式新增两个有明确边界的测试工具。目前仅在开发版本提供，尚未包含在上方的 0.34.1 稳定版下载中。</p>
+        </div>
+        <div class="reference-grid">
+          <article class="card">
+            <h3>反事实测试实验室</h3>
+            <p>在临时副本中运行现有测试，对比基线和明确指定的源码变更，检查测试能否发现问题，不修改原项目。</p>
+            <div class="install-line"><code>codexpro labs challenge --root .</code><button class="copy-button" data-copy="codexpro labs challenge --root .">复制</button></div>
+            <p>需要明确确认和可信本地测试；不会安装依赖。</p>
+          </article>
+          <article class="card">
+            <h3>离线契约实验室</h3>
+            <p>根据受支持的 JSON Schema 或 OpenAPI 响应生成可重复的成功、边界、空内容、错误 JSON 和 HTTP 错误样例，无需调用外部服务。</p>
+            <div class="install-line"><code>codexpro labs contract --path schema.json --seed 42</code><button class="copy-button" data-copy="codexpro labs contract --path schema.json --seed 42">复制</button></div>
+            <p>在现有测试中使用样例，不启动持久模拟服务器，也不写入文件。</p>
+          </article>
+        </div>
+        <p><a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/testing-labs.md">阅读测试实验室指南、示例和限制。</a></p>
+      </section>
+
       <section id="quickstart" class="section two-col">
         <div>
           <p class="eyebrow">快速开始</p>
@@ -200,7 +224,7 @@ codexpro setup</code>
             <span>1</span>
             <div>
               <strong>全局安装</strong>
-              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.33.8/codexpro-full-0.33.8.tgz
+              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz
 codexpro --version</code></pre>
             </div>
           </div>

@@ -35,6 +35,7 @@
       <nav aria-label="Primary navigation">
         <a href="#quickstart">Start</a>
         <a href="#modes">Modes</a>
+        <a href="#testing-labs">Testing Labs</a>
         <a href="#reference">Tools</a>
         <a href="#faq">FAQ</a>
         <a href="#stop">Stop</a>
@@ -57,7 +58,7 @@
 codexpro setup</code>
             <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.34.1/codexpro-full-0.34.1.tgz&#10;codexpro setup">Copy</button>
           </div>
-          <p class="eyebrow"><strong>Stable release: 0.34.1.</strong> Verified on Windows/Node 24 and Ubuntu/Node 20 with the full tag-triggered release gate and installed-package checks. Includes the simplified local setup and removes obsolete per-call deadline controls; bounded commands, access policies, durable processes, and jobs remain. Start CodexPro manually after setup.</p>
+          <p class="eyebrow"><strong>Stable: 0.34.1.</strong> Development candidate: 0.35.0 with Testing Labs. Start CodexPro manually after setup.</p>
           <div class="hero-proof" aria-label="Core capabilities">
             <span>explicit project access</span>
             <span>loopback + bearer protected</span>
@@ -135,11 +136,11 @@ codexpro setup</code>
 
       <section class="section two-col" aria-labelledby="reliability-title">
         <div>
-          <p class="eyebrow">0.33.0 reliability</p>
+          <p class="eyebrow">Connection reliability</p>
           <h2 id="reliability-title">Long-lived tunnel sessions recover without restarting CodexPro.</h2>
-          <p>CodexPro 0.33.0 aligns the official tunnel-client response-forwarding budget with CodexPro's maximum bounded tool-call window: 60 minutes plus a five-minute transport margin. It also heartbeats <code>/readyz</code> after startup.</p>
+          <p>The tunnel client has its own finite transport lifetime and checks <code>/readyz</code> after startup. Command limits, durable jobs and transport recovery are independent; there is no configurable global MCP deadline.</p>
           <p>If the tunnel child exits or becomes persistently not-ready, the launcher marks transport unavailable, replaces only the tunnel-client child with bounded backoff, then returns to ready after the replacement passes its readiness check. The local MCP server, runtime generation, workspace selection, bearer boundary, and tunnel lease stay in place.</p>
-          <p>This recovery behavior is included in the tagged <strong>0.33.0</strong> stable artifact.</p>
+          <p>This recovery behavior is included in the 0.34.1 stable artifact.</p>
         </div>
         <div class="value-matrix">
           <div><small>Stable artifact</small><strong>0.34.1 from GitHub Releases</strong></div>
@@ -245,6 +246,29 @@ codexpro setup</code>
             <strong>Your ChatGPT account, your local repo, your explicit tunnel ID, and environment-only runtime credential.</strong>
           </div>
         </div>
+      </section>
+
+      <section id="testing-labs" class="section">
+        <div class="section-heading">
+          <p class="eyebrow">New in the 0.35.0 development candidate</p>
+          <h2>Test the behavior, not just the happy path.</h2>
+          <p>Two bounded testing labs for Full mode. These are on the current development line, not in the 0.34.1 stable download above.</p>
+        </div>
+        <div class="reference-grid">
+          <article class="card">
+            <h3>Counterfactual Test Lab</h3>
+            <p>Check whether your tests detect a deliberate source-code change. Run an existing test in disposable copies, compare the baseline and variants, and keep the original project untouched.</p>
+            <div class="install-line"><code>codexpro labs challenge --root .</code><button class="copy-button" data-copy="codexpro labs challenge --root .">Copy</button></div>
+            <p>Requires explicit confirmation and trusted host tests. No dependency installation.</p>
+          </article>
+          <article class="card">
+            <h3>Offline Contract Lab</h3>
+            <p>Generate repeatable success, boundary, malformed, empty and HTTP-error fixtures from a supported JSON Schema or OpenAPI response. No provider calls.</p>
+            <div class="install-line"><code>codexpro labs contract --path schema.json --seed 42</code><button class="copy-button" data-copy="codexpro labs contract --path schema.json --seed 42">Copy</button></div>
+            <p>Use the fixtures in your existing tests. No persistent mock server or file writes.</p>
+          </article>
+        </div>
+        <p><a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/testing-labs.md">Read the Testing Labs guide, examples and limits.</a></p>
       </section>
 
       <section id="quickstart" class="section two-col">

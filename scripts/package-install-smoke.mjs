@@ -43,8 +43,10 @@ try {
   assert.equal(tarball?.version, release.version);
 
   const tarballPath = join(packDir, tarball.filename);
+  const prefix = requireSuccess(runNpm(["prefix"], consumerDir), "isolated npm prefix");
+  assert.equal(resolve(prefix.stdout.trim()), resolve(consumerDir));
   const installed = requireSuccess(
-    runNpm(["install", "--ignore-scripts", "--no-audit", "--no-fund", "--no-package-lock", tarballPath], consumerDir),
+    runNpm(["install", "--prefix", consumerDir, "--ignore-scripts", "--no-audit", "--no-fund", "--no-package-lock", tarballPath], consumerDir),
     "clean package install"
   );
   assert.match(installed.stdout, /added \d+ package/);
@@ -64,7 +66,10 @@ try {
     assert.equal(result.stdout.trim(), release.version, `${command} reported the wrong version.`);
   }
 
+  const labs = requireSuccess(spawnSync(process.execPath, [resolve(packageDir, manifest.bin.codexpro), "labs", "--help"], { cwd: consumerDir, encoding: "utf8" }), "installed labs help");
+  assert.match(labs.stdout, /challenge/);
+  assert.match(labs.stdout, /contract/);
   console.log(`✓ installed package smoke test passed for ${CODEXPRO_PACKAGE}@${release.version}`);
 } finally {
-  rmSync(scratch, { recursive: true, force: true });
+  rmSync(scratch, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
 }

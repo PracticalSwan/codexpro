@@ -12,6 +12,8 @@ Last verified: 2026-12-06 (Asia/Bangkok)
 - Current public stable release: **v0.34.1**, tagged at `3a8652b531817c04abf110610347050f1ea3e10f`. Hosted CI passed on Ubuntu/Node 20 and Windows/Node 24 (run 44144120850); Pages and tag-triggered full Release run 44145117697 passed at the same source SHA. The official tarball and checksum sidecar match SHA-256 `6550b118d587f17ad7a90ad12a28702a5fbdb96d2762508761648ce19b607d24`; 309 packaged entries were inspected for unsafe/private paths. An isolated install verified all three CLI entrypoints and release-channel metadata. **The global installation was verified at v0.34.1 on 2026-12-06; its user-owned runtime is active. Reinstalling a later maintenance build requires specific stop approval.**
 - Exact local/origin HEAD, runtime PIDs, and tunnel state are execution state: recover them from Git/runtime evidence at the start of each task rather than treating old values as durable memory.
 
+- Development candidate: **0.35.0**, Plans 50/51 implemented; local clean install, build, focused MCP/CLI, full smoke, stress, audit, packaging and isolated installation passed. The global installation must be checked independently. The two Testing Labs use existing workspace policy, guarded local snapshots and deterministic offline fixtures. No added dependency, network fixture resolver, persistent mock server or general mutation engine. Public stable remains 0.34.1.
+
 ## Product boundary
 
 CodexPro Full is a local MCP bridge for explicitly allowed development workspaces. It is not a hosted SaaS, model proxy, quota/account pool, approval bypass, generic remote desktop, autonomous model loop, or default cloud source/prompt store.
@@ -23,6 +25,7 @@ CodexPro Full is a local MCP bridge for explicitly allowed development workspace
 - `src/fsOps.ts` + `src/operations/*` + `src/checkpoints/*`: guarded mutation, leases, receipts, change sets, rollback/checkpoints.
 - `src/policyOps.ts` + `src/policyRules.ts` + project trust/hooks: tightening-only authority and trusted lifecycle execution.
 - `src/bashOps.ts` + `src/processOps.ts` + `src/checksOps.ts`: bounded shell/process/check/verification behavior.
+- `src/challengeTests.ts` + `src/contractLab.ts`: Full-mode explicit mutation tests in disposable Git snapshots and offline seeded contract fixtures. `scripts/labs-cli.mjs` shares these implementations.
 - `src/jobs/*`: registered-producer durable structured jobs; not a generic command runner.
 - `src/contextOps.ts` + `src/contextRanking.ts` + `src/contextBatch.ts`: ranked bounded context, caching, token/byte budgets, resumable analysis.
 - `src/analysis/*`: built-in repository analysis plus optional CodeGraph/LSP provider seams.

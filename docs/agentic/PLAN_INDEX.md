@@ -73,6 +73,9 @@ Plan 48 supersedes the deadline-specific runtime behavior in historical Plans 22
 | 48 | P0 (+ conditional P1) | Deadline feature retirement and focused ChatGPT tool quality | [plan](../superpowers/plans/2026-10-24-codexpro-deadline-retirement-tool-quality.md) | Released in v0.34.0; optional metadata evaluation omitted without evidence |
 | 49 | P0/P1 | Evidence-backed editing, image delivery, recovery, verification and public documentation | [plan](../superpowers/plans/2026-11-17-codexpro-full-reliability-and-evidence.md) | Released in v0.34.1; global installation verified |
 
+| 50 | P1 | Counterfactual Test Lab | [plan](../superpowers/plans/2026-12-06-testing-labs.md) | Implemented in 0.35.0 candidate; local full release gate passed |
+| 51 | P1 | Offline Contract Lab | [plan](../superpowers/plans/2026-12-06-testing-labs.md) | Implemented in 0.35.0 candidate; local full release gate passed |
+
 ## Verified implementation sequence
 
 `38 → 39 → 40 → 41 → 42 → 43 → 44 → 45 → 46`

@@ -58,6 +58,8 @@ import { inspectArchive, extractArchive } from "./archiveOps.js";
 import { readDocument } from "./documentOps.js";
 import { readNotebook } from "./notebookOps.js";
 import { inspectTable } from "./tableOps.js";
+import { challengeTests, challengeRequestShape } from "./challengeTests.js";
+import { simulateContract, contractRequestShape } from "./contractLab.js";
 import { inspectDependency } from "./dependencyOps.js";
 import { probeLocalService } from "./localServiceProbe.js";
 import { explainCapabilities } from "./capabilityExplain.js";
@@ -494,6 +496,8 @@ const FULL_TOOL_NAMES = [
   "inspect_table",
   "inspect_dependency",
   "probe_local_service",
+  "challenge_tests",
+  "simulate_contract",
   "read_many",
   "search_many",
   "gather_context",
@@ -641,6 +645,7 @@ export function toolNamesForMode(config: CodexProConfig): string[] {
   if (!config.codeGraphEnabled || config.writeMode !== "workspace") { const syncIndex = names.indexOf("codegraph_sync"); if (syncIndex !== -1) names.splice(syncIndex, 1); }
   if (!config.artifactExportEnabled) { const exportIndex = names.indexOf("export_file"); if (exportIndex !== -1) names.splice(exportIndex, 1); }
   if (!config.localServiceProbeEnabled) { const probeIndex = names.indexOf("probe_local_service"); if (probeIndex !== -1) names.splice(probeIndex, 1); }
+  if (!testingLabAvailable(config)) { const index = names.indexOf("challenge_tests"); if (index !== -1) names.splice(index, 1); }
   const goalsAvailable = config.goalsEnabled && config.writeMode === "workspace" && config.bashMode !== "off" && !config.connectionTest && goalPlatformStatus(config.goalDir).available;
   if (!goalsAvailable) {
     for (const goalTool of GOAL_TOOL_NAMES) { const goalIndex = names.indexOf(goalTool); if (goalIndex !== -1) names.splice(goalIndex, 1); }
@@ -677,7 +682,13 @@ export function registeredToolNames(server: McpServer): string[] {
   return [...(registeredToolNamesByServer.get(server as object) ?? [])];
 }
 
+function testingLabAvailable(config: CodexProConfig): boolean {
+  return config.toolMode === "full" && config.writeMode === "workspace" && config.bashMode !== "off" && !config.connectionTest && config.executionBackend === "host";
+}
+
 function shouldRegisterTool(config: CodexProConfig, name: string): boolean {
+  if (name === "challenge_tests") return testingLabAvailable(config);
+  if (name === "simulate_contract") return config.toolMode === "full";
   if (config.connectionTest && CONNECTION_TEST_HIDDEN_TOOLS.has(name)) return false;
   if (BASH_DEPENDENT_TOOL_NAMES.has(name) && config.bashMode === "off") return false;
   if (["write", "edit", "prepare_change_set", "apply_change_set", "revert_operation", "restore_checkpoint", "apply_patch", "import_file", "extract_archive", "git_stage", "git_commit", "git_push"].includes(name) && config.writeMode !== "workspace") return false;
@@ -3174,7 +3185,7 @@ export function createCodexProServer(
       inputSchema: {
         workspace_id: z.string().optional().describe("Workspace id from open_workspace. Omit to use the workspace selected for this MCP session."),
         path: z.string().describe("Image path relative to workspace root."),
-        max_bytes: z.number().int().min(4096).max(6000000).optional().describe("Maximum image bytes. Default: at least 1 MB, optionally up to 6 MB for screenshots.")
+        max_bytes: z.number().int().min(4096).max(6000000).optional().describe("Maximum image bytes. Default: 1–2 MB depending on read limit; explicitly request up to 6 MB for screenshots.")
       },
       annotations: READ_ONLY_ANNOTATIONS
     },
@@ -3844,6 +3855,46 @@ export function createCodexProServer(
         maxOutputBytes: args.max_output_bytes
       });
       return textResult(`# Dependency inspection\n\nPackage: ${result.packageName}\nKind: ${result.kind}\nInstalled version: ${result.installedVersion ?? "not resolved"}\nEntry point: ${result.resolvedEntrypoint ?? "unknown"}\nTypes: ${result.typesEntrypoint ?? "unknown"}\nWarnings: ${result.warnings.length || "none"}`, { workspace_id: workspace.id, ...result });
+    }
+  );
+
+  registerCodexTool(
+    config,
+    server,
+    "challenge_tests",
+    {
+      title: "Counterfactual Test Lab",
+      description: "Challenge existing tests with 1–4 explicit source replacements in fresh disposable Git snapshots. Call without arguments to discover eligible test checks; then supply one check_id, mutations and confirm=true. Requires Full, workspace-write and host Bash modes. No dependency install, no source edits; trusted project tests run on the host, not in an OS sandbox. Reports detected, survived, invalid, inconclusive or not_run.",
+      inputSchema: { workspace_id: z.string().optional(), ...challengeRequestShape },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
+    },
+    async (args) => {
+      const workspace = workspaces.getWorkspace(args.workspace_id);
+      const effective = configForWorkspace(workspace);
+      const result = await challengeTests(effective, guard, workspace, args, (action, resource) => {
+        assertWorkspaceToolPolicy(workspace, action, action === "bash" ? { command: resource } : { path: resource });
+      });
+      const summary = result.mode === "discover" ? "Select one eligible test check and 1–4 source replacements.\n" + ((result.checks ?? []).map(c => c.id + " — " + c.command).join("\n") || "No eligible checks found.") :
+        "Baseline: " + (result.baseline?.status ?? "unknown") + "\n" + (result.mutations ?? []).map(m => m.path + ": " + m.status + " — " + m.reason).join("\n");
+      return textResult("# Counterfactual Test Lab\n\n" + summary + "\n\n" + result.note, { workspace_id: workspace.id, ...result });
+    }
+  );
+
+  registerCodexTool(
+    config,
+    server,
+    "simulate_contract",
+    {
+      title: "Offline Contract Lab",
+      description: "Generate seeded, bounded synthetic response fixtures from a workspace JSON Schema or an explicit OpenAPI 3.1 JSON response. Returns success, boundary, empty, malformed, 429 and 503 cases without network calls or file writes. Unsupported constraints/references fail explicitly; see Testing Labs guide.",
+      inputSchema: { workspace_id: z.string().optional(), ...contractRequestShape },
+      annotations: READ_ONLY_ANNOTATIONS
+    },
+    async (args) => {
+      const workspace = workspaces.getWorkspace(args.workspace_id);
+      assertWorkspaceToolPolicy(workspace, "read", { path: args.path });
+      const result = await simulateContract(configForWorkspace(workspace), guard, workspace, args);
+      return textResult("# Offline Contract Lab\n\n" + result.scenarios.map(s => s.name + ": HTTP " + s.status + " — " + s.expected).join("\n") + "\n\n" + result.note, { workspace_id: workspace.id, ...result });
     }
   );
 

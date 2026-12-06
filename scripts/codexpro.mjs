@@ -78,6 +78,7 @@ Usage:
   codexpro connection-test --root /path/to/repo
   codexpro inspect --root /path/to/repo [--json]
   codexpro review --root /path/to/repo [--staged] [--path src/file.ts] [--json]
+  codexpro labs              Discover offline contract and counterfactual test workflows
   codexpro execute-handoff --agent opencode --model provider/model
   codexpro watch-handoff --agent opencode --model provider/model
   codexpro loop-handoff --agent opencode --model provider/model --review-command "node ./reviewer.js --status {{status_file}} --diff {{diff_file}} --plan-file {{plan_file}}"
@@ -4864,6 +4865,29 @@ async function main() {
   }
   if (subcommand === 'stop') {
     await runStop(argv.slice(1));
+    return;
+  }
+  if (subcommand === 'labs') {
+    const { runLabsCli, labsHelp } = await import('./labs-cli.mjs');
+    const action = argv[1];
+    if (!action || action === 'help' || action === '--help' || argv.includes('--help')) { labsHelp(); return; }
+    const args = parseArgs(argv.slice(2));
+    const root = realDir(args.root ?? process.env.CODEXPRO_ROOT ?? process.cwd());
+    const profile = loadWorkspaceProfile(root);
+    const mode = optionValue({}, profile, 'mode', ['CODEXPRO_MODE'], 'agent');
+    const bash = optionValue({}, profile, 'bash', ['CODEXPRO_BASH_MODE'], 'safe');
+    const write = writeOption({}, profile, mode);
+    const tools = optionValue({}, profile, 'toolMode', ['CODEXPRO_TOOL_MODE'], 'full');
+    const runtime = bashRuntimeOption({}, profile);
+    const bashExecutable = bashExecutableOption({}, profile);
+    const gitExecutable = gitExecutableOption({}, profile);
+    const { bashSession, requireBashSession } = bashSessionOptions({}, profile);
+    const configArgs = ['--root', root, '--allow-root', root, '--bash', bash, '--write', write, '--tool-mode', tools, '--bash-runtime', runtime];
+    if (bashExecutable) configArgs.push('--bash-executable', bashExecutable);
+    if (gitExecutable) configArgs.push('--git-executable', gitExecutable);
+    if (bashSession) configArgs.push('--bash-session', bashSession);
+    if (requireBashSession) configArgs.push('--require-bash-session');
+    await runLabsCli(action, args, configArgs);
     return;
   }
   if (subcommand === 'inspect' || subcommand === 'review') {

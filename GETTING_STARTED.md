@@ -179,6 +179,10 @@ If you see an error that the tunnel is already active, choose one of these fixes
 1. use the existing runtime and add the second project with `--project` / `settings set --project`, or
 2. create and configure a different OpenAI tunnel ID for the second runtime.
 
+## Testing Labs (development candidate)
+
+The 0.35.0 development build adds `codexpro labs` for counterfactual tests and offline contract fixtures. For setup, permissions and examples, see [Testing Labs](docs/testing-labs.md). These tools are not in the 0.34.1 stable download.
+
 ## 8. Common problems
 
 ### `Workspace root is outside allowed roots`

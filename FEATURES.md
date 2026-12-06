@@ -16,6 +16,12 @@ Feature availability depends on the active profile. Use `server_config` and `too
 - **Recovery and observation:** optional `workspace_snapshot.include_recovery` summarizes prior operations/jobs without replay; `read_codex_session.observation` returns bounded page counts labeled transcript-only evidence.
 - **Verification provenance:** synchronous checks and structured verification jobs include Git source identity and a current-state freshness indicator, with incomplete/untracked coverage labeled unknown.
 
+## Testing Labs (0.35.0 development candidate)
+
+- **Counterfactual Test Lab:** test explicit source replacements in independent temporary snapshots, with a passing baseline, trusted existing tests, and conservative outcome classification.
+- **Offline Contract Lab:** deterministic synthetic JSON and HTTP-error scenarios from a supported JSON Schema subset or OpenAPI 3.1 JSON response. No network or persistent service.
+- Full mode; local CLI: `codexpro labs`. See [examples, safety and limits](docs/testing-labs.md). Not part of the 0.34.1 public stable artifact.
+
 ## Quick start
 
 From an installed build:
