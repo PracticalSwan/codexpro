@@ -73,16 +73,16 @@ Plan 48 supersedes the deadline-specific runtime behavior in historical Plans 22
 | 48 | P0 (+ conditional P1) | Deadline feature retirement and focused ChatGPT tool quality | [plan](../superpowers/plans/2026-10-24-codexpro-deadline-retirement-tool-quality.md) | Released in v0.34.0; optional metadata evaluation omitted without evidence |
 | 49 | P0/P1 | Evidence-backed editing, image delivery, recovery, verification and public documentation | [plan](../superpowers/plans/2026-11-17-codexpro-full-reliability-and-evidence.md) | Released in v0.34.1; global installation verified |
 
-| 50 | P1 | Counterfactual Test Lab | [plan](../superpowers/plans/2026-12-06-testing-labs.md) | Implemented in 0.35.0 candidate; local full release gate passed |
-| 51 | P1 | Offline Contract Lab | [plan](../superpowers/plans/2026-12-06-testing-labs.md) | Implemented in 0.35.0 candidate; local full release gate passed |
+| 50 | P1 | Counterfactual Test Lab | [plan](../superpowers/plans/2026-12-06-testing-labs.md) | Released v0.35.0; final hosted and release gates passed |
+| 51 | P1 | Offline Contract Lab | [plan](../superpowers/plans/2026-12-06-testing-labs.md) | Released v0.35.0; final hosted and release gates passed |
 
-| 52 | P1 | Startup auto-update | [plan](../superpowers/plans/2026-12-07-startup-auto-update.md) | Implemented in 0.35.0 candidate; local full release gate passed |
+| 52 | P1 | Startup auto-update | [plan](../superpowers/plans/2026-12-07-startup-auto-update.md) | Released v0.35.0; final hosted and release gates passed |
 
-| 53 | P1 | Unified global and project instructions | [plan](../superpowers/plans/2026-12-07-global-instructions.md) | Implemented in 0.35.0 candidate; local full release gate passed |
+| 53 | P1 | Unified global and project instructions | [plan](../superpowers/plans/2026-12-07-global-instructions.md) | Released v0.35.0; final hosted and release gates passed |
 
-| 54 | P0 | Full Access accident prevention and capability-aware tool usage | [plan](../superpowers/plans/2026-12-07-full-access-safety.md) | Candidate implementation; focused tests passed |
-| 55 | P0 | macOS compatibility and hosted validation | [plan](../superpowers/plans/2026-12-07-macos-compatibility.md) | All four hosted lanes passed at 6a9c089 |
-| 56 | P1 | Per-command Bash transcript override | Auto/compact/full in existing Bash schema, CLI and saved settings; focused MCP and settings regressions | Implemented in 0.35.0 candidate |
+| 54 | P0 | Full Access accident prevention and capability-aware tool usage | [plan](../superpowers/plans/2026-12-07-full-access-safety.md) | Released v0.35.0; final hosted verification passed |
+| 55 | P0 | macOS compatibility and hosted validation | [plan](../superpowers/plans/2026-12-07-macos-compatibility.md) | Released v0.35.0; all four final hosted lanes passed |
+| 56 | P1 | Per-command Bash transcript override | Auto/compact/full in existing Bash schema, CLI and saved settings; focused MCP and settings regressions | Released v0.35.0; installed MCP regression passed |
 
 ## Verified implementation sequence
 
