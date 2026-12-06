@@ -28,674 +28,94 @@
   <body>
     <a class="skip-link" href="#quickstart">Skip to setup</a>
     <header class="site-header">
-      <a class="brand" href="#top" aria-label="CodexPro home">
-        <img class="brand-mark" src="./favicon.svg" width="34" height="34" alt="" aria-hidden="true" />
-        <span>CodexPro Full</span>
-      </a>
+      <a class="brand" href="#top"><img class="brand-mark" src="./favicon.svg" width="34" height="34" alt="" aria-hidden="true" /><span>CodexPro Full</span></a>
       <nav aria-label="Primary navigation">
         <a href="#quickstart">Start</a>
         <a href="#modes">Modes</a>
-        <a href="#testing-labs">Testing Labs</a>
-        <a href="#reference">Tools</a>
-        <a href="#faq">FAQ</a>
-        <a href="#stop">Stop</a>
+        <a href="#reference">Features</a>
+        <a href="#faq">Help</a>
         <a href="./zh.html">中文</a>
-        <a class="nav-star" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />Star on GitHub</a>
+        <a class="nav-star" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />GitHub</a>
       </nav>
     </header>
-
     <main id="top">
       <section class="hero">
         <div class="hero-copy">
-          <p class="launch-pill"><img src="./star.svg" alt="" aria-hidden="true" />PracticalSwan fork | local MCP bridge</p>
-          <p class="eyebrow">Install in your repo</p>
-          <h1>Use ChatGPT like your local coding agent.</h1>
-          <p class="hero-lede">
-            Install the CLI, run setup inside a project, then connect ChatGPT with the OpenAI Secure MCP Tunnel ID. ChatGPT gets bounded tools for the launch project and any additional projects you explicitly allow; ngrok and other Server URL transports remain explicit fallbacks.
-          </p>
-          <div class="install-line" role="group" aria-label="Install command">
-            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
-codexpro setup</code>
-            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz&#10;codexpro setup">Copy</button>
-          </div>
-          <p class="eyebrow"><strong>Release: 0.35.1.</strong> Tool-card reliability, Testing Labs, Full Access safeguards and Auto Bash transcripts. Start CodexPro manually after setup.</p>
-          <div class="hero-proof" aria-label="Core capabilities">
-            <span>explicit project access</span>
-            <span>loopback + bearer protected</span>
-            <span>safe bash default</span>
-            <span>repo-backed context</span>
-            <span>bounded evidence readers</span>
-            <span>0.33.0 tunnel heartbeat + child recovery</span>
-          </div>
+          <p class="eyebrow">Local MCP bridge</p>
+          <h1>Connect ChatGPT to your local code.</h1>
+          <p class="hero-lede">Inspect repositories, make guarded edits, run checks and recover interrupted work in explicitly allowed projects.</p>
           <div class="hero-actions">
-            <a class="button primary" href="#quickstart">Install CodexPro</a>
-            <a class="button secondary" href="https://github.com/PracticalSwan/codexpro/blob/main/GETTING_STARTED.md">Setup & multi-project guide</a>
-            <a class="button secondary star-button" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />Star on GitHub</a>
-            <a class="button secondary" href="https://github.com/PracticalSwan/codexpro/blob/main/FEATURES.md">View feature guide</a>
+            <a class="button primary" href="#quickstart">Get started</a>
+            <a class="button secondary" href="https://github.com/PracticalSwan/codexpro/releases/latest">Latest release</a>
+          </div>
+          <div class="hero-proof">
+            <span>Windows · Linux · macOS</span>
+            <span>Scoped workspaces</span>
+            <span>Safe Bash by default</span>
           </div>
         </div>
-
-        <div class="hero-visual" aria-label="CodexPro connection model">
+        <div class="hero-visual" aria-label="Connection model">
           <div class="workspace-demo blueprint">
-            <div class="demo-status">
-              <span class="status-dot" aria-hidden="true"></span>
-              <div class="status-label">
-                <strong>Selected local project</strong>
-                <small>your repo · your ChatGPT session · your machine</small>
-              </div>
-              <span class="status-badge">bounded</span>
-            </div>
-            <div class="connection-map" aria-label="Connection flow">
-              <div>
-                <span>01</span>
-                <strong>Local repo</strong>
-                <p>AGENTS.md, git state, selected files, and .ai-bridge plans.</p>
-              </div>
-              <div>
-                <span>02</span>
-                <strong>CodexPro</strong>
-            <p>Token-protected MCP server with workspace, bash, write, evidence-reader, and tool modes.</p>
-              </div>
-              <div>
-                <span>03</span>
-                <strong>ChatGPT MCP app</strong>
-                <p>Read, search, edit, review, verify, or hand off through MCP.</p>
-              </div>
-            </div>
-            <div class="trust-row">
-              <div><span>Not a model proxy</span><strong>uses your own ChatGPT account</strong></div>
-              <div><span>Not a quota bypass</span><strong>product limits still apply</strong></div>
-              <div><span>Not an OS sandbox</span><strong>keep roots scoped to the repo</strong></div>
+            <div class="demo-status"><span class="status-dot" aria-hidden="true"></span><div class="status-label"><strong>Your project</strong><small>Your account · your machine</small></div></div>
+            <div class="connection-map">
+              <div><span>01</span><strong>Local repository</strong><p>Files, Git and project instructions.</p></div>
+              <div><span>02</span><strong>CodexPro</strong><p>Authenticated MCP tools.</p></div>
+              <div><span>03</span><strong>ChatGPT</strong><p>OpenAI Secure MCP Tunnel.</p></div>
             </div>
           </div>
-          <div class="floating-note">
-            <span>After setup</span>
-            <strong>codexpro start</strong>
-            <small>Run this from the same repo when you want ChatGPT connected again.</small>
-          </div>
         </div>
       </section>
 
-      <section class="strip" aria-label="Core workflow">
-        <div>
-          <span>01</span>
-          <strong>Install</strong>
-          <p>Install tagged 0.35.1. Use current <code>main</code> only for later verified items listed under Unreleased.</p>
-        </div>
-        <div>
-          <span>02</span>
-          <strong>Setup</strong>
-          <p>Run <code>codexpro setup</code> inside your project.</p>
-        </div>
-        <div>
-          <span>03</span>
-          <strong>Connect</strong>
-          <p>Choose Connection: Tunnel in ChatGPT and select or paste the OpenAI Tunnel ID.</p>
-        </div>
-      </section>
-
-      <section class="section two-col" aria-labelledby="reliability-title">
-        <div>
-          <p class="eyebrow">Connection reliability</p>
-          <h2 id="reliability-title">Long-lived tunnel sessions recover without restarting CodexPro.</h2>
-          <p>The tunnel client has its own finite transport lifetime and checks <code>/readyz</code> after startup. Command limits, durable jobs and transport recovery are independent; there is no configurable global MCP deadline.</p>
-          <p>If the tunnel child exits or becomes persistently not-ready, the launcher marks transport unavailable, replaces only the tunnel-client child with bounded backoff, then returns to ready after the replacement passes its readiness check. The local MCP server, runtime generation, workspace selection, bearer boundary, and tunnel lease stay in place.</p>
-          <p>This recovery behavior is included in the 0.35.0 release.</p>
-        </div>
-        <div class="value-matrix">
-          <div><small>Stable artifact</small><strong>0.35.1 from GitHub Releases</strong></div>
-          <div><small>Release line</small><strong>0.35.1 with v13 card and transcript fixes</strong></div>
-          <div><small>Recovery scope</small><strong>Restart only tunnel-client, not the local MCP runtime</strong></div>
-          <div><small>Runtime truth</small><strong><code>transportState</code> is unavailable during recovery and ready only after <code>/readyz</code> succeeds</strong></div>
-        </div>
-      </section>
-
-      <section class="section value-section">
-        <div>
-          <p class="eyebrow">Use the account you already have</p>
-          <h2>Give ChatGPT a real local workspace, not another paste buffer.</h2>
-          <p>
-            CodexPro is for builders who already pay for ChatGPT and want that subscription to do more than answer questions. It gives ChatGPT a local project bridge: file reads, exact edits, source writes, search, git status, git diff, and allowlisted verification commands.
-          </p>
-          <p>
-            Codex and ChatGPT are different product surfaces. If one workflow is unavailable and another surface you already have access to is still available, CodexPro lets you work against the same local repo without changing either product's limits.
-          </p>
-          <p>
-            If your ChatGPT account exposes a stronger model in the web app, and that model surface can call custom MCP plugins, CodexPro lets it work against your local repo through MCP. Some model surfaces cannot call connectors or MCP tools directly. CodexPro does not provide, proxy, resell, or unlock models; it gives compatible ChatGPT sessions local coding tools and repo context.
-          </p>
-        </div>
-        <div class="value-matrix">
-          <div>
-            <small>ChatGPT web can see</small>
-            <strong>AGENTS.md, .ai-bridge, git state, source files, and selected Codex-style context</strong>
-          </div>
-          <div>
-            <small>Normal coding mode can</small>
-            <strong>read, write, edit, search, and verify directly in the workspace</strong>
-          </div>
-          <div>
-            <small>Pro planning mode can</small>
-            <strong>export a durable context bundle for sessions where MCP tools are unavailable</strong>
-          </div>
-          <div>
-            <small>Best account fit</small>
-            <strong>A ChatGPT web surface with custom MCP access. OpenAI currently documents full write/modify MCP for Business and Enterprise/Edu, with read/fetch MCP access for Pro.</strong>
-          </div>
-        </div>
-      </section>
-
-      <section id="execute" class="section two-col">
-        <div>
-          <p class="eyebrow">Planner to executor</p>
-          <h2>Let ChatGPT plan, then run a local agent on your machine.</h2>
-          <p>
-            Handoff mode keeps ChatGPT planning-only. ChatGPT writes <code>.ai-bridge/current-plan.md</code>, then you decide whether to run a local implementation agent from your terminal.
-          </p>
-          <p>
-            <code>codexpro execute-handoff</code> runs the saved plan through OpenCode, Pi, Codex, or a custom command, then collects status, stdout/stderr excerpts, and the final git diff back into <code>.ai-bridge</code> for ChatGPT review. In 0.33.0 and later, standard Git/GitHub remote mutations are blocked inside the handoff executor unless the operator explicitly opts in, and interrupted/orphaned receipts require reconciliation before retry.
-          </p>
-        </div>
-        <div class="command-stack">
-          <div>
-            <small>Preview first</small>
-            <pre><code>codexpro execute-handoff --agent opencode --model provider/model --dry-run</code></pre>
-          </div>
-          <div>
-            <small>Run locally</small>
-            <pre><code>codexpro execute-handoff --agent opencode --model provider/model</code></pre>
-          </div>
-          <div>
-            <small>Custom agent</small>
-            <pre><code>codexpro execute-handoff --agent custom --command "my-agent --task-file {{plan_file}}"</code></pre>
-          </div>
-          <div>
-            <small>Result files</small>
-            <pre><code>.ai-bridge/agent-status.md
-.ai-bridge/implementation-diff.patch
-.ai-bridge/execution-log.jsonl</code></pre>
-          </div>
-        </div>
-      </section>
-
-      <section class="section two-col">
-        <div>
-          <p class="eyebrow">Compared with generic workspace bridges</p>
-          <h2>CodexPro is the ChatGPT-first local coding loop.</h2>
-          <p>
-            The transport can look similar: local MCP server, workspace root, and a tunnel. CodexPro is more opinionated. It is built for one job: make ChatGPT custom MCP apps useful against explicitly allowed local projects without widening the trust boundary.
-          </p>
-          <p>
-            That means setup first, explicit safety modes, repo-backed context files, reviewable diffs, compact cards, and no model proxying, account pooling, quota bypassing, third-party Pro scraping, or OS sandbox claims.
-          </p>
-        </div>
-        <div class="value-matrix">
-          <div>
-            <small>Product loop</small>
-            <strong>Install, setup in a repo, allow only the projects you choose, then inspect/edit/verify.</strong>
-          </div>
-          <div>
-            <small>Control surface</small>
-            <strong>Bash, write/edit, tool mode, Codex session reads, and handoff execution are separate switches.</strong>
-          </div>
-          <div>
-            <small>Context model</small>
-            <strong>AGENTS.md and .ai-bridge keep durable project memory in files you can review.</strong>
-          </div>
-          <div>
-            <small>Trust model</small>
-            <strong>Your ChatGPT account, your local repo, your explicit tunnel ID, and environment-only runtime credential.</strong>
-          </div>
-        </div>
-      </section>
-
-      <section id="testing-labs" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">New in 0.35.0</p>
-          <h2>Test the behavior, not just the happy path.</h2>
-          <p>Two bounded testing labs for Full mode.</p>
-          <p>Capability-aware tool guidance recommends relevant specialist workflows. Full Access accident guards block selected destructive shell/Git commands; <code>scratch_artifact</code> supports ownership-validated temporary cleanup. Not an OS sandbox.</p>
-        </div>
-        <div class="reference-grid">
-          <article class="card">
-            <h3>Counterfactual Test Lab</h3>
-            <p>Check whether your tests detect a deliberate source-code change. Run an existing test in disposable copies, compare the baseline and variants, and keep the original project untouched.</p>
-            <div class="install-line"><code>codexpro labs challenge --root .</code><button class="copy-button" data-copy="codexpro labs challenge --root .">Copy</button></div>
-            <p>Requires explicit confirmation and trusted host tests. No dependency installation.</p>
-          </article>
-          <article class="card">
-            <h3>Offline Contract Lab</h3>
-            <p>Generate repeatable success, boundary, malformed, empty and HTTP-error fixtures from a supported JSON Schema or OpenAPI response. No provider calls.</p>
-            <div class="install-line"><code>codexpro labs contract --path schema.json --seed 42</code><button class="copy-button" data-copy="codexpro labs contract --path schema.json --seed 42">Copy</button></div>
-            <p>Use the fixtures in your existing tests. No persistent mock server or file writes.</p>
-          </article>
-        </div>
-        <p><a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/testing-labs.md">Read the Testing Labs guide, examples and limits.</a></p>
-      </section>
-
-      <section id="quickstart" class="section two-col">
-        <div>
-          <p class="eyebrow">Quick start</p>
-          <h2>Install once, then run setup in your repo.</h2>
-          <p>
-            The default path uses normal coding mode, workspace writes, safe bash, and OpenAI Secure MCP Tunnel. After one-time Platform tunnel/key setup and profile migration, daily startup is just <code>codexpro start</code>.
-          </p>
+      <section class="section two-col" id="quickstart">
+        <div><p class="eyebrow">Installation</p><h2>Connect in three steps</h2>
+          <p>Requires Node.js 20+, Git and compatible custom MCP access in ChatGPT.</p>
+          <div class="install-line" role="group" aria-label="Install command"><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz</code><button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz">Copy</button></div>
+          <p><a href="https://github.com/PracticalSwan/codexpro/blob/main/GETTING_STARTED.md">Full setup guide</a></p>
         </div>
         <div class="steps">
-          <div class="step">
-            <span>1</span>
-            <div>
-              <strong>Install globally</strong>
-              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
-codexpro --version</code></pre>
-            </div>
-          </div>
-          <div class="step">
-            <span>2</span>
-            <div>
-              <strong>Run guided setup</strong>
-              <pre><code>codexpro setup</code></pre>
-            </div>
-          </div>
-          <div class="step">
-            <span>3</span>
-            <div>
-              <strong>Prepare ChatGPT</strong>
-              <p>In ChatGPT, enable Developer mode and keep CSP enforcement on. Then open the custom MCP app/connection UI (labels vary by plan/client).</p>
-            </div>
-          </div>
-          <div class="step">
-            <span>4</span>
-            <div>
-              <strong>Connect the tunnel</strong>
-              <p>Choose Connection: Tunnel and select or paste the same <code>tunnel_...</code> ID saved for CodexPro. Keep CodexPro running; <code>0.33.0</code> supervises and replaces its tunnel-client child if that child exits or becomes persistently not-ready.</p>
-            </div>
-          </div>
-          <div class="step">
-            <span>5</span>
-            <div>
-              <strong>Use CodexPro in chat</strong>
-              <p>Ask ChatGPT to inspect files, make scoped edits, and verify with search, read, bash, and git tools.</p>
-            </div>
-          </div>
-        </div>
-        <p>
-          Need two ChatGPT conversations on different projects? Prefer one CodexPro runtime with additional allowed roots via <code>--project</code> or <code>settings set --project</code>. Use separate runtimes only with separate local ports and distinct tunnel IDs. See the <a href="https://github.com/PracticalSwan/codexpro/blob/main/GETTING_STARTED.md">setup & multi-project guide</a>.
-        </p>
-      </section>
-
-      <section class="section">
-        <div class="section-heading">
-          <p class="eyebrow">Tunnel choices</p>
-          <h2>Pick the URL strategy that matches your workflow.</h2>
-        </div>
-        <div class="compare-grid">
-          <article>
-            <span class="tag">Recommended</span>
-            <h3>OpenAI Secure MCP Tunnel</h3>
-            <p>Primary ChatGPT path. Create one Platform tunnel, save its non-secret tunnel ID in the project profile, and keep the official tunnel-client plus CodexPro running.</p>
-            <pre><code>codexpro start</code></pre>
-          </article>
-          <article>
-            <span class="tag">Stable HTTP fallback</span>
-            <h3>ngrok free dev domain</h3>
-            <p>Use a stable Server URL only when you deliberately choose the HTTP fallback path instead of the OpenAI tunnel.</p>
-            <pre><code>codexpro ngrok --hostname your-name.ngrok-free.dev</code></pre>
-          </article>
-          <article>
-            <span class="tag">Custom</span>
-            <h3>Cloudflare named tunnel</h3>
-            <p>Use your own domain, such as <code>codexpro.example.com</code>, and keep one ChatGPT URL.</p>
-            <pre><code>codexpro stable --hostname codexpro.example.com --tunnel-name codexpro</code></pre>
-          </article>
-          <article>
-            <span class="tag">Tailnet</span>
-            <h3>Tailscale Funnel</h3>
-            <p>Use your device's <code>.ts.net</code> hostname when your tailnet already allows public Funnel HTTPS.</p>
-            <pre><code>codexpro tailscale --hostname your-device.your-tailnet.ts.net</code></pre>
-          </article>
+          <div class="step"><span>1</span><div><strong>Install</strong><p>Run the stable package installation command.</p></div></div>
+          <div class="step"><span>2</span><div><strong>Configure</strong><p>Create the authorized OpenAI tunnel and save its runtime key; run <code>codexpro setup</code> in your project.</p></div></div>
+          <div class="step"><span>3</span><div><strong>Connect</strong><p>Run <code>codexpro start</code> manually, then connect the same Tunnel ID in ChatGPT.</p></div></div>
         </div>
       </section>
-
-      <section id="ngrok" class="section two-col">
-        <div>
-          <p class="eyebrow">ngrok setup</p>
-          <h2>Use ngrok's free dev domain for a fixed ChatGPT connector URL.</h2>
-          <p>
-            ngrok free accounts include a dev domain. Find it in the ngrok dashboard under Universal Gateway -> Domains, save it once in CodexPro, and future starts from the same repo are just <code>codexpro start</code>.
-          </p>
-          <p>
-            That means users do not need to change ChatGPT settings every time they restart CodexPro.
-          </p>
-        </div>
-        <div class="command-stack">
-          <div>
-            <small>One-time ngrok auth</small>
-            <pre><code>ngrok config add-authtoken YOUR_NGROK_TOKEN</code></pre>
-          </div>
-          <div>
-            <small>Save the CodexPro workspace profile</small>
-            <pre><code>codexpro settings set --tunnel ngrok --hostname your-name.ngrok-free.dev</code></pre>
-          </div>
-          <div>
-            <small>Daily start</small>
-            <pre><code>codexpro start</code></pre>
-          </div>
-        </div>
-      </section>
-
-      <section id="cloudflare" class="section two-col reverse">
-        <div class="command-stack">
-          <div>
-            <small>Quick tunnel</small>
-            <pre><code>codexpro start --tunnel cloudflare</code></pre>
-          </div>
-          <div>
-            <small>Named tunnel with your domain</small>
-            <pre><code>cloudflared tunnel login
-cloudflared tunnel create codexpro
-cloudflared tunnel route dns codexpro codexpro.example.com</code></pre>
-          </div>
-          <div>
-            <small>Daily stable start</small>
-            <pre><code>codexpro stable --hostname codexpro.example.com --tunnel-name codexpro</code></pre>
-          </div>
-        </div>
-        <div>
-          <p class="eyebrow">Cloudflare setup</p>
-          <h2>Start instantly with quick tunnels or keep a custom domain with named tunnels.</h2>
-          <p>
-            CodexPro can install <code>cloudflared</code> into <code>~/.codexpro/bin</code> when it is missing. No sudo, Homebrew, apt, or winget step is required for the default path.
-          </p>
-          <p>
-            Quick tunnels are disposable. If you own a domain, use a Cloudflare named tunnel and route DNS to a hostname such as <code>codexpro.example.com</code>. The hostname stays the same across restarts, so the ChatGPT app Server URL does not need to change.
-          </p>
-        </div>
-      </section>
-
-      <section id="modes" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">Modes</p>
-          <h2>Use the right level of control for the task.</h2>
-        </div>
-        <div class="mode-row">
-          <div>
-            <strong>Normal coding</strong>
-            <p>Default. ChatGPT can inspect, write, edit, search, and verify inside the workspace.</p>
-          </div>
-          <div>
-            <strong>Handoff</strong>
-            <p>Planning-only. ChatGPT writes <code>.ai-bridge/current-plan.md</code> and Codex executes locally.</p>
-          </div>
-          <div>
-            <strong>Pro planning</strong>
-            <p>Exports a durable context file for models or surfaces that cannot call connectors or MCP tools directly.</p>
-          </div>
-        </div>
-      </section>
-
-      <section id="reference" class="section reference-section">
-        <div class="section-heading">
-          <p class="eyebrow">Complete setup data</p>
-          <h2>Everything needed to install, connect, use, and stop CodexPro.</h2>
-          <p>
-            This page keeps the high-signal details in one place: commands, ChatGPT app fields, tunnel choices, tools, saved settings, safety defaults, and useful links.
-          </p>
-        </div>
-
-        <div class="reference-grid">
-          <article>
-            <small>Install</small>
-            <h3>Install globally once</h3>
-            <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz</code></pre>
-            <p>The release package is <code>codexpro-full</code> and installs the compatible <code>codexpro</code> CLI. GitHub Releases are canonical; the npm-registry package is not published yet.</p>
-          </article>
-          <article>
-            <small>First run</small>
-            <h3>Guided setup</h3>
-            <pre><code>codexpro setup</code></pre>
-            <p>Setup saves the tunnel provider, hostname, port, mode, and token for the current workspace.</p>
-          </article>
-          <article>
-            <small>Daily start</small>
-            <h3>Reuse saved profile</h3>
-            <pre><code>codexpro start</code></pre>
-            <p>After setup, future starts from the same repo reuse the saved profile automatically.</p>
-          </article>
-          <article>
-            <small>ChatGPT settings path</small>
-            <h3>Enable custom MCP apps</h3>
-            <dl>
-              <div><dt>Open</dt><dd>ChatGPT Settings</dd></div>
-              <div><dt>Developer mode</dt><dd>Apps → Advanced settings where available; Business/Enterprise/Edu may require workspace-admin enablement</dd></div>
-              <div><dt>Keep on</dt><dd>Enforce CSP in developer mode when that control is shown</dd></div>
-              <div><dt>Then</dt><dd>Open the custom app/MCP connection UI and choose the tunnel connection</dd></div>
-            </dl>
-            <p>Developer mode is only the setting that enables the custom MCP app workflow. CodexPro widgets work with CSP enabled.</p>
-          </article>
-          <article>
-            <small>Primary ChatGPT connection</small>
-            <h3>Select the OpenAI tunnel</h3>
-            <dl>
-              <div><dt>Name</dt><dd>CodexPro</dd></div>
-              <div><dt>Description</dt><dd>Local workspace bridge for ChatGPT coding</dd></div>
-              <div><dt>Connection</dt><dd>Tunnel</dd></div>
-              <div><dt>Tunnel ID</dt><dd>Select or paste the same <code>tunnel_...</code> ID saved in CodexPro</dd></div>
-            </dl>
-            <p>Server URL forms are only for the explicit ngrok/Cloudflare/Tailscale HTTP fallback paths. Keep the OpenAI runtime key out of ChatGPT and workspace profiles.</p>
-          </article>
-          <article>
-            <small>Doctor</small>
-            <h3>Preflight checks</h3>
-            <pre><code>codexpro doctor</code></pre>
-            <p>Checks Node, build output, saved profile, port availability, tunnel prerequisites, clipboard support, and browser-open support.</p>
-          </article>
-          <article>
-            <small>Settings</small>
-            <h3>Manage saved profiles</h3>
-            <pre><code>codexpro settings
-codexpro settings set --tunnel ngrok --hostname your-name.ngrok-free.dev
-codexpro settings delete --yes</code></pre>
-            <p>Use settings to switch providers, reuse another repo setup, or delete a workspace preference.</p>
-          </article>
-          <article>
-            <small>Controls</small>
-            <h3>Terminal keys</h3>
-            <dl>
-              <div><dt>Enter</dt><dd>Open ChatGPT connector settings</dd></div>
-              <div><dt>c</dt><dd>Copy Server URL again</dd></div>
-              <div><dt>o</dt><dd>Open local admin dashboard</dd></div>
-              <div><dt>q</dt><dd>Stop CodexPro</dd></div>
-            </dl>
-          </article>
-          <article>
-            <small>Local admin</small>
-            <h3>Setup, profile, and status</h3>
-            <p>Press <code>o</code> to open the token-protected admin dashboard. It shows install/start commands, ChatGPT connection steps, saved profile settings, modes, allowed roots, and advanced restart shortcuts.</p>
-          </article>
-        </div>
-
-        <div class="tool-reference">
-          <div>
-            <p class="eyebrow">0.33.0 MCP surface</p>
-            <h3>Core tools plus gated Full Access features.</h3>
-          </div>
-          <div class="tool-list">
-            <span>codexpro</span>
-            <span>server_config</span>
-            <span>codexpro_self_test</span>
-            <span>open_current_workspace</span>
-            <span>open_workspace</span>
-            <span>tree</span>
-            <span>search</span>
-            <span>read</span>
-            <span>view_image</span>
-            <span>write</span>
-            <span>edit</span>
-            <span>bash</span>
-            <span>show_changes</span>
-            <span>read_handoff</span>
-            <span>wait_for_handoff</span>
-            <span>export_pro_context</span>
-            <span>handoff_to_agent</span>
-            <span>operation_status</span>
-            <span>workspace_events</span>
-            <span>run_checks</span>
-            <span>verify_changes</span>
-            <span>git_history</span>
-            <span>git_blame</span>
-            <span>code_intelligence_status</span>
-            <span>read_notebook</span>
-            <span>inspect_table</span>
-            <span>inspect_dependency</span>
-            <span>probe_local_service (opt-in Full)</span>
-            <span>inspect_archive</span>
-            <span>read_document</span>
-            <span>export_file</span>
-            <span>propose_goal</span>
-            <span>review_goal</span>
-            <span>project_goal</span>
-          </div>
-        </div>
-
-        <div class="reference-grid compact">
-          <article>
-            <small>Safety defaults</small>
-            <h3>Blocked paths</h3>
-            <p><code>.env</code>, private keys, <code>.git</code>, generic <code>node_modules</code> access, generated build/cache folders, paths outside the workspace, and symlink escapes are refused. The exact declared-dependency reader and opt-in loopback probe keep separate containment/host gates.</p>
-          </article>
-          <article>
-            <small>Safe bash</small>
-            <h3>Verification without full shell</h3>
-            <p>Safe mode allows common repo inspection, git, tests, lint, typecheck, and build commands. Use full bash only for trusted local repos.</p>
-          </article>
-          <article>
-            <small>No surprise shell</small>
-            <h3>Disable or target bash</h3>
-            <p>Use <code>codexpro start --no-bash</code>, or keep bash enabled with <code>--bash-session main --require-bash-session</code>. Session labels target this local CodexPro server, not a Codex app chat.</p>
-          </article>
-          <article>
-            <small>Codex sessions</small>
-            <h3>Opt-in local history browser</h3>
-            <p><code>--codex-sessions metadata</code> lists local Codex session ids, titles, cwd paths, and resume commands. <code>read</code> mode adds bounded transcript reads; neither mode attaches to a live Codex chat.</p>
-          </article>
-          <article>
-            <small>Visual widgets</small>
-            <h3>Compact cards for key results</h3>
-            <p>Default-on MCP Apps cards cover workspace, Git, changes, runtime diagnostics, verification, durable jobs, operation receipts, safety scans, and Testing Labs. Version 0.35.1 keeps Bash, reads and searches in ordinary MCP results; ChatGPT controls activity grouping and card retention. Cards are bounded snapshots.</p>
-            <p>Workspace opening loads global Codex-home AGENTS guidance first, then workspace guidance. Resolve nested instructions before editing; guidance cannot expand permissions.</p>
-            <p>Default-on startup auto-update checks newer stable releases for global installations. Disable with <code>codexpro settings user-default --auto-update off</code>. Existing runtimes are never stopped; start again after a successful update.</p>
-          </article>
-          <article>
-            <small>Stable URL rule</small>
-            <h3>One URL needs one reserved hostname</h3>
-            <p>Cloudflare quick tunnels change on restart. Use an ngrok free dev domain, Cloudflare named tunnel, or Tailscale Funnel when you want one ChatGPT app URL.</p>
-          </article>
-          <article>
-            <small>Local web admin</small>
-            <h3>Edit next-run profile defaults</h3>
-            <p>Bash transcript defaults to Auto: compact on success, expanded on failure. Set <code>transcript: "full"</code>, <code>"compact"</code> or <code>"auto"</code> on a single Bash tool call without restarting.</p>
-            <p>The token-protected local page can save tunnel/runtime modes, Bash transcript, Codex sessions, analysis, artifact export, Durable Goals, CodeGraph/LSP settings, Git-push gating, environment inheritance, widget origin, and tunnel paths for the next <code>codexpro start</code>. Authentication tokens remain hidden.</p>
-          </article>
-          <article>
-            <small>Local executor</small>
-            <h3>Execution stays on your machine</h3>
-            <p><code>execute-handoff</code> is a terminal command, not a remote MCP tool. Use <code>--dry-run</code> before running unfamiliar agents or custom commands.</p>
-          </article>
-        </div>
-
-        <div class="link-row" aria-label="Documentation links">
-          <a class="star-link" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />Star the GitHub repo</a>
-          <a href="https://github.com/PracticalSwan/codexpro/blob/main/GETTING_STARTED.md">Getting started</a>
-          <a href="https://github.com/PracticalSwan/codexpro/blob/main/FEATURES.md">Feature guide</a>
-          <a href="https://github.com/PracticalSwan/codexpro/blob/main/DOMAIN_SETUP.md">Stable URL guide</a>
-          <a href="https://github.com/PracticalSwan/codexpro/blob/main/FAQ.md">FAQ</a>
-          <a href="https://github.com/PracticalSwan/codexpro/blob/main/SECURITY.md">Security notes</a>
-        </div>
-      </section>
-
-      <section id="faq" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">FAQ</p>
-          <h2>The questions users will ask before installing.</h2>
-          <p>Short answers for account requirements, setup, URLs, safety, and what ChatGPT can actually access.</p>
-        </div>
-        <div class="faq-grid">
-          <article>
-            <h3>Which ChatGPT account should I use?</h3>
-            <p>Use a ChatGPT web surface with custom MCP access. OpenAI currently documents full write/modify MCP for Business and Enterprise/Edu, with read/fetch MCP access for Pro. Availability can change, and a specific model surface may still be unable to call connectors; use Pro context fallback for those sessions.</p>
-          </article>
-          <article>
-            <h3>Does CodexPro bypass rate limits?</h3>
-            <p>No. It does not bypass, avoid, increase, pool, resell, or modify ChatGPT, Codex, OpenAI, or third-party model limits. Every request still runs through your own ChatGPT session and whatever limits that account has.</p>
-          </article>
-          <article>
-            <h3>Why install globally?</h3>
-            <p>Global install gives users one command: <code>codexpro setup</code>. It avoids long <code>npx</code> commands and makes daily startup simply <code>codexpro start</code>.</p>
-          </article>
-          <article>
-            <h3>What URL should I use?</h3>
-            <p>Use OpenAI Secure MCP Tunnel for the recommended ChatGPT path. Use ngrok, Cloudflare, or Tailscale only when you deliberately choose an HTTP Server URL fallback.</p>
-          </article>
-          <article>
-            <h3>Can ChatGPT see my Codex context?</h3>
-            <p>It can read explicit context files such as <code>AGENTS.md</code>, <code>.ai-bridge</code>, git status/diff, and selected source files. It cannot read hidden Codex runtime memory.</p>
-          </article>
-          <article>
-            <h3>Should CSP stay enabled?</h3>
-            <p>Yes. Keep Enforce CSP in developer mode enabled when that control is shown. Manage the custom MCP app/connection from ChatGPT Apps / Developer mode; exact labels vary by plan and client.</p>
-          </article>
-        </div>
-      </section>
-
-      <section id="stop" class="section two-col">
-        <div>
-          <p class="eyebrow">Start and stop</p>
-          <h2>Keep the terminal running while ChatGPT uses the connector.</h2>
-          <p>
-            CodexPro owns the local MCP server and the tunnel process. Stop it when the session is over.
-          </p>
-        </div>
+      <section class="section two-col" id="modes">
+        <div><p class="eyebrow">Permissions</p><h2>Choose the right access</h2><p>Configure tool surface, write permissions and Bash separately.</p></div>
         <div class="rules">
-          <div>
-            <strong>Start</strong>
-            <p>Run <code>codexpro start</code> in the target repo. The Server URL is copied automatically.</p>
-          </div>
-          <div>
-            <strong>Open</strong>
-            <p>Press Enter in the terminal to open ChatGPT connector settings.</p>
-          </div>
-          <div>
-            <strong>End</strong>
-            <p>Press <code>q</code> or Ctrl+C. Quick tunnel URLs stop working. Stable hostnames stay reserved.</p>
-          </div>
+          <div><strong>Minimal / Standard / Full</strong><p>Select the available MCP tools. Standard is the default.</p></div>
+          <div><strong>Workspace / Handoff / Off</strong><p>Allow direct edits, planning handoffs or no writes.</p></div>
+          <div><strong>Safe / Full / Off</strong><p>Choose shell access. Full Bash is not a sandbox.</p></div>
         </div>
       </section>
-
-      <section class="section safety">
-        <div>
-          <p class="eyebrow">Safety boundary</p>
-          <h2>This is a local developer bridge, not an OS sandbox.</h2>
+      <section class="section" id="reference">
+        <p class="eyebrow">Capabilities</p><h2>Tools for real development work</h2>
+        <div class="rules">
+          <div><strong>Inspect and edit</strong><p>Search, project context, guarded changes, Git review and optional code intelligence.</p></div>
+          <div><strong>Verify and recover</strong><p>Bash transcripts, tests, durable jobs, checkpoints and Goals.</p></div>
+          <div id="testing-labs"><strong>Testing Labs</strong><p>Counterfactual tests and offline contract scenarios. <a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/testing-labs.md">Guide</a></p></div>
         </div>
-        <ul>
-          <li>Public tunnels are token-protected by default.</li>
-          <li><code>.env</code>, private keys, <code>.git</code>, <code>node_modules</code>, and symlink escapes are blocked.</li>
-          <li>Safe bash allows common inspection and test commands, not arbitrary shell control.</li>
-          <li><code>--no-bash</code> disables all ChatGPT-triggered shell commands.</li>
-          <li><code>--bash-session</code> with <code>--require-bash-session</code> requires explicit session targeting before bash runs.</li>
-          <li>Use handoff mode when you want ChatGPT to plan and Codex to edit.</li>
-        </ul>
+        <p><a href="https://github.com/PracticalSwan/codexpro/blob/main/FEATURES.md">Feature reference</a> · <a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/usage-workflows.md">Advanced workflows</a></p>
+      </section>
+      <section class="section two-col" id="faq">
+        <div><p class="eyebrow">Support</p><h2>Connection and troubleshooting</h2><p><a href="https://github.com/PracticalSwan/codexpro/blob/main/FAQ.md">Frequently asked questions</a></p></div>
+        <div class="rules">
+          <div id="chatgpt"><strong>OpenAI Secure MCP Tunnel</strong><p>The default connection does not require a public inbound URL.</p></div>
+          <div id="url"><span id="ngrok"></span><span id="cloudflare"></span><strong>HTTP alternatives</strong><p>ngrok, Cloudflare, Tailscale and local-only access. <a href="https://github.com/PracticalSwan/codexpro/blob/main/DOMAIN_SETUP.md">Transport guide</a></p></div>
+          <div id="stop"><strong>Runtime management</strong><p><code>codexpro doctor</code> · <code>codexpro status</code> · <code>codexpro stop</code></p></div>
+          <div id="execute"><strong>Handoff and context export</strong><p><a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/usage-workflows.md#handoff-workflows">Local workflows</a></p></div>
+        </div>
+      </section>
+      <section class="section safety">
+        <div><p class="eyebrow">Trust boundary</p><h2>Local access, explicit authority.</h2></div>
+        <div><p>Use trusted projects and scoped roots. Keep authentication enabled. CodexPro does not unlock models, bypass quotas or provide OS-level isolation.</p><p><a href="https://github.com/PracticalSwan/codexpro/blob/main/SECURITY.md">Security policy</a></p></div>
       </section>
     </main>
-
     <footer class="site-footer">
-      <span>CodexPro Full</span>
-      <a class="star-link" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />Star on GitHub</a>
-      <a href="https://github.com/PracticalSwan/codexpro/blob/main/GETTING_STARTED.md">Getting started</a>
-      <a href="https://github.com/PracticalSwan/codexpro/blob/main/FEATURES.md">Features</a>
+      <span>CodexPro Full · MIT</span>
+      <a href="https://github.com/PracticalSwan/codexpro">GitHub</a>
+      <a href="https://github.com/PracticalSwan/codexpro/blob/main/CONTRIBUTING.md">Contributing</a>
+      <a href="https://github.com/PracticalSwan/codexpro/blob/main/CHANGELOG.md">Changelog</a>
       <a href="./zh.html">中文</a>
-      <a href="https://github.com/PracticalSwan/codexpro/blob/main/SECURITY.md">Security</a>
     </footer>
-
     <script src="./script.js"></script>
   </body>
 </html>

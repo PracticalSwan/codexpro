@@ -26,454 +26,96 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <a class="skip-link" href="#quickstart">跳到设置</a>
+    <a class="skip-link" href="#quickstart">跳到安装指南</a>
     <header class="site-header">
-      <a class="brand" href="#top" aria-label="CodexPro 中文首页">
-        <img class="brand-mark" src="./favicon.svg" width="34" height="34" alt="" aria-hidden="true" />
-        <span>CodexPro Full</span>
-      </a>
+      <a class="brand" href="#top"><img class="brand-mark" src="./favicon.svg" width="34" height="34" alt="" aria-hidden="true" /><span>CodexPro Full</span></a>
       <nav aria-label="主导航">
-        <a href="#testing-labs">测试实验室</a>
         <a href="#quickstart">开始</a>
-        <a href="#chatgpt">ChatGPT</a>
-        <a href="#url">稳定 URL</a>
         <a href="#modes">模式</a>
-        <a href="#faq">FAQ</a>
+        <a href="#reference">功能</a>
+        <a href="#faq">帮助</a>
         <a href="./index.html">English</a>
-        <a class="nav-star" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />GitHub 点星</a>
+        <a class="nav-star" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />GitHub</a>
       </nav>
     </header>
-
     <main id="top">
       <section class="hero">
         <div class="hero-copy">
-          <p class="launch-pill"><img src="./star.svg" alt="" aria-hidden="true" />简单安装</p>
-          <p class="eyebrow">在仓库里安装</p>
-          <h1>把 ChatGPT 连接到本地代码。</h1>
-          <p class="hero-lede">
-            安装 CLI，在项目里运行 setup，然后用 OpenAI Platform 创建的 Tunnel ID 连接 ChatGPT 自定义 MCP App。CodexPro 会处理本地 server、token、`tunnel-client` 和 workspace 工具。
-          </p>
-          <div class="install-line" role="group" aria-label="安装命令">
-            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
-codexpro setup</code>
-            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz&#10;codexpro setup">复制</button>
-          </div>
-          <p class="eyebrow"><strong>发行版：0.35.1。</strong> 新增测试实验室、Full Access 防误操作保护和 Auto Bash 输出。完成设置后，请手动启动 CodexPro。</p>
-          <div class="hero-proof" aria-label="核心能力">
-            <span>AGENTS.md 上下文</span>
-            <span>.ai-bridge handoff</span>
-            <span>紧凑卡片</span>
-            <span>Codex session metadata 可选开启</span>
-            <span>0.33.0 Tunnel 心跳与子进程恢复</span>
-          </div>
+          <p class="eyebrow">本地 MCP 桥接工具</p>
+          <h1>将 ChatGPT 连接到本地代码。</h1>
+          <p class="hero-lede">在明确授权的项目中检查仓库、受控编辑、运行验证并恢复中断的工作。</p>
           <div class="hero-actions">
-            <a class="button primary" href="#quickstart">安装 CodexPro</a>
-            <a class="button secondary star-button" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />GitHub 点星</a>
-            <a class="button secondary" href="https://github.com/PracticalSwan/codexpro/blob/main/FEATURES.md">Feature guide</a>
+            <a class="button primary" href="#quickstart">快速开始</a>
+            <a class="button secondary" href="https://github.com/PracticalSwan/codexpro/releases/latest">最新发行版</a>
+          </div>
+          <div class="hero-proof">
+            <span>Windows · Linux · macOS</span>
+            <span>限定工作区</span>
+            <span>默认 Safe Bash</span>
           </div>
         </div>
-
-        <div class="hero-visual" aria-label="CodexPro 工作区预览">
-          <div class="workspace-demo">
-            <div class="demo-status">
-              <span class="status-dot" aria-hidden="true"></span>
-              <div class="status-label">
-                <strong>Workspace bridge</strong>
-                <small>/path/to/repo · token protected</small>
-              </div>
-              <span class="status-badge">setup</span>
-            </div>
-            <div class="demo-grid">
-              <div class="chat-pane">
-                <small>安装</small>
-                <p><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz</code><br /><code>codexpro --version</code></p>
-                <div class="message-chip">OpenAI Tunnel 默认连接</div>
-              </div>
-              <div class="tool-pane">
-                <small>然后 ChatGPT 可以</small>
-                <div class="tool-card-mini active">
-                  <span>read/search</span>
-                  <strong>读取文件并搜索代码</strong>
-                </div>
-                <div class="tool-card-mini">
-                  <span>edit/review</span>
-                  <strong>工作区内精确替换</strong>
-                </div>
-                <div class="tool-card-mini">
-                  <span>verify</span>
-                  <strong>紧凑显示 npm test / lint / build 结果</strong>
-                </div>
-              </div>
-            </div>
-            <div class="repo-pane">
-              <div class="repo-row"><span>README.md</span><strong>只导出选中的上下文</strong></div>
-              <div class="repo-row"><span>src/server.ts</span><strong>仅在 workspace 内编辑</strong></div>
-              <div class="repo-row"><span>.ai-bridge/current-plan.md</span><strong>handoff ready</strong></div>
-              <div class="repo-row"><span>~/.codex/sessions</span><strong>metadata 模式才读取</strong></div>
+        <div class="hero-visual" aria-label="连接方式">
+          <div class="workspace-demo blueprint">
+            <div class="demo-status"><span class="status-dot" aria-hidden="true"></span><div class="status-label"><strong>你的项目</strong><small>你的账号 · 你的电脑</small></div></div>
+            <div class="connection-map">
+              <div><span>01</span><strong>本地仓库</strong><p>文件、Git 与项目指令。</p></div>
+              <div><span>02</span><strong>CodexPro</strong><p>经过认证的 MCP 工具。</p></div>
+              <div><span>03</span><strong>ChatGPT</strong><p>OpenAI Secure MCP Tunnel。</p></div>
             </div>
           </div>
-          <div class="floating-note">
-            <span>setup 之后</span>
-            <strong>codexpro start</strong>
-            <small>以后在同一个仓库里运行这个命令，就能重新连接 ChatGPT。</small>
-          </div>
         </div>
       </section>
 
-      <section class="strip" aria-label="核心流程">
-        <div>
-          <span>01</span>
-          <strong>Install</strong>
-          <p>安装 0.35.1；只有在明确需要后续 Unreleased 修复时才从当前 <code>main</code> 构建。</p>
-        </div>
-        <div>
-          <span>02</span>
-          <strong>Setup</strong>
-          <p>在你的项目里运行 <code>codexpro setup</code>。</p>
-        </div>
-        <div>
-          <span>03</span>
-          <strong>Paste</strong>
-          <p>创建 ChatGPT 自定义 MCP App/连接时优先选择 Tunnel，并填写 OpenAI Platform 创建的 <code>tunnel_...</code> ID。</p>
-        </div>
-      </section>
-
-      <section class="section two-col" aria-labelledby="zh-reliability-title">
-        <div>
-          <p class="eyebrow">连接可靠性</p>
-          <h2 id="zh-reliability-title">长时间 Tunnel 会话可以自动恢复，不需要重启 CodexPro。</h2>
-          <p>Tunnel 客户端使用独立的有限传输生命周期，并持续检查 <code>/readyz</code>。命令限制、持久任务和传输恢复相互独立，不再提供全局 MCP 调用时限设置。</p>
-          <p>如果 tunnel 子进程退出或持续 not-ready，launcher 会先把 transport 标记为 unavailable，只替换 tunnel-client 子进程，并使用有上限的退避重试；新子进程通过 readiness 后才恢复 ready。Local MCP server、runtime generation、workspace、bearer 边界和 tunnel lease 都保持不变。</p>
-          <p>该恢复机制已包含在 0.35.0 发行版中。</p>
-        </div>
-        <div class="value-matrix">
-          <div><small>稳定制品</small><strong>GitHub Releases 上的 0.35.1</strong></div>
-          <div><small>发布线</small><strong>0.35.1 卡片与终端输出修复</strong></div>
-          <div><small>恢复范围</small><strong>只重启 tunnel-client，不重启本地 MCP runtime</strong></div>
-          <div><small>运行状态</small><strong>恢复期间为 unavailable，readiness 成功后才回到 ready</strong></div>
-        </div>
-      </section>
-
-      <section class="section value-section">
-        <div>
-          <p class="eyebrow">用好已有订阅</p>
-          <h2>把 ChatGPT 变成本地开发工作流的一部分。</h2>
-          <p>
-            CodexPro 面向已经有 ChatGPT 自定义 MCP App 权限的开发者。它让 ChatGPT 不再只是回答问题，而是通过 MCP 获取本地仓库工具：读取文件、精确编辑、搜索源码、查看 git 状态、查看 diff，并运行允许范围内的验证命令。
-          </p>
-          <p>
-            Codex 和 ChatGPT 是不同产品界面。某个工作流暂时不可用时，如果另一个你本来就有权限的界面仍然可用，CodexPro 可以让它继续在同一个本地仓库上工作，但不会修改任何产品限制。
-          </p>
-          <p>
-            如果你的 ChatGPT 账号在 Web 产品里提供更强模型，并且该模型界面可以调用自定义 MCP 插件，CodexPro 可以让它通过 MCP 使用本地仓库工具。CodexPro 不提供、不代理、不转售、也不解锁模型。
-          </p>
-        </div>
-        <div class="value-matrix">
-          <div>
-            <small>ChatGPT 可以看到</small>
-            <strong>AGENTS.md、.ai-bridge、git 状态、源码文件和显式 Codex 风格上下文</strong>
-          </div>
-          <div>
-            <small>默认编码模式可以</small>
-            <strong>读取、写入、编辑、搜索，并在工作区内运行安全验证</strong>
-          </div>
-          <div>
-            <small>Pro 上下文回退可以</small>
-            <strong>给不能调用 MCP 工具的模型导出持久上下文包</strong>
-          </div>
-          <div>
-            <small>账号要求</small>
-            <strong>当前能使用自定义 MCP App 的 ChatGPT Web 界面。OpenAI 当前文档说明完整写入/修改 MCP 面向 Business、Enterprise 和 Edu，Pro 目前支持 read/fetch MCP。</strong>
-          </div>
-        </div>
-      </section>
-
-      <section id="testing-labs" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">0.35.0 新增功能</p>
-          <h2>验证真实行为，而不只是正常情况。</h2>
-          <p>Full 模式新增两个有明确边界的测试工具。</p>
-          <p>Bash 默认采用 Auto：成功时简洁显示，失败时展开输出。单次 Bash 调用可通过 <code>transcript</code> 指定 <code>auto</code>、<code>compact</code> 或 <code>full</code>，无需重启。</p>
-          <p>根据可用能力推荐相关工具。Full Access 防误操作保护阻止部分直接破坏性 Shell/Git 命令，<code>scratch_artifact</code> 提供所有权验证的临时目录清理，但并非操作系统沙箱。</p>
-        </div>
-        <div class="reference-grid">
-          <article class="card">
-            <h3>反事实测试实验室</h3>
-            <p>在临时副本中运行现有测试，对比基线和明确指定的源码变更，检查测试能否发现问题，不修改原项目。</p>
-            <div class="install-line"><code>codexpro labs challenge --root .</code><button class="copy-button" data-copy="codexpro labs challenge --root .">复制</button></div>
-            <p>需要明确确认和可信本地测试；不会安装依赖。</p>
-          </article>
-          <article class="card">
-            <h3>离线契约实验室</h3>
-            <p>根据受支持的 JSON Schema 或 OpenAPI 响应生成可重复的成功、边界、空内容、错误 JSON 和 HTTP 错误样例，无需调用外部服务。</p>
-            <div class="install-line"><code>codexpro labs contract --path schema.json --seed 42</code><button class="copy-button" data-copy="codexpro labs contract --path schema.json --seed 42">复制</button></div>
-            <p>在现有测试中使用样例，不启动持久模拟服务器，也不写入文件。</p>
-          </article>
-        </div>
-        <p><a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/testing-labs.md">阅读测试实验室指南、示例和限制。</a></p>
-      </section>
-
-      <section id="quickstart" class="section two-col">
-        <div>
-          <p class="eyebrow">快速开始</p>
-          <h2>全局安装，然后在仓库中运行 setup。</h2>
-          <p>
-            默认路径使用 normal coding 模式、workspace 写入、安全 bash 和 OpenAI Secure MCP Tunnel。setup 保存 tunnel ID 和其他非密密配置后，日常启动只需要 <code>codexpro start</code>。
-          </p>
+      <section class="section two-col" id="quickstart">
+        <div><p class="eyebrow">安装</p><h2>三步完成连接</h2>
+          <p>需要 Node.js 20+、Git 和支持自定义 MCP 的 ChatGPT 权限。</p>
+          <div class="install-line" role="group" aria-label="安装命令"><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz</code><button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz">复制</button></div>
+          <p><a href="https://github.com/PracticalSwan/codexpro/blob/main/GETTING_STARTED.md">完整安装指南</a></p>
         </div>
         <div class="steps">
-          <div class="step">
-            <span>1</span>
-            <div>
-              <strong>全局安装</strong>
-              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
-codexpro --version</code></pre>
-            </div>
-          </div>
-          <div class="step">
-            <span>2</span>
-            <div>
-              <strong>进入目标仓库</strong>
-              <pre><code>cd /path/to/your/repo
-codexpro setup</code></pre>
-            </div>
-          </div>
-          <div class="step">
-            <span>3</span>
-            <div>
-              <strong>以后日常启动</strong>
-              <pre><code>codexpro start</code></pre>
-            </div>
-          </div>
+          <div class="step"><span>1</span><div><strong>安装</strong><p>运行稳定版安装命令。</p></div></div>
+          <div class="step"><span>2</span><div><strong>配置</strong><p>创建获授权的 OpenAI 隧道并保存运行密钥；在项目目录运行 <code>codexpro setup</code>。</p></div></div>
+          <div class="step"><span>3</span><div><strong>连接</strong><p>手动运行 <code>codexpro start</code>，然后在 ChatGPT 中连接相同的 Tunnel ID。</p></div></div>
         </div>
       </section>
-
-      <section id="chatgpt" class="section two-col reverse">
-        <div class="command-stack">
-          <div>
-            <small>ChatGPT 设置路径</small>
-            <pre><code>Settings
--&gt; Apps
--&gt; Advanced settings
--&gt; Developer mode: on
--&gt; Enforce CSP in developer mode: on（如果当前界面提供该开关）
-
-Business / Enterprise / Edu
--&gt; 可能还需要 workspace 管理员先启用 Developer mode / custom apps</code></pre>
-          </div>
-          <div>
-            <small>创建 MCP App/连接</small>
-            <pre><code>Name: CodexPro
-Connection: Tunnel
-Tunnel ID: tunnel_...</code></pre>
-          </div>
-        </div>
-        <div>
-          <p class="eyebrow">ChatGPT MCP App 设置</p>
-          <h2>在当前 Apps / Developer mode 的自定义 MCP 界面中创建连接，并填写 OpenAI Platform 创建的 Tunnel ID。</h2>
-          <p>保持 Enforce CSP in developer mode 开启。CodexPro 的小组件按 CSP 开启路径设计，不依赖远程脚本、外部字体、iframe 或第三方图片。</p>
-          <p>OpenAI runtime API key 可通过 <code>codexpro openai-key save</code> 保存到受保护的用户级 secret 文件，或只在当前会话使用环境变量；不要把它粘贴到 ChatGPT、仓库或 workspace profile。CodexPro bearer token 仍保护 loopback MCP hop，并由官方 <code>tunnel-client</code> 通过环境引用转发。</p>
+      <section class="section two-col" id="modes">
+        <div><p class="eyebrow">权限</p><h2>选择合适的访问权限</h2><p>分别配置工具范围、写入权限与 Bash 模式。</p></div>
+        <div class="rules">
+          <div><strong>Minimal / Standard / Full</strong><p>选择可用 MCP 工具。默认使用 Standard。</p></div>
+          <div><strong>Workspace / Handoff / Off</strong><p>允许直接编辑、交接计划或禁用写入。</p></div>
+          <div><strong>Safe / Full / Off</strong><p>选择 Shell 权限。Full Bash 不是沙箱。</p></div>
         </div>
       </section>
-
-      <section id="url" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">连接方式</p>
-          <h2>OpenAI Tunnel 是默认，HTTP tunnel 保留为回退。</h2>
-          <p>已保存 Tunnel ID 后，日常启动仍是 <code>codexpro start</code>。</p>
+      <section class="section" id="reference">
+        <p class="eyebrow">功能</p><h2>面向实际开发任务的工具</h2>
+        <div class="rules">
+          <div><strong>检查与编辑</strong><p>搜索、项目上下文、受控变更、Git 审查与可选代码智能。</p></div>
+          <div><strong>验证与恢复</strong><p>Bash 输出、测试、持久任务、检查点与 Goals。</p></div>
+          <div id="testing-labs"><strong>测试实验室</strong><p>反事实测试与离线契约场景。 <a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/testing-labs.md">指南</a></p></div>
         </div>
-        <div class="compare-grid">
-          <article>
-            <span class="tag">默认</span>
-            <h3>OpenAI Secure MCP Tunnel</h3>
-            <p>使用 OpenAI Platform 创建的 <code>tunnel_...</code> ID。Runtime API key 可通过 <code>codexpro openai-key save</code> 保存到受保护的用户级 secret 文件，或仅在当前会话环境变量中提供；不会写入 workspace profile。</p>
-            <pre><code>codexpro start</code></pre>
-          </article>
-          <article>
-            <span class="tag">HTTP 回退</span>
-            <h3>ngrok free dev domain</h3>
-            <p>迁移前已保存的 ngrok hostname/config 会继续保留，可显式回退。</p>
-            <pre><code>codexpro ngrok --hostname your-name.ngrok-free.dev</code></pre>
-          </article>
-          <article>
-            <span class="tag">快速 HTTP</span>
-            <h3>Cloudflare quick tunnel</h3>
-            <p>适合 demo；URL 每次重启都变。</p>
-            <pre><code>codexpro start --tunnel cloudflare</code></pre>
-          </article>
-          <article>
-            <span class="tag">其他回退</span>
-            <h3>Cloudflare named / Tailscale / local</h3>
-            <p>现有显式 tunnel 模式继续可用，不会被 OpenAI 默认路径移除。</p>
-            <pre><code>codexpro stable --hostname codexpro.example.com --tunnel-name codexpro
-codexpro tailscale --hostname your-device.your-tailnet.ts.net
-codexpro start --tunnel none</code></pre>
-          </article>
+        <p><a href="https://github.com/PracticalSwan/codexpro/blob/main/FEATURES.md">功能参考</a> · <a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/usage-workflows.md">进阶工作流</a></p>
+      </section>
+      <section class="section two-col" id="faq">
+        <div><p class="eyebrow">帮助</p><h2>连接与故障排查</h2><p><a href="https://github.com/PracticalSwan/codexpro/blob/main/FAQ_ZH.md">常见问题</a></p></div>
+        <div class="rules">
+          <div id="chatgpt"><strong>OpenAI Secure MCP Tunnel</strong><p>默认连接无需公开入站 URL。</p></div>
+          <div id="url"><span id="ngrok"></span><span id="cloudflare"></span><strong>HTTP 备选连接</strong><p>ngrok、Cloudflare、Tailscale 与仅本地访问。 <a href="https://github.com/PracticalSwan/codexpro/blob/main/DOMAIN_SETUP.md">连接指南</a></p></div>
+          <div id="stop"><strong>运行管理</strong><p><code>codexpro doctor</code> · <code>codexpro status</code> · <code>codexpro stop</code></p></div>
+          <div id="execute"><strong>交接与上下文导出</strong><p><a href="https://github.com/PracticalSwan/codexpro/blob/main/docs/usage-workflows.md#handoff-workflows">本地工作流</a></p></div>
         </div>
       </section>
-
-      <section id="modes" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">工作模式</p>
-          <h2>根据任务风险选择控制级别。</h2>
-        </div>
-        <div class="mode-row">
-          <div>
-            <strong>Normal coding</strong>
-            <p>默认模式。ChatGPT 可以在工作区内读取、写入、编辑、搜索并验证。</p>
-          </div>
-          <div>
-            <strong>Handoff</strong>
-            <p>规划模式。ChatGPT 写 <code>.ai-bridge/current-plan.md</code>，本地代理执行。0.33.0 及后续版本默认阻止 handoff executor 的标准 Git/GitHub 远程 mutation；interrupted/orphaned receipt 需要先 reconciliation。</p>
-          </div>
-          <div>
-            <strong>Pro context</strong>
-            <p>给不能调用连接器或 MCP 工具的模型导出持久上下文包。</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="section reference-section">
-        <div class="section-heading">
-          <p class="eyebrow">工具清单</p>
-          <h2>ChatGPT 通过 MCP 获取的本地动作。</h2>
-        </div>
-        <div class="tool-reference">
-          <div>
-            <p class="eyebrow">Standard tools</p>
-            <h3>默认精简的仓库读取、编辑、验证和 handoff。</h3>
-          </div>
-          <div class="tool-list">
-            <span>codexpro</span>
-            <span>server_config</span>
-            <span>codexpro_self_test</span>
-            <span>open_current_workspace</span>
-            <span>open_workspace</span>
-            <span>tree</span>
-            <span>search</span>
-            <span>read</span>
-            <span>view_image</span>
-            <span>write</span>
-            <span>edit</span>
-            <span>bash</span>
-            <span>show_changes</span>
-            <span>read_handoff</span>
-            <span>wait_for_handoff</span>
-            <span>export_pro_context</span>
-            <span>handoff_to_agent</span>
-          </div>
-        </div>
-        <div class="reference-grid compact">
-          <article>
-            <small>安全默认值</small>
-            <h3>敏感路径默认阻止</h3>
-            <p><code>.env</code>、私钥、<code>.git</code>、<code>node_modules</code>、生成目录、缓存目录、工作区外路径和 symlink 逃逸会被拒绝。</p>
-          </article>
-          <article>
-            <small>safe bash</small>
-            <h3>验证而不是任意 shell</h3>
-            <p>safe 模式允许常见检查、git、test、lint、typecheck 和 build 命令。只在信任的本地仓库里使用 full bash。</p>
-          </article>
-          <article>
-            <small>不突然跑 shell</small>
-            <h3>关闭或显式命中 bash</h3>
-            <p>正在 Codex 里工作时可以用 <code>codexpro start --no-bash</code>，也可以用 <code>--bash-session main --require-bash-session</code>。这个标签属于本地 CodexPro，不是 Codex App 聊天。</p>
-          </article>
-          <article>
-            <small>本地页面</small>
-            <h3>状态和重启命令</h3>
-            <p>终端按 <code>o</code> 打开 token-protected 本地页面。页面显示 mode、session 状态、allowed roots，并提供 no-bash、required bash session、Codex session metadata/read 和 full transcript 的复制按钮。</p>
-          </article>
-          <article>
-            <small>Codex 会话</small>
-            <h3>显式开启本地历史列表</h3>
-            <p><code>--codex-sessions metadata</code> 会列出本地 Codex session id、标题、cwd 和 resume 命令。<code>read</code> 模式才允许有限 transcript 读取；两者都不会附加到正在运行的 Codex 聊天。</p>
-          </article>
-          <article>
-            <small>可视卡片</small>
-            <h3>关键结果的紧凑卡片</h3>
-            <p>默认开启 MCP Apps 卡片，展示工作区、Git、改动、运行诊断、验证任务、操作凭据、安全扫描和测试实验室。0.35.1 的 v13 让 Bash、read/search 保持普通 MCP 输出，ChatGPT 控制活动记录的分组和卡片保留。卡片为有界快照，可使用 <code>--tool-cards off</code> 关闭卡片。</p>
-            <p>打开工作区时先读取全局 Codex 主目录的 AGENTS 指令，再读取项目指令。编辑前解析适用的嵌套指令；指令不得扩大权限。</p>
-            <p>全局安装默认在手动启动时检查更新的稳定发行版。使用 <code>codexpro settings user-default --auto-update off</code> 关闭自动更新。不会停止现有实例，更新后请手动再次启动。</p>
-          </article>
-          <article>
-            <small>上下文持久化</small>
-            <h3>用文件保持连续性</h3>
-            <p>把项目规则写进 <code>AGENTS.md</code>，把计划和决策写进 <code>.ai-bridge</code>，让 ChatGPT 换会话后也能恢复上下文。</p>
-          </article>
-          <article>
-            <small>本地网页后台</small>
-            <h3>修改下一次启动的 profile</h3>
-            <p>token-protected 本地页面可以保存 tunnel、hostname、port、mode、bash、Codex sessions、write/tool mode、widget origin 和 tunnel config 路径，下一次 <code>codexpro start</code> 生效。原始 tunnel token、账号切换和后台服务管理仍不放进浏览器。</p>
-          </article>
-        </div>
-      </section>
-
-      <section id="faq" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">FAQ</p>
-          <h2>安装前最常见的问题。</h2>
-        </div>
-        <div class="faq-grid">
-          <article>
-            <h3>需要哪种 ChatGPT 账号？</h3>
-            <p>需要当前能使用自定义 MCP App 的 ChatGPT Web 界面。OpenAI 当前文档说明完整写入/修改 MCP 面向 Business、Enterprise 和 Edu，Pro 目前支持 read/fetch MCP。可用范围可能变化，请以最新官方文档和当前界面为准。</p>
-          </article>
-          <article>
-            <h3>这会绕过限制吗？</h3>
-            <p>不会。CodexPro 不绕过、不提升、不合并、不转售、不修改任何 ChatGPT、Codex、OpenAI 或第三方模型限制。</p>
-          </article>
-          <article>
-            <h3>Pro 模型一定能调用工具吗？</h3>
-            <p>不一定。账号权限和模型工具能力是两回事。某些规划模型界面不能调用连接器或 MCP 工具，此时用 <code>codexpro pro-bundle --copy</code>。</p>
-          </article>
-          <article>
-            <h3>ChatGPT 能看到 Codex 上下文吗？</h3>
-            <p>能看到显式文件：<code>AGENTS.md</code>、<code>.ai-bridge</code>、git status、git diff 和指定源码文件。它不能读取隐藏的 Codex 运行时记忆。</p>
-          </article>
-          <article>
-            <h3>如何避免每次改 URL？</h3>
-            <p>不要用 quick tunnel 做日常使用。用 ngrok free dev domain 或 Cloudflare named tunnel 保存稳定 hostname。</p>
-          </article>
-          <article>
-            <h3>如何停止？</h3>
-            <p>终端按 <code>q</code> 或 Ctrl+C。quick URL 会失效。稳定 hostname 仍然保留，下一次 <code>codexpro start</code> 可复用。</p>
-          </article>
-        </div>
-        <div class="link-row" aria-label="中文文档链接">
-          <a class="star-link" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />GitHub 点星</a>
-          <a href="https://github.com/PracticalSwan/codexpro/blob/main/README_ZH.md">中文 README</a>
-          <a href="https://github.com/PracticalSwan/codexpro/blob/main/FAQ_ZH.md">中文 FAQ</a>
-          <a href="https://github.com/PracticalSwan/codexpro/blob/main/DOMAIN_SETUP.md">稳定 URL 指南</a>
-          <a href="https://github.com/PracticalSwan/codexpro/blob/main/SECURITY.md">安全说明</a>
-        </div>
-      </section>
-
       <section class="section safety">
-        <div>
-          <p class="eyebrow">安全边界</p>
-          <h2>这是本地开发桥，不是操作系统级沙箱。</h2>
-        </div>
-        <ul>
-          <li>公网 tunnel 默认使用 token 保护。</li>
-          <li><code>.env</code>、私钥、<code>.git</code>、<code>node_modules</code> 和 symlink 逃逸默认阻止。</li>
-          <li>safe bash 用于常见检查和测试，不是任意 shell 控制。</li>
-          <li><code>--no-bash</code> 会关闭所有 ChatGPT 触发的 shell 命令。</li>
-          <li><code>--bash-session</code> 加 <code>--require-bash-session</code> 会要求 bash 调用显式命中本地会话标签。</li>
-          <li><code>--codex-sessions</code> 默认关闭；开启后只读取本地 Codex JSONL 历史，不进入正在运行的 Codex 聊天。</li>
-          <li>只想让 ChatGPT 做计划时，用 handoff 模式。</li>
-        </ul>
+        <div><p class="eyebrow">信任边界</p><h2>本地访问，明确授权。</h2></div>
+        <div><p>仅使用可信项目与限定目录，保持身份验证开启。CodexPro 不解锁模型、不绕过额度限制，也不提供操作系统级隔离。</p><p><a href="https://github.com/PracticalSwan/codexpro/blob/main/SECURITY.md">安全政策</a></p></div>
       </section>
     </main>
-
     <footer class="site-footer">
-      <span>CodexPro Full</span>
-      <a class="star-link" href="https://github.com/PracticalSwan/codexpro"><img src="./star.svg" alt="" aria-hidden="true" />GitHub 点星</a>
-      <a href="https://github.com/PracticalSwan/codexpro/blob/main/FEATURES.md">Features</a>
+      <span>CodexPro Full · MIT</span>
+      <a href="https://github.com/PracticalSwan/codexpro">GitHub</a>
+      <a href="https://github.com/PracticalSwan/codexpro/blob/main/CONTRIBUTING.md">参与贡献</a>
+      <a href="https://github.com/PracticalSwan/codexpro/blob/main/CHANGELOG.md">更新日志</a>
       <a href="./index.html">English</a>
-      <a href="https://github.com/PracticalSwan/codexpro/blob/main/SECURITY.md">安全说明</a>
     </footer>
-
     <script src="./script.js"></script>
   </body>
 </html>

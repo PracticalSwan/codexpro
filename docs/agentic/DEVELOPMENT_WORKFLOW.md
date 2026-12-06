@@ -1,49 +1,20 @@
-# CodexPro Agentic Development Workflow
+# Development workflow
 
-## Purpose
-This is the execution contract for future CodexPro development. It keeps work spec-driven, reviewable, recoverable, and proportional to risk.
+## Implementation
 
-## Lifecycle
-1. **Recover state** — read `AGENTS.md`, project memory, Git status/log/remotes, current upstream/PR state, and the selected plan/spec.
-2. **Map context** — identify entry points, dependencies, tests, configs, docs, public contracts, and nearby security/platform risks before editing.
-3. **Isolate implementation** — when implementation is authorized, use a dedicated feature branch/worktree for roadmap work unless the user explicitly requests another workflow.
-4. **RED** — add or identify a focused regression/contract check that demonstrates the missing behavior or protects the new interface.
-5. **GREEN** — implement the smallest coherent behavior behind the planned module seam.
-6. **Integrate** — wire MCP registration/config/admin surfaces only after the module behavior works independently.
-7. **Review stage 1: spec compliance** — verify every selected-plan acceptance criterion and reject scope drift.
-8. **Review stage 2: code quality** — inspect correctness, security, concurrency, portability, redaction, boundedness, maintainability, and stale docs.
-9. **Verify** — run focused tests, build, then broader smoke/stress/audit only when the touched risk surface requires them.
-10. **Handoff** — report files changed, evidence, skipped checks, blockers, residual risk, and exact next step. Update durable memory only when state truly changed.
-
-## Planning gate
-Planning work may create or refine `docs/agentic/**`, `docs/superpowers/specs/**`, and `docs/superpowers/plans/**`. It must not modify runtime source, dependencies, generated build output, profiles, tunnels, or external services.
-
-## Implementation gate
-Implementation begins only when the user authorizes the exact plan scope. Read its selected plan/spec in full. `PLAN_INDEX.md` is authoritative: Plans 38-49 are verified and released through v0.34.1 (conditional Plan 48 metadata edits omitted without evidence). Plans 50/51 (Testing Labs) are approved and implemented on the 0.35.0 candidate line. Future feature work needs a fresh approved plan. Historical completed execution plans are not active instructions. If multiple current plans are explicitly authorized together, keep each subsystem's acceptance criteria, focused tests, review, and milestone evidence distinct even when one integration branch/worktree is used.
-
-## Codex CLI prohibition
-- Do not use Codex CLI for CodexPro implementation, debugging, testing, review, delegation, or repository mutation. This includes `codex`, `codex exec`, `codex review`, `codex apply`, and all other Codex CLI subcommands.
-- Implementation agents must perform work directly through the current host-native tools and the repository's own commands/tests. Do not use Codex CLI as a subagent, fallback, reviewer, or command runner.
-
-## Agent roles
-- **Controller**: owns scope, state recovery, sequencing, integration, final evidence, and user communication.
-- **Implementer**: receives one plan task at a time with exact files/interfaces and returns diff + verification evidence.
-- **Spec reviewer**: checks only requirements/acceptance-criteria compliance; does not redesign the feature.
-- **Code reviewer**: defect-first review after spec compliance; focuses on correctness/security/quality.
-
-## State and memory
-- Git and PRs are execution history.
-- `PROJECT_MEMORY.md` is durable state, not a diary.
-- `DECISIONS.md` records stable architectural choices and reconsideration triggers.
-- `PLAN_INDEX.md` maps roadmap features to their one authoritative spec/plan.
-- Durable task checkpoints are available; use them when cross-session task facts materially help, while Git/worktree state remains authoritative for repository changes.
+1. Recover current Git, upstream, runtime and project state; map relevant source, tests and requirements.
+2. For feature batches use an isolated branch/worktree unless explicitly directed otherwise. Keep separate acceptance criteria and milestone evidence for each plan.
+3. Reproduce defects or establish focused regression checks; implement the smallest coherent change and review correctness, security, concurrency and portability.
+4. Verify proportionally; review the final diff and update affected docs. Clean validated task-owned artifacts.
+5. For authorized maintenance integrate into main, push origin/main and verify hosted results. Reinstall only if applicable and authorized under the runtime rule. Planning-only work changes no runtime, dependencies or external services.
+6. Record durable decisions/evidence in the relevant files, not transient logs. Report exact results, omissions and blockers.
 
 ## Verification policy
-- Documentation-only planning: inspect generated Markdown, links/paths, feature coverage, and Git diff; do not run runtime test suites.
+- Documentation-only changes: inspect generated Markdown, links/paths, feature coverage, and Git diff; do not run runtime test suites.
 - Local module behavior: focused smoke + `npm run build`.
 - Git-backed workspace analysis must use Git's tracked and non-ignored untracked inventory; explicitly tracked ignored paths remain eligible, and non-Git workspaces retain guarded discovery. Every candidate still passes PathGuard and text/size checks. Regression fixtures must cover ignored generated outputs, legitimate untracked source, force-tracked ignored files, and non-Git roots.
 - Shared MCP/tool registration/config: focused smoke + `npm run build` + `npm run smoke`.
-- CI skips documentation-only Markdown pushes/PRs while keeping both Windows Node 24 and Ubuntu Node 20 smoke jobs for code changes. `npm run stress` assumes a completed build (the release gate builds first) and runs dedicated stress fixtures only; Goal smoke tests are run once in `npm run smoke`. Keep the release integrity gate, auth tests, package-install checks, and cross-platform coverage. If branch protection later requires a filtered check, revisit this filter to avoid permanently pending PR checks.
+- CI skips documentation-only Markdown pushes/PRs while keeping Windows, Linux and macOS smoke jobs for code changes. `npm run stress` assumes a completed build (the release gate builds first) and runs dedicated stress fixtures only; Goal smoke tests are run once in `npm run smoke`. Keep the release integrity gate, auth tests, package-install checks, and cross-platform coverage. If branch protection later requires a filtered check, revisit this filter to avoid permanently pending PR checks.
 - Process/concurrency/output budgets: add `npm run stress`.
 - Windows smoke tests that spawn child processes and then remove temporary trees must use bounded `fs.rm` retries for transient `EBUSY`/`EPERM`/`ENOTEMPTY` cleanup races after real teardown completion; prefer condition-based teardown evidence over arbitrary sleeps. Every test-owned temporary root, including stress, tunnel, and package-install fixtures, must be removed on both success and failure with cleanup errors surfaced; instrument process teardown and job fixture setup separately when diagnosing hosted-only stalls. Do not delete pre-existing temporary folders without verifying ownership and authorization.
 - Windows exclusive-lock test helpers must acknowledge lock acquisition before starting a parent-timed hold; wait for an explicit parent release to avoid expiring the lock before a loaded CI runner begins its retry probe. Bound readiness and teardown, and retain a real exclusive-lock regression for both stores.
@@ -57,15 +28,13 @@ Implementation begins only when the user authorizes the exact plan scope. Read i
 - Dependency/release work: add `npm audit --audit-level=high` and release packaging checks.
 - Plan 45 dependency inspection must preserve the generic `node_modules` block and verify its dedicated package-root resolver cannot escape the workspace or execute package code.
 - Plan 46 local-service observation must verify package-default-off gating, per-OS-user opt-in/future-profile inheritance with explicit workspace opt-out, loopback-only HTTP, GET/HEAD-only methods, no redirect following, no credentials/proxy/browser behavior, bounded bodies/timeouts, and redaction. Keep OS-user preferences outside packages and global default configuration.
-- For single user-authorized CodexPro implementation or defect-fix work, after successful verification automatically clean verified task-owned artifacts and obsolete task branches, update affected README/docs/instructions, website and CLI help, commit the intended change, integrate into `main`, push `origin/main`, and reinstall the global `codexpro-full` package when that install can be performed without violating the runtime-lifecycle rule below. For an explicitly authorized multi-plan batch, create verified milestone commits during the batch but perform integration, push, and global reinstall only once after the final cumulative gate. Releases/publication/deployment, force operations, and unrelated external mutations still require separate authorization; directly verify every external action actually performed.
 
 ## Full release workflow
-An explicit **complete everything fully** instruction for a verified release-ready feature batch includes the complete scoped release workflow below, not merely source integration or global installation. Keep all release gates and final external verification; a running-runtime stop still requires reason-specific approval and npm publication still requires verified existing authentication.
 When the operator explicitly authorizes release/publication, treat the release as one verified transaction rather than stopping at a source commit:
 1. Recover `main`, origin/upstream/tag/release state, current runtime ownership, and release instructions; confirm unrelated work is clean or preserved.
-2. Choose the next SemVer version from the verified compatibility/risk of the accumulated user-visible changes. Update package/lock metadata, move `CHANGELOG.md` Unreleased entries into a dated release section, and synchronize FAQ/feature/security/getting-started/Pages/install commands and release checklists. Keep both README files evergreen per AGENTS.md: no release-specific prose or pinned version links, and no README changes for version bumps alone. Review both README files for this constraint before publication.
+2. Choose the next SemVer version from the verified compatibility/risk of the accumulated user-visible changes. Update package/lock metadata, move `CHANGELOG.md` Unreleased entries into a dated release section, and update only affected documentation and stable installation commands. Keep both README files evergreen per AGENTS.md: no release-specific prose or pinned version links, and no README changes for version bumps alone. Review both README files for this constraint before publication.
 3. Run from the canonical repository root: `npm ci`, `npm run release:check`, `git diff --check`, public-doc/link checks, staged-secret/path checks, and final diff review. `release:check` must include a clean installation of the generated tarball into an isolated consumer project and execute every shipped CLI entrypoint from that installed package. Do not tag a dirty or partially verified tree. For any disposable npm consumer verification, create a dedicated `package.json` in the consumer directory and confirm `npm prefix` resolves to that directory **before** installing; npm otherwise walks ancestor directories and may mutate an unrelated user-owned npm project. Use an explicit `--prefix` for the install and verify the parent manifests remain unchanged.
-4. Commit and push the release candidate to `main`; require fresh hosted Windows/Node 24, Ubuntu 24.04/Node 20, and Pages checks for that exact commit before tagging. Pin Ubuntu runner versions in both push CI and tag-triggered Release instead of implicitly accepting runner-image migrations; adopt new distributions through explicit compatibility verification. The full local release gate covers stress, audit, and package integrity before tagging; the tag-triggered Release workflow independently repeats that complete gate on the released commit. Do not restore the former duplicate per-push Release Integrity job unless it protects a new, distinct risk.
+4. Commit and push the release candidate to `main`; require fresh hosted CI on Windows, Linux, both macOS architectures, and Pages checks for that exact commit before tagging. Pin Ubuntu runner versions in both push CI and tag-triggered Release instead of implicitly accepting runner-image migrations; adopt new distributions through explicit compatibility verification. The full local release gate covers stress, audit, and package integrity before tagging; the tag-triggered Release workflow independently repeats that complete gate on the released commit. Do not restore the former duplicate per-push Release Integrity job unless it protects a new, distinct risk.
 5. Create/push the matching `v<version>` tag only at that verified commit. Verify the tag-triggered Release workflow, GitHub Release title/tag/target, tarball and SHA-256 sidecar, and live Pages/install instructions. Perform a disposable install from the public GitHub Release URL and verify `codexpro --version`.
 6. If runtime stop was explicitly authorized, stop only the owned CodexPro process tree, install the exact released artifact into the intended global Node environment, and verify critical source/install hashes plus protected profile/hook settings. Leave CodexPro stopped. The operator must start it manually; only after a later user-started runtime exists may an agent verify live health/version/tunnel arguments. Never touch unrelated tunnel clients.
 7. npm-registry publication is independent of the canonical GitHub Release. Publish there only when npm authentication/trusted publishing is already configured, then independently verify the public package/version/integrity. Missing registry authentication is an external blocker, not permission to solicit credentials in chat or to claim npm publication.

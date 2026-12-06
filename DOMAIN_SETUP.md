@@ -1,260 +1,64 @@
-# CodexPro Full Domain Setup
+# Alternative HTTP transports
 
-This guide covers **HTTP fallback transports** using a Namecheap domain, Cloudflare, or ngrok. The primary ChatGPT path is now OpenAI Secure MCP Tunnel, which does not require you to expose a public inbound MCP URL or own a domain.
+Use [OpenAI Secure MCP Tunnel](GETTING_STARTED.md) by default. The following options are for clients that need a Server URL.
 
-Use this guide when you deliberately choose `codexpro ngrok`, `--tunnel cloudflare`, `codexpro stable`, or another Server URL fallback.
+| Transport | Address |
+| --- | --- |
+| ngrok | Assigned stable dev domain |
+| Cloudflare quick | Temporary URL; changes on restart |
+| Cloudflare named | Configured custom hostname |
+| Tailscale Funnel | Configured public Funnel hostname |
+| Local-only | Local MCP client |
 
-There are two different products hiding behind the phrase "one URL":
+## Authentication
 
-- Personal stable URL: one developer runs CodexPro locally and keeps a stable URL such as `https://mcp.example.space/mcp`.
-- Hosted relay for all users: every user gets a stable CodexPro URL without managing Cloudflare. This requires a hosted service that routes each ChatGPT request to the correct user's local agent.
+Keep bearer authentication enabled. For a stable URL, create a strong token once and store it in a protected local file outside the workspace. On POSIX, for example:
 
-The personal stable HTTP URL works now. A custom hosted relay remains an optional independent product architecture, but it is no longer required for the default CodexPro-to-ChatGPT connection because OpenAI Secure MCP Tunnel already provides the outbound tunnel path.
-
-## What A Domain Can And Cannot Do
-
-A DNS hostname points traffic to one Cloudflare tunnel, load balancer, or hosted service. It cannot automatically discover every user's laptop.
-
-For public users, one shared domain needs one of these designs:
-
-- Per-user tunnel hostnames, such as `alice.mcp.example.space` and `bob.mcp.example.space`, each routed to that user's tunnel.
-- A hosted relay at `mcp.example.space` where each local CodexPro agent opens an outbound connection and authenticates. ChatGPT calls the relay URL, and the relay forwards each request to the right connected local agent.
-
-The hosted relay is the clean end-user experience:
-
-```text
-User terminal
-  codexpro start --root .
-  opens outbound session to your relay
-
-ChatGPT connector
-  https://mcp.example.space/<workspace-id>/mcp
-
-Relay
-  authenticates request
-  forwards MCP traffic to the correct user's local CodexPro agent
+```bash
+mkdir -p ~/.codexpro
+(umask 077; set -o noclobber; openssl rand -hex 32 > ~/.codexpro/http-token)
 ```
 
-That is how you make the setup feel like one URL for everyone.
+Do not overwrite an existing token. On Windows, protect the file with equivalent user-only permissions.
 
-## Recommended Domain Layout
+Use the printed Server URL in the client's connection settings. Prefer bearer-header authentication where supported; the query-token compatibility URL is private and must never be shared. See [Security](SECURITY.md).
 
-Use subdomains instead of the apex domain:
+## ngrok
 
-```text
-codexpro.example.space       marketing/docs site
-app.example.space            future dashboard/login
-mcp.example.space            hosted relay entrypoint
-local.example.space          optional private dogfood tunnel
+Install and authenticate ngrok using its [official setup guide](https://ngrok.com/docs/). Find your assigned hostname, then run from the project:
+
+```bash
+codexpro ngrok --hostname your-domain.ngrok-free.dev --token-file ~/.codexpro/http-token
 ```
 
-For your current dogfood setup, use:
-
-```text
-local.example.space
-```
-
-For the future public product, use:
-
-```text
-mcp.example.space
-```
-
-## One-Time Namecheap And Cloudflare Setup
-
-1. Add your apex domain to Cloudflare.
-
-   In Cloudflare Dashboard, go to Domains, choose "Onboard a domain", enter your domain such as `example.space`, choose a plan, and review imported DNS records.
-
-2. Change Namecheap nameservers.
-
-   In Namecheap, open Domain List, choose Manage for the domain, set Nameservers to Custom nameservers, enter the two Cloudflare nameservers, and save.
-
-3. Wait for activation.
-
-   Namecheap says nameserver propagation can take up to 24-48 hours in rare cases. Cloudflare will show the domain as active once the nameservers are picked up.
-
-4. Preserve email records.
-
-   If the domain receives email, make sure MX, SPF, DKIM, and DMARC records exist in Cloudflare before relying on the domain.
-
-## Personal Stable Tunnel
-
-Install or bootstrap `cloudflared`:
+## Cloudflare quick
 
 ```bash
 codexpro install-cloudflared
+codexpro start --tunnel cloudflare
 ```
 
-That installs the pinned official Cloudflare binary into `~/.codexpro/bin` on
-supported macOS, Windows, and Linux machines and verifies its SHA-256 before
-writing or extracting it. You can also install `cloudflared` manually and keep
-it on PATH.
+Copy the new connector URL after each restart.
 
-Authenticate:
+## Cloudflare named
+
+Add your domain to Cloudflare, preserve existing DNS/email records, and create a named tunnel and DNS route using the [Cloudflare guide](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/).
 
 ```bash
-~/.codexpro/bin/cloudflared tunnel login
+cloudflared tunnel login
+cloudflared tunnel create codexpro-local
+cloudflared tunnel route dns codexpro-local local.example.com
+codexpro stable --hostname local.example.com --tunnel-name codexpro-local --token-file ~/.codexpro/http-token
 ```
 
-Create a named tunnel:
+Use the installed `cloudflared` executable or the verified binary under `~/.codexpro/bin`. For a dashboard-managed tunnel, store its tunnel token in a separate protected file and pass `--cloudflare-token-file` instead of `--tunnel-name`. The Cloudflare token authenticates the tunnel; the CodexPro bearer token protects the MCP endpoint.
+
+## Tailscale and local access
+
+Configure [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), then run:
 
 ```bash
-~/.codexpro/bin/cloudflared tunnel create codexpro-local
-~/.codexpro/bin/cloudflared tunnel route dns codexpro-local local.example.space
+codexpro tailscale --hostname your-device.your-tailnet.ts.net --token-file ~/.codexpro/http-token
 ```
 
-Start CodexPro with that stable hostname:
-
-```bash
-mkdir -p ~/.codexpro
-openssl rand -hex 32 > ~/.codexpro/http-token
-chmod 600 ~/.codexpro/http-token
-
-codexpro stable \
-  --root /absolute/path/to/your/repo \
-  --hostname local.example.space \
-  --tunnel-name codexpro-local \
-  --token-file ~/.codexpro/http-token \
-  --bash safe
-```
-
-Add this once in ChatGPT Plugins:
-
-```text
-Name: CodexPro
-Connection: Server URL
-Server URL: https://local.example.space/mcp?codexpro_token=replace-with-a-long-stable-token
-Authentication: None / No Authentication
-```
-
-The query-string token is a personal-use compatibility fallback for connector forms that
-cannot set request headers. CodexPro removes it from the browser address after
-the local onboarding page loads and sends no-store/no-referrer headers. Prefer
-an `Authorization: Bearer` header when your MCP client supports one. Shared or
-multi-user production deployments require OAuth or header authentication. Never
-share or commit the compatibility URL.
-
-After that, restart only the terminal command. You do not need to edit the ChatGPT connector unless you change the hostname or token.
-
-## Dashboard-Managed Tunnel Token
-
-If you create the tunnel in the Cloudflare dashboard, save the connector token locally:
-
-```bash
-mkdir -p ~/.codexpro
-chmod 700 ~/.codexpro
-$EDITOR ~/.codexpro/cloudflare-tunnel-token
-chmod 600 ~/.codexpro/cloudflare-tunnel-token
-```
-
-Then run:
-
-```bash
-codexpro stable \
-  --root /absolute/path/to/your/repo \
-  --hostname local.example.space \
-  --cloudflare-token-file ~/.codexpro/cloudflare-tunnel-token \
-  --token-file ~/.codexpro/http-token \
-  --bash safe
-```
-
-Do not confuse these two tokens:
-
-```text
-Cloudflare tunnel token  lets cloudflared connect your machine to Cloudflare.
-CodexPro MCP token       protects the /mcp endpoint that ChatGPT calls.
-```
-
-## Ngrok Free Dev Domain
-
-Ngrok is the preferred stable **HTTP fallback** when OpenAI Secure MCP Tunnel is unavailable or you explicitly need a Server URL. A free ngrok account includes a dev domain, which can be saved once in CodexPro and reused every time the local server restarts.
-
-One-time setup:
-
-```bash
-brew install ngrok
-ngrok config add-authtoken <your-ngrok-token>
-```
-
-Find your assigned dev domain in the ngrok dashboard under Universal Gateway -> Domains, for example:
-
-```text
-your-domain.ngrok-free.dev
-```
-
-Daily startup:
-
-```bash
-codexpro ngrok \
-  --root /absolute/path/to/your/repo \
-  --hostname your-domain.ngrok-free.dev \
-  --token-file ~/.codexpro/http-token \
-  --bash safe
-```
-
-Add this once in ChatGPT Plugins:
-
-```text
-Name: CodexPro
-Connection: Server URL
-Server URL: https://your-domain.ngrok-free.dev/mcp?codexpro_token=replace-with-a-long-stable-token
-Authentication: None / No Authentication
-```
-
-CodexPro starts the local MCP server, runs `ngrok http http://127.0.0.1:8787 --url https://your-domain.ngrok-free.dev`, waits for `/healthz`, copies the Server URL, and keeps both processes alive until you quit.
-
-## Product Plan For All Users
-
-For open-source users, the transport order is now:
-
-```text
-1. OpenAI Secure MCP Tunnel
-   Primary ChatGPT path. Outbound connection from the official tunnel-client; no public inbound MCP URL.
-
-2. Bring-your-own HTTP tunnel
-   ngrok/Cloudflare/Tailscale/domain. Explicit fallback for Server URL workflows.
-
-3. Local-only stdio/HTTP
-   Best for clients that can reach or launch the local MCP server directly.
-
-4. Optional future CodexPro hosted relay
-   Only if the project later needs a vendor-managed transport independent of OpenAI Tunnels.
-```
-
-The hosted relay needs:
-
-- User auth and device registration.
-- Per-device or per-workspace MCP URLs.
-- Local agent outbound WebSocket or HTTP/2 session to the relay.
-- Per-session CodexPro token rotation.
-- Audit log of tool names, durations, and file paths, without source contents by default.
-- Strict write modes: `workspace` by default for agent mode, `handoff` when the user chooses planning-only mode.
-- Workspace root allowlist enforced locally, not only at the relay.
-- Revocation from the dashboard.
-
-## Latency And Cost
-
-For your own named tunnel, latency should be similar to the current quick tunnel. The domain itself does not add meaningful latency; traffic still goes through Cloudflare Tunnel.
-
-For the hosted relay, there is one extra hop:
-
-```text
-ChatGPT -> Cloudflare/relay -> user's local CodexPro agent
-```
-
-That is usually fine for planning and file operations. The bigger speed win is reducing tool calls and response payloads:
-
-- Start with `open_current_workspace` and `include_tree=false`.
-- Use targeted `read`, `search`, and `codex_context`.
-- Show widget cards only for high-signal write/edit/diff results.
-- Keep `server_config`, inventory, tree, read, and search compact.
-
-For cost, the domain renewal is separate. Cloudflare DNS and basic tunnel usage can be enough for dogfooding. A public relay will eventually cost real hosting/traffic/observability money, even if it starts small on Cloudflare Workers, Durable Objects, or a small server.
-
-## Sources
-
-- Cloudflare domain onboarding: https://developers.cloudflare.com/fundamentals/manage-domains/add-site/
-- Namecheap Cloudflare nameserver setup: https://www.namecheap.com/support/knowledgebase/article.aspx/9607/2210/how-to-set-up-dns-records-for-your-domain-in-a-cloudflare-account/
-- Cloudflare locally-managed tunnel: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/create-local-tunnel/
-- Cloudflare Tunnel overview: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/
+For a local HTTP client, use `codexpro start --tunnel none`. Do not expose a local unauthenticated endpoint publicly.

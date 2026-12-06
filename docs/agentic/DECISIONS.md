@@ -14,7 +14,7 @@
 **Why:** Cross-tool races cannot be solved reliably by per-tool locks.
 
 ## D-004 — External intelligence stays optional
-**Decision:** CodeGraph, fff/ffgrep, and language servers are user-installed adapters with safe built-in fallbacks. CodexPro does not silently install them.
+**Decision:** CodeGraph and language servers are user-installed adapters with safe built-in fallbacks. CodexPro does not silently install them.
 **Why:** Keep installation predictable and avoid mandatory native/daemon dependencies.
 
 ## D-005 — Dedicated tools before generic Bash
@@ -34,7 +34,7 @@
 **Why:** The host model already owns semantic reasoning; duplicating that role would expand scope and weaken the product boundary.
 
 ## D-009 — MCP modernization is staged behind one compatibility seam
-**Decision:** Move the current MCP dependency to the maintained v1 line first and preserve behavior. MCP v2/2026 interaction features are a separate capability-gated plan with live ChatGPT validation.
+**Decision:** Keep MCP compatibility isolated from new host interaction features; verify client behavior before enabling additional protocol capabilities.
 **Why:** Protocol/package upgrades and behavior changes should not be coupled into one high-risk migration.
 
 ## D-010 — Fine-grained project policy remains tightening-only
@@ -73,10 +73,8 @@
 **Decision:** Agents may not stop a running CodexPro runtime without explicit user approval for that stop and may never start or restart CodexPro. If stopping is approved, stop only the required CodexPro-owned process tree and leave it stopped. If global reinstall requires an unapproved stop, defer the reinstall instead of disrupting the live runtime.
 **Why:** A running CodexPro instance is an active user-owned control channel. Automatically terminating or recreating it can sever the session, alter tunnel state, and create side effects outside the source-code change being implemented.
 
-## D-019 — The configured synchronous deadline is a transport boundary, not a quality target
-**Decision:** Tool-time awareness is enabled by default. Normal synchronous handling is bounded at `1,200,000` ms (20 minutes), configurable from 5–60 minutes; explicit Unlimited/observe mode exists only for temporary harmless host-window discovery and does not turn normal work into unbounded synchronous execution. No timing mode lowers scope, acceptance criteria, reasoning/review depth, required tests, or safety checks. Work that cannot finish correctly inside one call must yield to truthful durable resumable state.
-**Why:** Host/tool closure windows may differ or change, so the operator needs a safety-margin setting; optimizing the model to finish before any chosen cutoff would still trade correctness for latency. CodexPro should preserve the complete goal across calls. The implemented runtime/profile contract carries `syncCallDeadlineMode` plus the finite `syncCallDeadlineMs` reference, and the authenticated admin editor distinguishes saved next-run values from the current runtime.
-**Revisit only if:** the host platform exposes a reliable negotiated deadline/resumption primitive; even then, the quality-preservation invariant remains.
+## D-019 — Configurable synchronous deadline (superseded)
+Replaced by D-040. Preserve quality and resumable progress rather than optimizing to guessed host closure windows.
 
 ## D-020 — Long work uses distinct existing/durable execution roles
 **Decision:** Long shell commands remain owned by `proc_*`; structured long operations may use a bounded persistent `job_*` substrate; expensive in-process scans may use `batch_*` cursors; multi-stage isolated engineering remains owned by Durable Goals. The `job_*` substrate is restricted to registered structured producers and is not another generic command runner or workflow DSL.
@@ -94,8 +92,8 @@
 **Decision:** Retain the verified Windows Stage A Docker adapter for one-shot Bash/workspace processes as optional functionality. Goals remain host-only; Linux-host validation and Goal-Docker expansion are not active roadmap work.
 **Why:** The existing safe detached-worktree mount gate already showed that expanding container coverage can require broader mounts/metadata authority. Completeness alone does not justify that complexity or trust-surface growth.
 
-## D-035 — Current active roadmap is Plans 38–46
-**Decision:** The next planned implementation sequence is runtime lifecycle/build provenance, operator UX/diagnostics polish, context-provider integration, read-only notebook inspection, workspace briefing, verification failure context, read-only table inspection, installed-dependency reality, and opt-in loopback service observation. These features reuse existing runtime records, admin/profile state, analysis providers, guarded readers, verification evidence, workspace snapshot seams, package manifests/graph, and bounded local transport primitives.
+## D-035 — Consolidation roadmap (delivered)
+**Decision:** The delivered consolidation sequence covered runtime lifecycle/build provenance, operator UX/diagnostics polish, context-provider integration, read-only notebook inspection, workspace briefing, verification failure context, read-only table inspection, installed-dependency reality, and opt-in loopback service observation. These features reuse existing runtime records, admin/profile state, analysis providers, guarded readers, verification evidence, workspace snapshot seams, package manifests/graph, and bounded local transport primitives.
 **Why:** They address concrete operational and AI-evidence gaps while avoiding new schedulers, model loops, browser platforms, debugger stacks, notebook execution infrastructure, package crawlers, or general network clients.
 
 ## D-036 — Dependency reality gets a narrow package-derived read exception
@@ -115,7 +113,7 @@
 **Why:** A user's preferred development workflow should persist without silently enabling HTTP observation for every installation or exposing unrelated accounts.
 
 
-## D-020 ? Remove per-call deadlines, retain operational safety bounds (Plan 48)
+## D-040 — Remove per-call deadlines, retain operational safety bounds (Plan 48)
 **Decision:** Remove operator-configurable MCP synchronous-call deadline modes, budgets, probes and duration-threshold routing. Retain per-operation process/network/cleanup timeouts, cancellation, policy checks and existing durable primitives.
 **Why:** The old budget coupled an unverified host timing assumption to verification, batches, operator profiles and model tool selection.
 **Compatibility:** Legacy deadline options and environment variables give actionable retirement errors. Legacy saved profile deadline fields do not affect runtime and are omitted on subsequent saves; archives remain historical evidence.

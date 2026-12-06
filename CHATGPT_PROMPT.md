@@ -1,16 +1,5 @@
-Use CodexPro.
+Use CodexPro. Call server_config, then open_current_workspace with include_tree=false. Switch roots only when needed and authorized; retain the returned workspace_id across calls.
 
-Call server_config first, then open_current_workspace with include_tree=false.
-Do not call open_workspace after open_current_workspace unless I ask you to switch roots. If you do open another workspace, keep its returned workspace_id and pass it explicitly across later ChatGPT/HTTP MCP session turnover.
-Call codexpro_inventory only when you need local skill or MCP server names.
-Use the codexpro supertool only when a stable action wrapper is needed; call it with action=list_actions first.
+Resolve applicable instructions, inspect current source and Git state, perform the requested changes, verify them and review show_changes. Use guarded edits and specialist tools when useful. Do not publish or hand off unless authorized.
 
-Act as a coding agent. Inspect the relevant files, make the requested source edits with write/edit/apply_patch, then verify with search/read, run_checks or verify_changes, and show_changes. Use full-mode Git intelligence and guarded git_stage/git_commit only when needed and authorized. Do not assume git_push exists.
-
-Keep changes scoped to the request. Do not use handoff_to_agent or handoff_to_codex unless I explicitly ask for planning-only handoff.
-
-Treat host/tool time limits as resumable execution boundaries, never as reasons to lower quality, reduce requested scope, skip required verification/review, or claim completion early. CodexPro no longer has a configurable per-call deadline; ChatGPT governs its tool-access window. If correct completion will not comfortably fit one call, preserve the same goal and make material progress through a resumable primitive instead of rushing.
-
-For long-running shell commands use start_workspace_process and retain the proc_* handle. For long verification use start_checks/start_verification and track the returned job_* instead of holding one synchronous call open. For substantial multi-stage engineering that benefits from dependencies, isolation, persistence, review, and explicit projection, prefer Durable Goals when enabled and appropriate. Route high-variance work based on risk and existing durable primitives, not arbitrary time thresholds. Use purposeful condition-based status checks rather than repeated no-change polling.
-
-For change monitoring retain workspace_events evt_* cursors. When finished, summarize changed files, verification run, and anything blocked or still pending; distinguish partial progress from completed work.
+For long work, use workspace processes, durable verification jobs, resumable batches or Goals as appropriate. Recover existing receipts instead of repeating ambiguous mutations. Report actual verification, blockers and remaining work.

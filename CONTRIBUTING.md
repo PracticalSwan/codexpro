@@ -1,59 +1,30 @@
-# Contributing to CodexPro Full
+# Contributing
 
-Canonical fork: `https://github.com/PracticalSwan/codexpro`
+Keep changes scoped to the CodexPro Full fork. Preserve CLI/protocol compatibility unless a breaking change is explicitly agreed. Report vulnerabilities through [Security](SECURITY.md).
 
-Upstream lineage: `https://github.com/rebel0789/codexpro`
-
-Keep fork-specific roadmap/features isolated from upstream compatibility work. Preserve the `codexpro` CLI/protocol unless an explicit breaking-change decision says otherwise.
-
-CodexPro is early. Good contributions make it safer, faster, and easier to explain.
-
-## Local Setup
+## Development
 
 ```bash
-npm install
+npm ci
 npm run build
 npm run smoke
 ```
 
-Run a local connector:
+For isolated local connector testing:
 
 ```bash
 npm run connect:local -- --root /path/to/test/repo
 ```
 
-Run through a Cloudflare quick tunnel:
+Use a disposable test workspace, not a live user-owned runtime. See [development workflow](docs/agentic/DEVELOPMENT_WORKFLOW.md) for risk-specific checks.
 
-```bash
-npm run connect -- --root /path/to/test/repo --bash safe --write handoff
-```
+## Pull requests
 
-## Useful Areas
+- Explain the problem, change and verification evidence.
+- Add focused regressions for behavior changes; describe security and compatibility implications.
+- Exclude secrets, private paths, runtime data and unrelated changes.
+- Documentation-only changes need link, command and diff checks rather than runtime suites.
 
-- safer tool defaults
-- better setup diagnostics
-- stable tunnel setup helpers
-- smaller/faster context bundles
-- clearer ChatGPT tool prompts
-- better Apps SDK widgets
-- tests for path guards and auth boundaries
-- docs that reduce user setup mistakes
+## Documentation
 
-## Pull Request Checklist
-
-- Keep the change scoped.
-- Do not include local tunnel URLs, auth tokens, `.env` values, or private paths.
-- Run `npm run build`.
-- Run `npm run smoke`.
-- Update `README.md`, `FEATURES.md`, and/or `CHANGELOG.md` when behavior or the public capability surface changes.
-- Explain security impact for changes touching auth, file access, shell execution, or tunnels.
-
-## Docs Style
-
-- Be concrete.
-- Avoid hype.
-- Name the exact command, mode, flag, and failure case.
-- Make risk boundaries clear.
-- Prefer examples that use `/path/to/repo` and `codexpro.example.com`, not local machine paths.
-
-A repository README is a concise reader-facing overview, not an archive of all internals or maintenance notes. Keep deep explanations in linked guides, tests, docs, and the changelog; do not publish local machine paths, credentials, private runtime state or secret-bearing logs.
+Use the README for purpose and quick start, Getting Started for installation, Features for capabilities, workflows for task recipes, FAQ for troubleshooting, and Security for trust boundaries. Put release-specific changes in CHANGELOG.md. Keep README files evergreen and align English/Chinese counterparts and the website. Keep internal plans and maintenance procedures out of public usage guides.

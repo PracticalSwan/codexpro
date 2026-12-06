@@ -1,8 +1,8 @@
 # Design - CodexPro Full
 
 A locked product-system note for the PracticalSwan CodexPro Full fork docs and the local admin surface.
-Every redesign should keep the same trust story: ChatGPT can act on one local
-workspace through a token-protected MCP bridge, while shell, writes, Codex
+Every redesign should keep the same trust story: ChatGPT can act on explicitly allowed local
+workspaces through a token-protected MCP bridge, while shell, writes, Codex
 history, and handoff execution stay explicit user choices.
 
 ## Genre
@@ -17,7 +17,7 @@ CodexPro should explain itself in this order:
 
 1. Install the CLI.
 2. Run setup inside one repo.
-3. Paste the copied Server URL into ChatGPT Plugins (turn Developer mode on first if needed).
+3. Connect the OpenAI Tunnel ID in ChatGPT (Server URL only for HTTP fallbacks).
 4. Let ChatGPT inspect, edit, verify, or hand off work inside that workspace.
 5. Keep the safety boundary visible: it is a local bridge, not a quota bypass,
    model proxy, hosted SaaS, or OS sandbox.

@@ -1,28 +1,21 @@
 # CodexPro Full — Agent Instructions
 
-Applies to this repository and all descendants.
+Applies throughout this repository.
 
-## Work and authority
-- Read `docs/agentic/PROJECT_MEMORY.md`, `DEVELOPMENT_WORKFLOW.md`, `PLAN_INDEX.md` (same directory) and the relevant plan before changes. Confirm workspace/Git root, local and remote state, running runtime and unrelated changes. Use CodeGraph when available; verify with source and runtime evidence.
-- Complete user-authorized work end to end. For maintenance, investigate real usage, upstream and CI, fix justified defects, simplify where useful, and preserve existing behavior. Planning-only requests must not implement or publish runtime changes.
-- For authorized implementation or maintenance, automatically perform safe scoped cleanup, update tests, changelog, docs, project memory/roadmap, website (both languages), CLI/help and README where affected; build, verify, commit intended changes, push `origin/main`, verify hosted CI/Pages, and install the exact verified build globally. No redundant confirmation for these scoped actions. For multi-plan work verify each feature and integrate once.
-- A full release request also authorizes versioning, release gates, matching tag, GitHub Release/assets/checksums and public installation verification. Publish to npm only with independently verified existing authorization. Keep candidate and public stable versions distinct.
-- Use authorized Remote Desktop Commander, CodexPro Full Tunnel, GitHub and ordinary project tools as appropriate. **Never invoke or delegate to Codex CLI.** No force-push, history rewrite, unrelated commits, credential disclosure, or unapproved destructive operation.
+## Work
 
-## Product and engineering boundaries
-- CodexPro is a local MCP bridge for explicitly allowed workspaces, not a model router, quota proxy, remote desktop, browser controller, autonomous agent loop or cloud source store. Prefer small deep modules, existing infrastructure and dependencies, deterministic behavior, clear errors, and minimal tool surface.
-- Preserve PathGuard, authentication, redaction, workspace policy, trusted hooks, source identity, process ownership, bounded output, timeout and cleanup contracts. No new global MCP deadline, scheduler, generic network proxy, hidden polling, or new execution engine. Optional Docker remains at verified Windows host-process scope; Goals are host-only. Retired Tasks/approval/browser/Telegram features stay retired.
-- Dependency inspection is a dedicated bounded seam: never weaken generic `node_modules` blocking. Local HTTP observation is opt-in Full-mode loopback GET/HEAD only, no credentials, redirects or arbitrary hosts. Testing Labs use explicit trusted checks, disposable snapshots and offline fixtures; never silently install dependencies or modify original source.
-- Protect user work, profiles, preferences, credentials, tunnel leases, unrelated processes, worktrees, and secrets. Keep public docs concise, helpful and truthful; no personal machine paths or private runtime data. README.md and README_ZH.md must remain concise, evergreen product overviews: value, quick start, modes and practical use only. Do not add release-specific headings, feature-introduction versions, release-history prose, widget revision labels, pinned release asset URLs, or per-release version bumps to either README. Use the dynamic latest-release badge/link and link to GETTING_STARTED.md for versioned install commands. Put release changes in CHANGELOG.md and detailed capability guidance in FEATURES.md and dedicated docs. Before every release, review README changes against this rule; version bumps alone must not modify either README.
+- Read [project memory](docs/agentic/PROJECT_MEMORY.md), [development workflow](docs/agentic/DEVELOPMENT_WORKFLOW.md), [plan index](docs/agentic/PLAN_INDEX.md) and the relevant plan. Confirm the canonical workspace, Git state, concurrent work and runtime ownership before changes.
+- Complete authorized work end to end. Investigate before editing; reuse existing architecture and dependencies. Never invoke or delegate to Codex CLI.
+- Preserve user-owned changes, worktrees, profiles, credentials, preferences and processes. No force-push, history rewrite or unapproved destructive operation.
+- Follow the [architecture decisions](docs/agentic/DECISIONS.md), especially local trust, containment, redaction, process identity, bounded execution, recovery and tightening-only policy. Retired features stay retired.
+- Use specialist tools and CodeGraph when useful; verify with direct source and runtime evidence. Use Testing Labs for applicable trusted tests/contracts, not as mandatory overhead. Clean only validated task-owned artifacts; never bypass guard denials.
 
-## Verify and clean
-- Prefer capability-aware specialist workflows where materially useful. For substantial correctness-critical changes, discover eligible Counterfactual Test Lab checks after a passing baseline; for API validation/error handling use the Offline Contract Lab when a supported local schema exists. Do not force irrelevant tool calls. Use `scratch_artifact` for task-owned temporary files when available; never bypass guard denials. Report limitations and actual evidence.
-- Follow the relevant plan: reproduce first, focused red/green checks, build, full smoke for shared behavior, stress for concurrency/lifecycle/release risk, audit and isolated package-install checks for dependency/release work. Docs-only changes need diff/link/reference review, not runtime suites. Preserve cross-platform and exact-owner Windows safeguards from the development workflow.
-- Clean only confirmed task-owned scratch files, completed test fixtures and redundant merged task branches; use bounded retries and surface cleanup failures. Do not delete pre-existing user files or worktrees by pattern alone.
-- Stage only reviewed intended paths; check staged diff for secrets/private data, verify local/remote HEAD and report exact test results, skipped coverage, limitations and blockers. Update durable facts rather than recording every transient event.
+## Documentation
 
-## Runtime lifecycle — sole routine approval gate
-- Before any global install or runtime replacement, inspect all saved profiles, exact owned OS processes, port and tunnel state. A workspace-scoped stopped status is insufficient.
-- If a user-owned CodexPro tunnel is running, **ask for specific stop authorization unless already explicitly granted for that exact runtime and operation**. Complete safe source, docs, build, verification and push first. Then stop only the verified owned runtime, confirm port/process release, install the exact verified package, verify build identity and protected settings, and leave it stopped.
-- Never start or restart a user-owned CodexPro service automatically. The operator starts it manually; isolated test-owned fixtures may start only for bounded verification and must clean up.
-- If stop authorization is missing, defer only the global installation; continue all safe work. Other safety, privacy, evidence and external-publication boundaries still apply.
+Keep each document focused on its audience. README files are evergreen product overviews: purpose, quick start, essential capabilities and navigation. No release-specific headings, feature introduction versions, widget revisions, pinned release asset URLs or changes solely for version bumps. Keep English/Chinese counterparts and affected website content aligned. Release history belongs in CHANGELOG.md; never publish private local paths, credentials or runtime data.
+
+## Integration and lifecycle
+
+Apply the verification and release rules in the [development workflow](docs/agentic/DEVELOPMENT_WORKFLOW.md). Documentation-only work requires document/link/diff checks, not a new package version, runtime suite or reinstall. Stage only intended files, inspect for secrets, and verify authorized publication.
+
+Never start or restart a user-owned CodexPro service. Stop only with explicit authorization for the exact owned runtime and operation. Inspect all profiles and ownership before replacement; if stopping is not authorized, defer the installation and finish safe source work. No npm publication without verified authorization.
