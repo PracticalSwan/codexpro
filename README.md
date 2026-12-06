@@ -33,7 +33,7 @@ CodexPro is not a new AI model, a model API proxy, a quota bypass, an autonomous
 1. Install the current public stable release:
 
    ```powershell
-   npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
+   npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
    ```
 
 2. Open a terminal in the project you want to connect:
@@ -57,7 +57,7 @@ After initial setup, use `codexpro start` from the same project to reuse its pro
 
 You can allow more than one project through the same tunnel. Keep the allowed roots specific rather than granting access to your entire home directory.
 
-Bash uses automatic transcripts: concise on success, detailed on failure. ChatGPT can request `transcript: "full"` (or `"compact"`/`"auto"`) per command without a restart.
+Bash uses automatic transcripts: concise on success, detailed on failure. ChatGPT can request `transcript: "full"` (or `"compact"`/`"auto"`) per command without a restart. Since 0.35.1, terminal calls use ordinary MCP results while selected summaries keep rich v13 cards; the host controls activity visibility.
 
 ## Full Access guardrails (0.35.0)
 

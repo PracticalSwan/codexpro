@@ -11,13 +11,13 @@ CodexPro Full is the `PracticalSwan/codexpro` fork. The installed command is sti
 Use the GitHub Release artifact when you want the latest tagged/stable build:
 
 ```bash
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
+npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
 codexpro --version
 ```
 
 ### Latest `main`
 
-The **0.35.0** release includes Testing Labs, global instruction discovery, startup auto-update, Full Access accident guards, Auto Bash transcripts and macOS support. Build main only for later unreleased work; independent timeouts and manual startup remain.
+The **0.35.1** release includes v13 card fixes, Testing Labs, global instruction discovery, startup auto-update, Full Access accident guards, Auto Bash transcripts and macOS support. Build main only for later unreleased work; independent timeouts and manual startup remain.
 
 ```bash
 git clone https://github.com/PracticalSwan/codexpro.git
@@ -27,11 +27,11 @@ git pull --ff-only origin main
 npm install
 npm run build
 npm pack
-npm install -g ./codexpro-full-0.35.0.tgz
+npm install -g ./codexpro-full-0.35.1.tgz
 codexpro --version
 ```
 
-Version 0.35.0 preserves the earlier usability, dependency, tunnel and process fixes. The operator must start CodexPro manually after installation.
+Version 0.35.1 preserves the earlier usability, dependency, tunnel and process fixes. The operator must start CodexPro manually after installation.
 
 When an existing runtime uses the configured port, `codexpro doctor` reports the identity-verified running instance from that workspace as a warning rather than an unrelated conflict. Do not launch a second instance; use `codexpro status --root <workspace>` to check the current runtime.
 
@@ -39,7 +39,7 @@ Do **not** install `codexpro@latest` from npm expecting CodexPro Full; that is t
 
 ### Bash transcript controls
 
-Bash uses `auto` by default: compact success and detailed failure. In ChatGPT, the Bash tool accepts `transcript: "auto"`, `"compact"` or `"full"` for a single command. Use the existing structured stdout/stderr rather than rerunning for display. On main, v13 uses ordinary MCP results for Bash even with rich cards enabled. The connected client controls activity visibility; request the relevant transcript explicitly if its interface collapses earlier results. The local settings page and `codexpro settings set --bash-transcript auto` configure the default for future starts. Output remains bounded and redacted.
+Bash uses `auto` by default: compact success and detailed failure. In ChatGPT, the Bash tool accepts `transcript: "auto"`, `"compact"` or `"full"` for a single command. Use the existing structured stdout/stderr rather than rerunning for display. In 0.35.1, v13 uses ordinary MCP results for Bash even with rich cards enabled. The connected client controls activity visibility; request the relevant transcript explicitly if its interface collapses earlier results. The local settings page and `codexpro settings set --bash-transcript auto` configure the default for future starts. Output remains bounded and redacted.
 
 ### Full Access accident prevention (0.35.0)
 
@@ -249,7 +249,7 @@ git pull --ff-only origin main
 npm install
 npm run build
 npm pack
-npm install -g ./codexpro-full-0.35.0.tgz
+npm install -g ./codexpro-full-0.35.1.tgz
 codexpro --version
 codexpro doctor
 ```

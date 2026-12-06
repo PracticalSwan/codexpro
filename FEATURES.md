@@ -2,7 +2,7 @@
 
 CodexPro Full is PracticalSwan's independently maintained CodexPro fork. It keeps the `codexpro` CLI and MCP compatibility while adding the 0.31–0.33 agentic, continuity, safety, code-intelligence, artifact, and Durable Goal features. The release package is `codexpro-full`; installing it still provides the `codexpro` CLI.
 
-**Release line: 0.35.0.** Includes Testing Labs, global AGENTS discovery, startup auto-update, Full Access accident guards, Auto Bash transcripts and expanded macOS support. Previous runtime ownership, permissions, bounded output, and manual startup remain.
+**Release line: 0.35.1.** Includes Testing Labs, global AGENTS discovery, startup auto-update, Full Access accident guards, Auto Bash transcripts and expanded macOS support. Previous runtime ownership, permissions, bounded output, and manual startup remain.
 
 > Repository: `https://github.com/PracticalSwan/codexpro`
 > Upstream lineage: `https://github.com/rebel0789/codexpro`
@@ -329,7 +329,7 @@ Tool cards are enabled by default for normal runtimes. Disable them if your MCP 
 codexpro start --tool-cards off
 ```
 
-They provide compact UI for selected high-signal results: workspace, Git, changes, runtime self-test, connection/tool availability, trusted checks, verification jobs, operation receipts, pre-commit findings and both Testing Labs. On main (v13), Bash and raw reads/searches stay data-first. Auto/Compact/Full text and structured transcripts are preserved. ChatGPT controls native activity grouping and card retention. Job cards are snapshots, not live polling; test discovery, stale evidence, failed checks and synthetic fixtures are explicitly distinguished from successful verification.
+They provide compact UI for selected high-signal results: workspace, Git, changes, runtime self-test, connection/tool availability, trusted checks, verification jobs, operation receipts, pre-commit findings and both Testing Labs. Since 0.35.1 (v13), Bash and raw reads/searches stay data-first. Auto/Compact/Full text and structured transcripts are preserved. ChatGPT controls native activity grouping and card retention. Job cards are snapshots, not live polling; test discovery, stale evidence, failed checks and synthetic fixtures are explicitly distinguished from successful verification.
 
 ## 17. Tunnels and remote connection options
 

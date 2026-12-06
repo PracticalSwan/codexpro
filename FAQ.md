@@ -36,6 +36,10 @@ The main differences are:
 - The normal workflow emphasizes diffs, `show_changes`, smoke tests, and handoff status files.
 - CodexPro keeps a strict boundary: no model proxying, account pooling, third-party Pro site scraping, quota bypassing, or OS sandbox claims.
 
+## What changed in 0.35.1?
+
+Bash now returns ordinary MCP transcripts instead of requesting a rich card for each command. The v13 widget fixes result delivery and legacy terminal rendering; ChatGPT still controls native tool-activity grouping.
+
 ## What changed in 0.35.0?
 
 Testing Labs, unified global/project instructions, startup auto-update, safer Full Access operations, macOS support and per-command Bash transcripts. Auto is compact on normal exit 0 and expanded on failure; the MCP Bash tool accepts a `transcript` override without a restart.
@@ -127,10 +131,10 @@ For the full first-time setup, OpenAI tunnel/key steps, and multi-project exampl
 Install the latest tagged/stable artifact directly from GitHub Releases:
 
 ```bash
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
+npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
 ```
 
-Version **0.35.0** includes the earlier usability and reliability fixes plus the new testing, instruction, safety, transcript and platform features. Use the matching GitHub release archive.
+Version **0.35.1** includes the v13 tool-card reliability fix and the earlier usability and reliability fixes plus the new testing, instruction, safety, transcript and platform features. Use the matching GitHub release archive.
 
 ```bash
 git clone https://github.com/PracticalSwan/codexpro.git
@@ -139,7 +143,7 @@ git checkout main
 npm install
 npm run build
 npm pack
-npm install -g ./codexpro-full-0.35.0.tgz
+npm install -g ./codexpro-full-0.35.1.tgz
 ```
 
 Then run setup from the repository you want ChatGPT to work on:
@@ -167,7 +171,7 @@ git pull origin main
 npm install
 npm run build
 npm pack
-npm install -g ./codexpro-full-0.35.0.tgz
+npm install -g ./codexpro-full-0.35.1.tgz
 codexpro --version
 ```
 

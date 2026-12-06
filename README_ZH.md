@@ -12,10 +12,10 @@ CodexPro Full 将兼容的 ChatGPT MCP 客户端连接到你明确授权的本�
 
 需要 Node.js 20+、Git（用于代码仓库工作流）、Windows、Linux 或 macOS（Apple Silicon 或 Intel）环境，以及 ChatGPT 自定义 MCP 应用权限。
 
-发行版本为 0.35.0：
+发行版本为 0.35.1：
 
 ```powershell
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
+npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
 codexpro setup
 codexpro doctor
 codexpro start

@@ -54,11 +54,11 @@
             Install the CLI, run setup inside a project, then connect ChatGPT with the OpenAI Secure MCP Tunnel ID. ChatGPT gets bounded tools for the launch project and any additional projects you explicitly allow; ngrok and other Server URL transports remain explicit fallbacks.
           </p>
           <div class="install-line" role="group" aria-label="Install command">
-            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
+            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
 codexpro setup</code>
-            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz&#10;codexpro setup">Copy</button>
+            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz&#10;codexpro setup">Copy</button>
           </div>
-          <p class="eyebrow"><strong>Release: 0.35.0.</strong> Testing Labs, Full Access safeguards and Auto Bash transcripts. Start CodexPro manually after setup.</p>
+          <p class="eyebrow"><strong>Release: 0.35.1.</strong> Tool-card reliability, Testing Labs, Full Access safeguards and Auto Bash transcripts. Start CodexPro manually after setup.</p>
           <div class="hero-proof" aria-label="Core capabilities">
             <span>explicit project access</span>
             <span>loopback + bearer protected</span>
@@ -120,7 +120,7 @@ codexpro setup</code>
         <div>
           <span>01</span>
           <strong>Install</strong>
-          <p>Install tagged 0.35.0. Use current <code>main</code> only for later verified items listed under Unreleased.</p>
+          <p>Install tagged 0.35.1. Use current <code>main</code> only for later verified items listed under Unreleased.</p>
         </div>
         <div>
           <span>02</span>
@@ -143,8 +143,8 @@ codexpro setup</code>
           <p>This recovery behavior is included in the 0.35.0 release.</p>
         </div>
         <div class="value-matrix">
-          <div><small>Stable artifact</small><strong>0.35.0 from GitHub Releases</strong></div>
-          <div><small>Release line</small><strong>0.35.0 with prior continuity and tunnel fixes</strong></div>
+          <div><small>Stable artifact</small><strong>0.35.1 from GitHub Releases</strong></div>
+          <div><small>Release line</small><strong>0.35.1 with v13 card and transcript fixes</strong></div>
           <div><small>Recovery scope</small><strong>Restart only tunnel-client, not the local MCP runtime</strong></div>
           <div><small>Runtime truth</small><strong><code>transportState</code> is unavailable during recovery and ready only after <code>/readyz</code> succeeds</strong></div>
         </div>
@@ -285,7 +285,7 @@ codexpro setup</code>
             <span>1</span>
             <div>
               <strong>Install globally</strong>
-              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
+              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
 codexpro --version</code></pre>
             </div>
           </div>
@@ -446,7 +446,7 @@ cloudflared tunnel route dns codexpro codexpro.example.com</code></pre>
           <article>
             <small>Install</small>
             <h3>Install globally once</h3>
-            <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz</code></pre>
+            <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz</code></pre>
             <p>The release package is <code>codexpro-full</code> and installs the compatible <code>codexpro</code> CLI. GitHub Releases are canonical; the npm-registry package is not published yet.</p>
           </article>
           <article>
@@ -581,7 +581,7 @@ codexpro settings delete --yes</code></pre>
           <article>
             <small>Visual widgets</small>
             <h3>Compact cards for key results</h3>
-            <p>Default-on MCP Apps cards cover workspace, Git, changes, runtime diagnostics, verification, durable jobs, operation receipts, safety scans, and Testing Labs. Main's v13 keeps Bash, reads and searches in ordinary MCP results; ChatGPT controls activity grouping and card retention. Cards are bounded snapshots.</p>
+            <p>Default-on MCP Apps cards cover workspace, Git, changes, runtime diagnostics, verification, durable jobs, operation receipts, safety scans, and Testing Labs. Version 0.35.1 keeps Bash, reads and searches in ordinary MCP results; ChatGPT controls activity grouping and card retention. Cards are bounded snapshots.</p>
             <p>Workspace opening loads global Codex-home AGENTS guidance first, then workspace guidance. Resolve nested instructions before editing; guidance cannot expand permissions.</p>
             <p>Default-on startup auto-update checks newer stable releases for global installations. Disable with <code>codexpro settings user-default --auto-update off</code>. Existing runtimes are never stopped; start again after a successful update.</p>
           </article>

@@ -54,11 +54,11 @@
             安装 CLI，在项目里运行 setup，然后用 OpenAI Platform 创建的 Tunnel ID 连接 ChatGPT 自定义 MCP App。CodexPro 会处理本地 server、token、`tunnel-client` 和 workspace 工具。
           </p>
           <div class="install-line" role="group" aria-label="安装命令">
-            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
+            <code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
 codexpro setup</code>
-            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz&#10;codexpro setup">复制</button>
+            <button class="copy-button" data-copy="npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz&#10;codexpro setup">复制</button>
           </div>
-          <p class="eyebrow"><strong>发行版：0.35.0。</strong> 新增测试实验室、Full Access 防误操作保护和 Auto Bash 输出。完成设置后，请手动启动 CodexPro。</p>
+          <p class="eyebrow"><strong>发行版：0.35.1。</strong> 新增测试实验室、Full Access 防误操作保护和 Auto Bash 输出。完成设置后，请手动启动 CodexPro。</p>
           <div class="hero-proof" aria-label="核心能力">
             <span>AGENTS.md 上下文</span>
             <span>.ai-bridge handoff</span>
@@ -86,7 +86,7 @@ codexpro setup</code>
             <div class="demo-grid">
               <div class="chat-pane">
                 <small>安装</small>
-                <p><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz</code><br /><code>codexpro --version</code></p>
+                <p><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz</code><br /><code>codexpro --version</code></p>
                 <div class="message-chip">OpenAI Tunnel 默认连接</div>
               </div>
               <div class="tool-pane">
@@ -124,7 +124,7 @@ codexpro setup</code>
         <div>
           <span>01</span>
           <strong>Install</strong>
-          <p>安装 0.35.0；只有在明确需要后续 Unreleased 修复时才从当前 <code>main</code> 构建。</p>
+          <p>安装 0.35.1；只有在明确需要后续 Unreleased 修复时才从当前 <code>main</code> 构建。</p>
         </div>
         <div>
           <span>02</span>
@@ -147,8 +147,8 @@ codexpro setup</code>
           <p>该恢复机制已包含在 0.35.0 发行版中。</p>
         </div>
         <div class="value-matrix">
-          <div><small>稳定制品</small><strong>GitHub Releases 上的 0.35.0</strong></div>
-          <div><small>发布线</small><strong>0.35.0 稳定连接与恢复</strong></div>
+          <div><small>稳定制品</small><strong>GitHub Releases 上的 0.35.1</strong></div>
+          <div><small>发布线</small><strong>0.35.1 卡片与终端输出修复</strong></div>
           <div><small>恢复范围</small><strong>只重启 tunnel-client，不重启本地 MCP runtime</strong></div>
           <div><small>运行状态</small><strong>恢复期间为 unavailable，readiness 成功后才回到 ready</strong></div>
         </div>
@@ -226,7 +226,7 @@ codexpro setup</code>
             <span>1</span>
             <div>
               <strong>全局安装</strong>
-              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.0/codexpro-full-0.35.0.tgz
+              <pre><code>npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
 codexpro --version</code></pre>
             </div>
           </div>
@@ -392,7 +392,7 @@ codexpro start --tunnel none</code></pre>
           <article>
             <small>可视卡片</small>
             <h3>关键结果的紧凑卡片</h3>
-            <p>默认开启 MCP Apps 卡片，展示工作区、Git、改动、运行诊断、验证任务、操作凭据、安全扫描和测试实验室。main 分支的 v13 让 Bash、read/search 保持普通 MCP 输出，ChatGPT 控制活动记录的分组和卡片保留。卡片为有界快照，可使用 <code>--tool-cards off</code> 关闭卡片。</p>
+            <p>默认开启 MCP Apps 卡片，展示工作区、Git、改动、运行诊断、验证任务、操作凭据、安全扫描和测试实验室。0.35.1 的 v13 让 Bash、read/search 保持普通 MCP 输出，ChatGPT 控制活动记录的分组和卡片保留。卡片为有界快照，可使用 <code>--tool-cards off</code> 关闭卡片。</p>
             <p>打开工作区时先读取全局 Codex 主目录的 AGENTS 指令，再读取项目指令。编辑前解析适用的嵌套指令；指令不得扩大权限。</p>
             <p>全局安装默认在手动启动时检查更新的稳定发行版。使用 <code>codexpro settings user-default --auto-update off</code> 关闭自动更新。不会停止现有实例，更新后请手动再次启动。</p>
           </article>
