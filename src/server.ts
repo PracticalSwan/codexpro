@@ -83,22 +83,6 @@ function errorText(error: unknown): string {
   return redactSensitiveText(String(error));
 }
 
-function compactStructuredContent<T>(value: T, depth = 0): T {
-  if (depth > 8 || value === null || value === undefined) return value;
-  if (typeof value === "string") {
-    if (value.length <= STRUCTURED_STRING_MAX_CHARS) return value as T;
-    return `${value.slice(0, STRUCTURED_STRING_MAX_CHARS)}\n...[structured field truncated to ${STRUCTURED_STRING_MAX_CHARS} chars]` as T;
-  }
-  if (Array.isArray(value)) return value.map((item) => compactStructuredContent(item, depth + 1)) as T;
-  if (typeof value !== "object") return value;
-
-  const out: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value)) {
-    out[key] = compactStructuredContent(item, depth + 1);
-  }
-  return out as T;
-}
-
 function textResult(text: string, structuredContent: Record<string, unknown> = {}, meta: Record<string, unknown> = {}): any {
   return {
     content: [{ type: "text", text: redactSensitiveText(text) }],
@@ -171,8 +155,8 @@ function tagToolResult(result: any, name: string, options: Record<string, unknow
     codexpro_title: options.title ?? name,
     ...base
   };
-  const meta = (options._meta as Record<string, unknown> | undefined) ?? {};
-  result.structuredContent = meta.ui || meta["openai/outputTemplate"] ? compactStructuredContent(tagged) : tagged;
+  // Presentation metadata must not change model-visible evidence.
+  result.structuredContent = tagged;
   return result;
 }
 
@@ -247,6 +231,7 @@ function registerToolCardResource(server: McpServer, config: CodexProConfig): vo
             _meta: {
               ui: {
                 prefersBorder: true,
+                permissions: { clipboardWrite: {} },
                 domain: config.widgetDomain,
                 csp: {
                   connectDomains: [],

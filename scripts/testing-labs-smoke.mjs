@@ -57,6 +57,37 @@ try {
   assert.deepEqual(experiment.structuredContent.mutations.map(m=>m.status),['detected','survived','invalid','invalid']);
   assert.equal(await fs.readFile(path.join(root,'logic.mjs'),'utf8'),original);
   assert.equal(git('status','--porcelain').trim(),'');
+  // A Windows junction (or POSIX directory symlink) must never be traversed.
+  // Preserve Git ignored-file semantics and explicitly tracked ignored files.
+  const outside = path.join(base, 'outside');
+  const link = path.join(root, 'external-link');
+  await fs.mkdir(outside);
+  await fs.writeFile(path.join(outside, 'outside-a.txt'), 'not workspace source');
+  await fs.writeFile(path.join(outside, 'outside-b.txt'), 'not workspace source');
+  await fs.symlink(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+  await put('.gitignore', 'ignored-dir/\nignored-tracked.txt\n');
+  await fs.mkdir(path.join(root, 'ignored-dir'));
+  await put('ignored-dir/ignored.txt','not in the snapshot');
+  await put('ignored-tracked.txt','explicitly tracked');
+  git('add','-f','ignored-tracked.txt');
+  await put('untracked.txt','eligible untracked file');
+  try {
+    const guarded = await call('challenge_tests',{check_id:check.id,confirm:true,mutations:[{path:'logic.mjs',old_text:'n >= 2',new_text:'n > 2'}]});
+    assert.notEqual(guarded.isError,true,JSON.stringify(guarded.structuredContent));
+    assert.equal(guarded.structuredContent.baseline.status,'passed');
+    assert.equal(guarded.structuredContent.mutations[0].status,'detected');
+    assert.equal(guarded.structuredContent.snapshot.files,experiment.structuredContent.snapshot.files+3);
+    assert.equal(guarded.structuredContent.snapshot.omitted,1);
+    assert.equal(guarded.structuredContent.source_evidence.changed_during_run,false);
+    assert.equal(guarded.structuredContent.source_evidence.current_matches,null);
+    assert.match(guarded.structuredContent.source_evidence.warning,/omitted paths/);
+    assert.equal(await fs.readFile(path.join(outside,'outside-a.txt'),'utf8'),'not workspace source');
+  } finally {
+    await fs.unlink(link);
+    git('reset','-q','HEAD','--','ignored-tracked.txt');
+    await fs.rm(path.join(root,'ignored-dir'),{recursive:true});
+    for(const name of ['.gitignore','ignored-tracked.txt','untracked.txt']) await fs.rm(path.join(root,name));
+  }
   await put('logic.test.mjs',testSource.replace('boundary(2), true','boundary(2), false'));
   const badBaseline = await call('challenge_tests',{check_id:check.id,confirm:true,mutations:[{path:'logic.mjs',old_text:'n >= 2',new_text:'n > 2'}]});
   assert.equal(badBaseline.structuredContent.baseline.status,'inconclusive');

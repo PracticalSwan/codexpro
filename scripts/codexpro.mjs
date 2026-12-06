@@ -138,8 +138,8 @@ Options:
                              minimal = config/self-test plus open/read/write/edit/apply_patch/bash/show_changes.
                              full = expose every compatibility and advanced tool.
   --widget-domain <origin>   Dedicated HTTPS origin for ChatGPT widget iframes.
-                             Required for app submission. Default: https://rebel0789.github.io.
-  --tool-cards <on|off>      Opt in to ChatGPT widget metadata on tool descriptors. Default: off.
+                             Required for app submission. Default: https://practicalswan.github.io.
+  --tool-cards <on|off>      ChatGPT tool cards for selected results. Default: on.
   --analysis <on|off>        Enable built-in repository analysis. Default: on.
   --artifact-export <on|off> Enable export_file. Default: off unless saved.
   --local-service-probe <on|off>
@@ -1319,12 +1319,12 @@ function hasToolCardsInput(args, profile = {}) {
 
 function toolCardsProfileEntry(args, profile = {}) {
   const hasInput = hasToolCardsInput(args, profile);
-  return hasInput ? { toolCards: optionBool(args, profile, 'toolCards', ['CODEXPRO_TOOL_CARDS'], false) } : {};
+  return hasInput ? { toolCards: optionBool(args, profile, 'toolCards', ['CODEXPRO_TOOL_CARDS'], true) } : {};
 }
 
 function toolCardsCliArgs(args, profile = {}) {
   if (!hasToolCardsInput(args, profile)) return [];
-  return ['--tool-cards', optionBool(args, profile, 'toolCards', ['CODEXPRO_TOOL_CARDS'], false) ? 'on' : 'off'];
+  return ['--tool-cards', optionBool(args, profile, 'toolCards', ['CODEXPRO_TOOL_CARDS'], true) ? 'on' : 'off'];
 }
 
 function capabilityProfileEntries(args, profile = {}) {
@@ -5074,8 +5074,8 @@ async function main() {
   const { bashSession, requireBashSession } = bashSessionOptions(args, profile);
   const write = writeOption(args, profile, mode);
   const toolMode = optionValue(args, profile, 'toolMode', ['CODEXPRO_TOOL_MODE'], 'standard');
-  const widgetDomain = optionValue(args, profile, 'widgetDomain', ['CODEXPRO_WIDGET_DOMAIN'], 'https://rebel0789.github.io');
-  const toolCards = optionBool(args, profile, 'toolCards', ['CODEXPRO_TOOL_CARDS'], false);
+  const widgetDomain = optionValue(args, profile, 'widgetDomain', ['CODEXPRO_WIDGET_DOMAIN'], 'https://practicalswan.github.io');
+  const toolCards = optionBool(args, profile, 'toolCards', ['CODEXPRO_TOOL_CARDS'], true);
   const analysisEnabled = optionBool(args, profile, 'analysisEnabled', ['CODEXPRO_ANALYSIS'], true);
   const artifactExportEnabled = optionBool(args, profile, 'artifactExportEnabled', ['CODEXPRO_ARTIFACT_EXPORT'], false);
   const localServiceProbeEnabled = optionBool(args, profile, 'localServiceProbeEnabled', ['CODEXPRO_LOCAL_SERVICE_PROBE'], false);

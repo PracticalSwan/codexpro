@@ -1,5 +1,6 @@
-export const TOOL_CARD_URI = "ui://widget/codexpro-tool-card-v10.html";
+export const TOOL_CARD_URI = "ui://widget/codexpro-tool-card-v11.html";
 export const TOOL_CARD_LEGACY_URIS = [
+  "ui://widget/codexpro-tool-card-v10.html",
   "ui://widget/codexpro-tool-card-v9.html",
   "ui://widget/codexpro-tool-card-v8.html"
 ];
@@ -254,7 +255,7 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
       .card { border-radius: 13px; }
       .head, .body { padding-left: 12px; padding-right: 12px; }
       .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .badge { display: none; }
+      .badge { max-width: 96px; overflow-wrap: anywhere; white-space: normal; }
     }
   </style>
 </head>
@@ -265,6 +266,18 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
       const root = document.getElementById("root");
       let copyableText = "";
       let fallbackTimer = null;
+      const host = window.parent;
+      let initialized = false;
+      let lastHeight = 0;
+      function reportHeight() {
+        if (!initialized || !host) return;
+        const height = Math.ceil(root.getBoundingClientRect?.().height || 0);
+        if (height > 0 && height !== lastHeight) {
+          lastHeight = height;
+          host.postMessage({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height } }, "*");
+        }
+      }
+      if (typeof window.ResizeObserver === "function") new window.ResizeObserver(reportHeight).observe(root);
 
       const escapeHtml = (value) => String(value ?? "").replace(/[&<>\"']/g, (character) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
@@ -372,7 +385,8 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
       function renderWorkspace(data) {
         const rootPath = asText(data.root, "Workspace");
         const git = asText(data.git_status, "");
-        const changed = git && !/clean|nothing to commit|no changes/i.test(git);
+        const changed = git.split(/\r?\n/).some(line => /^[ MADRCUT?!]{2} /.test(line)) ||
+          (!!git && !git.startsWith("## ") && !/^(?:working tree clean|nothing to commit|no changes)/i.test(git));
         const summary = '<div class="summary"><strong>Ready to work.</strong> This workspace is connected for the current conversation.</div>' +
           factRows([
             ["Root", '<span class="mono path">' + escapeHtml(rootPath) + '</span>', true],
@@ -457,7 +471,8 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
 
       function renderBash(data) {
         const exitCode = data.exitCode ?? data.exit_code;
-        const success = Number(exitCode) === 0 && !data.signal;
+        const success = exitCode != null && Number(exitCode) === 0 && !data.signal && !data.error &&
+          (!data.terminationReason || data.terminationReason === "normal");
         const title = success ? "Verification completed" : "Verification needs attention";
         const command = asText(data.command, "");
         const output = "$ " + command + "\n\n" + (asText(data.stdout, "") || "(no stdout)") + (data.stderr ? "\n\n[stderr]\n" + asText(data.stderr) : "");
@@ -524,7 +539,7 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
 
       applyHostTheme();
       renderPending();
-      fallbackTimer = window.setTimeout(renderUnavailable, 1200);
+      fallbackTimer = window.setTimeout(renderUnavailable, 10000);
       renderFromHost(window.openai?.toolOutput || window.openai?.toolResponseMetadata || window.openai?.toolResult || {});
       window.addEventListener("openai:set_globals", (event) => {
         const globals = event.detail?.globals || window.openai || {};
@@ -532,11 +547,28 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
         renderFromHost(globals.toolOutput || globals.toolResponseMetadata || globals.toolResult || globals);
       });
       window.addEventListener("message", (event) => {
+        if (!host || event.source !== host) return;
         const message = event.data || {};
-        if (message.type === "ui/notifications/tool-result" || message.method === "ui/notifications/tool-result") {
+        if (message.jsonrpc === "2.0" && message.id === 1 && message.result?.protocolVersion && !initialized) {
+          initialized = true;
+          applyHostTheme(message.result.hostContext || {});
+          host.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized" }, "*");
+          reportHeight();
+          return;
+        }
+        if (message.jsonrpc === "2.0" && initialized && message.method === "ui/notifications/host-context-changed") {
+          applyHostTheme(message.params || {});
+        }
+        if ((message.jsonrpc === "2.0" && initialized && message.method === "ui/notifications/tool-result") ||
+            (message.jsonrpc === undefined && (message.type === "ui/notifications/tool-result" || message.method === "ui/notifications/tool-result"))) {
           renderFromHost(message.params || message.data || message);
         }
       });
+      if (host && host !== window) {
+        host.postMessage({ jsonrpc: "2.0", id: 1, method: "ui/initialize",
+          params: { appInfo: { name: "CodexPro Tool Card", version: "11.0.0" },
+            appCapabilities: {}, protocolVersion: "2026-01-26" } }, "*");
+      }
     })();
   </script>
 </body>

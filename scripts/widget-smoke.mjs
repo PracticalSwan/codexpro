@@ -31,7 +31,10 @@ function mount(openai = {}) {
       return id === "root" ? root : null;
     }
   };
+  const sent = [];
+  const host = { postMessage(message) { sent.push(message); } };
   const window = {
+    parent: host,
     openai,
     setTimeout(callback, delay) {
       timers.push({ callback, delay });
@@ -56,7 +59,8 @@ function mount(openai = {}) {
     timers,
     listeners,
     document,
-    copied: () => copied
+    copied: () => copied,
+    sent, host
   };
 }
 
@@ -112,4 +116,16 @@ assert.equal(unavailable.timers.length, 1);
 unavailable.timers[0].callback();
 assert.match(unavailable.root.innerHTML, /Result unavailable/);
 
+const standard = mount();
+assert.equal(standard.sent[0].method, "ui/initialize");
+const message = standard.listeners.get("message");
+message({ source: {}, data: { jsonrpc: "2.0", id: 1, result: { protocolVersion: "2026-01-26" } } });
+assert.equal(standard.sent.length, 1);
+message({ source: standard.host, data: { jsonrpc: "2.0", id: 1, result: { protocolVersion: "2026-01-26", hostContext: { theme: "dark" } } } });
+assert.equal(standard.sent[1].method, "ui/notifications/initialized");
+message({ source: standard.host, data: { jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: bashPayload } } });
+assert.match(standard.root.innerHTML, /Verification completed/);
+assert.equal(standard.document.documentElement.dataset.theme, "dark");
+message({ source: standard.host, data: { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: "light" } } });
+assert.equal(standard.document.documentElement.dataset.theme, "light");
 console.log("✓ widget smoke test passed");

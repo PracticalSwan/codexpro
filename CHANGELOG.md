@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Simplify local setup/status into four responsive views with clear effective capabilities, next-launch settings, accessible toggles, connection guidance, and separate diagnostics. Verify save/discard, validation, navigation and mobile layout in Chromium.
+- Make Counterfactual Test Lab inventory junction-safe on Windows using guarded traversal and Git ignore rules. Hash eligible source contents and executable permissions before/after the experiment, and report omitted paths as incomplete evidence.
+
+- Enable v11 ChatGPT tool cards by default with the standard MCP Apps initialization handshake, legacy compatibility, explicit opt-out, and unchanged model-visible structured evidence.
+
 - Recognize Node 24 spec-reporter test counts as well as TAP; keep baseline classification conservative. Added explicit reporter regressions and diagnostic assertion evidence.
 
 - 0.35.0 candidate: added Counterfactual Test Lab (`challenge_tests`) and Offline Contract Lab (`simulate_contract`) with explicit bounded inputs, workspace-policy enforcement, deterministic evidence, and focused MCP/CLI regressions.

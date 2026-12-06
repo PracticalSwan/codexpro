@@ -60,10 +60,10 @@ codexpro start --mode pro
 codexpro start --headless
 ```
 
-Optional cards:
+Tool cards are enabled by default. To opt out:
 
 ```bash
-CODEXPRO_TOOL_CARDS=1 codexpro start
+codexpro start --tool-cards off
 ```
 
 ## Multiple projects

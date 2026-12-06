@@ -307,7 +307,7 @@ function toolModeFrom(value: string | undefined): ToolMode {
 }
 
 function widgetDomainFrom(value: string | undefined): string {
-  const raw = value?.trim() || "https://rebel0789.github.io";
+  const raw = value?.trim() || "https://practicalswan.github.io";
   let parsed: URL;
   try {
     parsed = new URL(raw);
@@ -511,7 +511,7 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
     hookMaxOutputBytes: numberFrom(process.env.CODEXPRO_HOOK_MAX_OUTPUT_BYTES, 64_000, 1_024, 1_000_000),
     blockedGlobs: [...DEFAULT_BLOCKED_GLOBS, ...extraBlockedGlobs],
     contextDir: contextDirFrom(process.env.CODEXPRO_CONTEXT_DIR),
-    toolCards: boolFrom(toolCardsArg ?? process.env.CODEXPRO_TOOL_CARDS, false),
+    toolCards: !boolFrom(process.env.CODEXPRO_CONNECTION_TEST, false) && boolFrom(toolCardsArg ?? process.env.CODEXPRO_TOOL_CARDS, true),
     connectionTest: boolFrom(process.env.CODEXPRO_CONNECTION_TEST, false),
     allowGitPush: boolFrom(process.env.CODEXPRO_ALLOW_GIT_PUSH, false),
     codeGraphEnabled: boolFrom(process.env.CODEXPRO_CODEGRAPH, false),

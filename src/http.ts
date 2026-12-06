@@ -311,13 +311,13 @@ function currentTunnelMessage(tunnel: TunnelMode, endpoint: string): string {
   return "No public tunnel is saved; local MCP clients can use the local URL.";
 }
 
-function profileForm(config: CodexProConfig): string {
+function profileForm(config: CodexProConfig): { settings: string; connection: string } {
   const profile = readWorkspaceProfile(config.defaultRoot);
   const values = profileValues(config, profile);
   const runtime = readRuntimeConnection(config.defaultRoot);
   const profilePath = profile.profilePath ?? profilePathForRoot(config.defaultRoot);
   const savedLabel = profile.profilePath ? "saved" : "not saved yet";
-  const runtimeEndpoint = typeof runtime.endpoint === "string" ? runtime.endpoint : "";
+  const runtimeEndpoint = runtime.runtimePid === process.pid && runtime.transportState === "ready" && typeof runtime.endpoint === "string" ? runtime.endpoint : "";
   const runtimeTunnel = oneOf(runtime.tunnel ?? values.tunnel, TUNNELS, values.tunnel);
   const runtimeIsOpenAi = runtimeTunnel === "openai" && /^tunnel_[0-9a-f]{32}$/.test(runtimeEndpoint);
   const runtimeUrl = runtimeIsOpenAi ? runtimeEndpoint : serverUrlDisplay(runtimeEndpoint, Boolean(config.authToken));
@@ -349,25 +349,23 @@ function profileForm(config: CodexProConfig): string {
       </div>`
     : `<div class="current-url idle">
         <div>
-          <span>${savedUrl ? escapeHtml(savedLabelText) : "Current connection"}</span>
-          <code>${savedUrl ? escapeHtml(savedUrl) : "No public URL detected for this run"}</code>
-          <p>${escapeHtml(savedUrl ? "This is based on the saved hostname. It becomes current after the launcher starts that tunnel." : currentTunnelMessage(values.tunnel, ""))}</p>
+          <span>${savedUrl ? escapeHtml(savedLabelText) : "Connection not verified"}</span>
+          <code>${savedUrl ? escapeHtml(savedUrl) : "No ready public endpoint for this run"}</code>
+          <p>${escapeHtml(savedUrl ? "Saved at page load; not a confirmed active connection. Changes apply at the next manual launch." : currentTunnelMessage(values.tunnel, ""))}</p>
         </div>
         ${savedEndpoint ? `<button type="button" class="copy-mini" ${savedCopyAttrs}>Copy</button>` : ""}
       </div>`;
-  return `<section class="panel profile-panel" id="profile">
+  return { connection: currentUrlBlock, settings: `<section class="panel profile-panel" id="profile" data-view="profile">
       <div class="section-head">
         <div>
-          <h2>Connection profile</h2>
-          <p>Use this for the next start. Current tunnel URLs appear here when the launcher knows them.</p>
+          <h2>Settings</h2>
+          <p>Connection profile for the next manual launch. The running server is not changed.</p>
         </div>
-        <span class="pill ${profile.profilePath ? "" : "warn"}">${escapeHtml(savedLabel)}</span>
+        <span class="pill ${profile.profilePath ? "" : "neutral"}" data-profile-badge>${escapeHtml(savedLabel)}</span>
       </div>
       <form class="profile-form" data-profile-form data-profile-exists="${profile.profilePath ? "true" : "false"}">
-        ${currentUrlBlock}
         <fieldset class="profile-group">
-          <legend>Connection</legend>
-          <p>OpenAI Secure MCP Tunnel is recommended. HTTP tunnel providers remain available as explicit fallbacks.</p>
+          <legend>Connection and access</legend>
           <div class="form-grid">
             <label><span>Tunnel</span><select name="tunnel" data-tunnel-select data-ngrok-hostname="${escapeHtml(ngrokHostname)}" data-cloudflare-hostname="${escapeHtml(cloudflareHostname)}">${selectOptions(TUNNELS, values.tunnel)}</select></label>
             <label><span>Port</span><input name="port" type="number" min="1" max="65535" value="${escapeHtml(values.port)}"></label>
@@ -376,8 +374,30 @@ function profileForm(config: CodexProConfig): string {
             <label><span>Mode</span><select name="mode">${selectOptions(MODES, values.mode)}</select></label>
           </div>
           <p class="field-help" data-hostname-help>${escapeHtml(currentTunnelMessage(values.tunnel, runtimeEndpoint))}</p>
-          <details class="settings-advanced" data-settings-advanced>
-            <summary>Advanced connection options <small>Provider paths and client overrides</small></summary>
+          <div class="form-grid">
+            <label><span>Write mode</span><select name="write">${selectOptions(WRITE_MODES, values.write)}</select></label>
+            <label><span>Tool mode</span><select name="toolMode">${selectOptions(TOOL_MODES, values.toolMode)}</select></label>
+            <label><span>Bash</span><select name="bash">${selectOptions(BASH_MODES, values.bash)}</select></label>
+            <label><span>Codex sessions</span><select name="codexSessions">${selectOptions(CODEX_SESSIONS, values.codexSessions)}</select></label>
+          </div>
+        </fieldset>
+        <fieldset class="profile-group">
+          <legend>Optional features</legend>
+          <p>Saved preferences for the next launch. See Status for effective availability and prerequisites.</p>
+          <div class="feature-grid">
+            <label class="check-row"><input name="toolCards" type="checkbox" value="true"${values.toolCards ? " checked" : ""}><span>ChatGPT tool cards</span></label>
+          <label class="check-row"><input name="analysisEnabled" type="checkbox" value="true"${values.analysisEnabled ? " checked" : ""}><span>Built-in repository analysis</span></label>
+          <label class="check-row"><input name="artifactExportEnabled" type="checkbox" value="true"${values.artifactExportEnabled ? " checked" : ""}><span>Artifact export</span></label>
+          <label class="check-row"><input name="localServiceProbeEnabled" type="checkbox" value="true"${values.localServiceProbeEnabled ? " checked" : ""}><span>Local service probe <small>Full mode, loopback HTTP GET/HEAD only</small></span></label>
+          <label class="check-row"><input name="goalsEnabled" type="checkbox" value="true"${values.goalsEnabled ? " checked" : ""}><span>Durable Goals</span></label>
+          <label class="check-row"><input name="codeGraphEnabled" type="checkbox" value="true"${values.codeGraphEnabled ? " checked" : ""}><span>CodeGraph</span></label>
+          <label class="check-row"><input name="lspEnabled" type="checkbox" value="true"${values.lspEnabled ? " checked" : ""}><span>LSP provider</span></label>
+          </div>
+        </fieldset>
+        <details class="profile-group settings-advanced" data-settings-advanced>
+          <summary>Advanced settings <small>Provider configuration and elevated permissions</small></summary>
+          <div data-tunnel-field="openai cloudflare cloudflare-named ngrok">
+          <h3>Connection provider</h3>
             <div class="form-grid">
               <label data-tunnel-field="openai"><span>OpenAI tunnel-client</span><input name="tunnelClient" value="${escapeHtml(values.tunnelClient)}" placeholder="tunnel-client"></label>
               <label data-tunnel-field="cloudflare-named"><span>Cloudflare tunnel name</span><input name="tunnelName" value="${escapeHtml(values.tunnelName)}"></label>
@@ -386,54 +406,27 @@ function profileForm(config: CodexProConfig): string {
               <label data-tunnel-field="cloudflare-named"><span>Cloudflare token file</span><input name="cloudflareTokenFile" value="${escapeHtml(values.cloudflareTokenFile)}"></label>
             </div>
             <label class="check-row" data-tunnel-field="cloudflare cloudflare-named"><input name="noInstallCloudflared" type="checkbox" value="true"${values.noInstallCloudflared ? " checked" : ""}><span>Do not auto-install cloudflared</span></label>
-          </details>
-        </fieldset>
-        <fieldset class="profile-group">
-          <legend>Runtime policy</legend>
-          <p>Save the default access level for the next launch. These settings do not mutate the process that is already running.</p>
-          <div class="form-grid">
-            <label><span>Write mode</span><select name="write">${selectOptions(WRITE_MODES, values.write)}</select></label>
-            <label><span>Tool mode</span><select name="toolMode">${selectOptions(TOOL_MODES, values.toolMode)}</select></label>
-            <label><span>Bash</span><select name="bash">${selectOptions(BASH_MODES, values.bash)}</select></label>
-            <label><span>Codex sessions</span><select name="codexSessions">${selectOptions(CODEX_SESSIONS, values.codexSessions)}</select></label>
           </div>
-          <details class="settings-advanced" data-settings-advanced>
-            <summary>Advanced runtime options <small>Sessions and output</small></summary>
+          <h3>Runtime and session options</h3>
             <div class="form-grid">
               <label><span>Bash transcript</span><select name="bashTranscript">${selectOptions(BASH_TRANSCRIPTS, values.bashTranscript)}</select></label>
               <label><span>Codex directory</span><input name="codexDir" value="${escapeHtml(values.codexDir)}"></label>
               <label><span>Bash session</span><input name="bashSession" value="${escapeHtml(values.bashSession)}"></label>
               <label><span>Widget origin</span><input name="widgetDomain" value="${escapeHtml(values.widgetDomain)}"></label>
             </div>
-            <label class="check-row"><input name="toolCards" type="checkbox" value="true"${values.toolCards ? " checked" : ""}><span>Enable ChatGPT tool cards</span></label>
             <label class="check-row"><input name="requireBashSession" type="checkbox" value="true"${values.requireBashSession ? " checked" : ""}><span>Require matching bash session id</span></label>
-          </details>
-        </fieldset>
-        <fieldset class="profile-group">
-          <legend>Capabilities</legend>
-          <p>Feature gates and optional intelligence providers for the next launch. Protected paths and authentication secrets remain outside this form.</p>
-          <details class="settings-advanced" data-settings-advanced>
-            <summary>Provider configuration <small>Custom executables and arguments</small></summary>
+          <h3>Code intelligence providers</h3>
             <div class="form-grid">
               <label><span>CodeGraph executable</span><input name="codeGraphExecutable" value="${escapeHtml(values.codeGraphExecutable)}" placeholder="codegraph"></label>
               <label><span>CodeGraph args</span><input name="codeGraphArgs" value="${escapeHtml(JSON.stringify(values.codeGraphArgs))}" placeholder="[]"></label>
               <label><span>LSP executable</span><input name="lspExecutable" value="${escapeHtml(values.lspExecutable)}"></label>
               <label><span>LSP args</span><input name="lspArgs" value="${escapeHtml(JSON.stringify(values.lspArgs))}" placeholder="[]"></label>
             </div>
-          </details>
-          <label class="check-row"><input name="analysisEnabled" type="checkbox" value="true"${values.analysisEnabled ? " checked" : ""}><span>Enable built-in repository analysis</span></label>
-          <label class="check-row"><input name="artifactExportEnabled" type="checkbox" value="true"${values.artifactExportEnabled ? " checked" : ""}><span>Enable artifact export</span></label>
-          <label class="check-row"><input name="localServiceProbeEnabled" type="checkbox" value="true"${values.localServiceProbeEnabled ? " checked" : ""}><span>Enable local service probe <small>Full mode, loopback HTTP GET/HEAD only</small></span></label>
-          <label class="check-row"><input name="goalsEnabled" type="checkbox" value="true"${values.goalsEnabled ? " checked" : ""}><span>Enable Durable Goals</span></label>
-          <label class="check-row"><input name="codeGraphEnabled" type="checkbox" value="true"${values.codeGraphEnabled ? " checked" : ""}><span>Enable CodeGraph</span></label>
-          <label class="check-row"><input name="lspEnabled" type="checkbox" value="true"${values.lspEnabled ? " checked" : ""}><span>Enable LSP provider</span></label>
-          <details class="settings-advanced" data-settings-advanced>
-            <summary>Elevated and testing options <small>Review before enabling</small></summary>
+          <h3>Elevated permissions and testing</h3>
             <label class="check-row"><input name="allowGitPush" type="checkbox" value="true"${values.allowGitPush ? " checked" : ""}><span>Allow guarded Git push</span></label>
             <label class="check-row"><input name="inheritEnv" type="checkbox" value="true"${values.inheritEnv ? " checked" : ""}><span>Allow Bash subprocesses to inherit the full parent environment</span></label>
             <label class="check-row"><input name="connectionTest" type="checkbox" value="true"${values.connectionTest ? " checked" : ""}><span>Enable connection-test mode</span></label>
-          </details>
-        </fieldset>
+        </details>
         <div class="save-bar">
           <div class="save-explainer">
             <strong data-profile-dirty>No unsaved changes</strong>
@@ -447,7 +440,7 @@ function profileForm(config: CodexProConfig): string {
         <p class="note" data-profile-status role="status" aria-live="polite" tabindex="-1">Credentials stay hidden. Nothing on this page restarts the active runtime.</p>
         <details class="profile-path"><summary>Saved profile location</summary><code>${escapeHtml(profilePath)}</code></details>
       </form>
-    </section>`;
+    </section>` };
 }
 
 function buildProfilePayload(config: CodexProConfig, existing: WorkspaceProfile, input: AdminProfilePatch): WorkspaceProfile {
@@ -620,9 +613,25 @@ function onboardingPage(config: CodexProConfig): string {
   const localMcpDisplay = config.authToken ? `${localMcp}?codexpro_token=<redacted>` : localMcp;
   const allowedRoots = config.allowedRoots.map((root) => `<li>${escapeHtml(root)}</li>`).join("");
   const authLabel = config.authToken ? "Token protected" : "Disabled";
-  const writeTone = config.writeMode === "workspace" ? "agent" : config.writeMode;
-  const capabilities = explainCapabilities({ config, registeredTools: toolNamesForMode(config), takesEffect: "current" });
-  const capabilityRows = capabilities.map((capability) => `<div class="row"><span class="label">${escapeHtml(capability.id.replaceAll("_", " "))}</span><span class="pill ${capability.state === "available" ? "" : "warn"}">${escapeHtml(capability.state)}</span><span class="mono">${escapeHtml(capability.reason)}</span></div>`).join("");
+  const registeredTools = toolNamesForMode(config);
+  const capabilities = explainCapabilities({ config, registeredTools, takesEffect: "current" });
+  const runtime = readRuntimeConnection(config.defaultRoot);
+  const ownsConnection = runtime.runtimePid === process.pid;
+  const transportLabel = ownsConnection ? optionLabel(String(runtime.tunnel || "none")) : "Local MCP";
+  const transportStatus = ownsConnection && runtime.transportState === "ready" ? "Ready" : ownsConnection && runtime.transportState === "unavailable" ? "Unavailable" : "Not verified";
+  const profileMarkup = profileForm(config);
+  const capabilityNames: Record<string, string> = {
+    workspace_write: "Workspace writes", bash: "Bash execution", structured_jobs: "Structured jobs",
+    durable_goals: "Durable Goals", git_push: "Guarded Git push", analysis: "Repository analysis",
+    codegraph: "CodeGraph", lsp: "LSP provider", artifact_export: "Artifact export", local_service_probe: "Local service probe"
+  };
+  const capabilityRow = (name: string, state: string, reason: string) =>
+    `<div class="capability-row"><span class="feature-name">${escapeHtml(name)}</span><span class="pill ${state === "available" ? "" : state === "disabled" ? "neutral" : "warn"}">${escapeHtml(state === "degraded" ? "Unverified" : state.charAt(0).toUpperCase() + state.slice(1))}</span><span class="feature-reason">${escapeHtml(reason)}</span></div>`;
+  const capabilityRows = capabilities.map(c => capabilityRow(capabilityNames[c.id] ?? c.id, c.state, c.reason)).concat([
+    capabilityRow("ChatGPT tool cards", config.toolCards ? "available" : "disabled", config.toolCards ? "Metadata enabled; rendering depends on the connected MCP client." : "Disabled for this runtime."),
+    capabilityRow("Counterfactual Test Lab", registeredTools.includes("challenge_tests") ? "available" : "unavailable", registeredTools.includes("challenge_tests") ? "Run trusted tests in disposable source snapshots." : "Requires Full mode, workspace writes and host Bash."),
+    capabilityRow("Offline Contract Lab", registeredTools.includes("simulate_contract") ? "available" : "unavailable", registeredTools.includes("simulate_contract") ? "Generate deterministic offline API response fixtures." : "Requires Full mode.")
+  ]).join("");
   const rootArg = shellQuote(config.defaultRoot);
   const sessionArg = shellQuote(config.bashSessionId || "main");
   const githubUrl = "https://github.com/PracticalSwan/codexpro";
@@ -835,7 +844,7 @@ function onboardingPage(config: CodexProConfig): string {
       white-space: nowrap;
       padding: 0 var(--space-4);
     }
-    .section-tabs a[aria-current="location"] {
+    .section-tabs a[aria-current="page"] {
       background: var(--color-accent);
       color: var(--color-accent-ink);
       box-shadow: var(--shadow-row);
@@ -1073,8 +1082,7 @@ function onboardingPage(config: CodexProConfig): string {
       color: var(--color-muted);
     }
     [hidden] { display: none !important; }
-    html { scroll-behavior: smooth; }
-    section[id], details[id], article[id] { scroll-margin-top: 1rem; }
+    section[id], details[id], article[id] { scroll-margin-top: 72px; }
     .profile-form {
       display: grid;
       gap: var(--space-4);
@@ -1097,16 +1105,16 @@ function onboardingPage(config: CodexProConfig): string {
       font-size: 11px;
       font-weight: 400;
     }
-    .settings-advanced[open] > .form-grid {
-      margin-top: var(--space-3);
-    }
+    .settings-advanced[open] > .form-grid { margin: 8px 0 12px; }
+    .settings-advanced.profile-group { margin: 0; padding: 12px 16px; }
+    .settings-advanced h3 { font-size: 13px; font-weight: 650; margin: 16px 0 8px; }
+    .settings-advanced h3:first-of-type { margin-top: 0; }
     .profile-path code {
       display: block;
       overflow-wrap: anywhere;
     }
     .save-bar {
-      position: sticky;
-      bottom: var(--space-2);
+      position: static;
       z-index: 4;
       display: flex;
       justify-content: space-between;
@@ -1206,34 +1214,56 @@ function onboardingPage(config: CodexProConfig): string {
     }
     .field-help {
       min-height: 1lh;
-      margin: var(--space-3) 0 0 !important;
+      margin: var(--space-3) 0 var(--space-3) !important;
       color: var(--color-soft) !important;
       font-size: 12px !important;
     }
-    .check-row {
-      width: fit-content;
-      display: inline-flex !important;
-      grid-template-columns: none !important;
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .profile-form .check-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 40px 34px;
       align-items: center;
-      gap: var(--space-2) !important;
-      margin-top: var(--space-3);
-      padding: var(--space-2) var(--space-3);
+      gap: 10px;
+      min-width: 0;
+      min-height: 48px;
+      padding: 10px 12px;
+      margin: 0;
       border: 1px solid var(--color-rule);
-      border-radius: 999px;
+      border-radius: 8px;
       background: var(--color-surface);
-      color: var(--color-soft);
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
     }
-    .check-row input {
-      width: 18px;
-      min-height: 18px;
-      height: 18px;
+    .profile-form .check-row + .check-row { margin-top: 8px; }
+    .feature-grid .check-row + .check-row { margin-top: 0; }
+    .profile-form .check-row span { grid-column: 1; grid-row: 1; color: var(--color-ink); text-transform: none; overflow-wrap: anywhere; }
+    .check-row small { display: block; margin-top: 2px; color: var(--color-muted); font-weight: 400; }
+    .profile-form .check-row input {
+      grid-column: 2;
+      grid-row: 1;
+      appearance: none;
+      position: relative;
+      width: 36px;
+      height: 22px;
+      min-height: 0;
+      margin: 0;
       padding: 0;
-      accent-color: var(--color-accent);
+      border: 1px solid var(--color-rule-strong);
+      border-radius: 999px;
+      background: var(--color-panel-2);
+      cursor: pointer;
     }
-    .check-row span {
-      color: var(--color-soft) !important;
-      text-transform: none !important;
-    }
+    .profile-form .check-row input::before { content: ""; position: absolute; inset: 3px auto auto 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-muted); }
+    .profile-form .check-row input:checked { background: var(--color-good); border-color: var(--color-good); }
+    .profile-form .check-row input:checked::before { left: 17px; background: white; }
+    .check-row::after { content: "Off"; grid-column: 3; grid-row: 1; color: var(--color-muted); text-align: right; font-size: 12px; }
+    .check-row:has(input:checked)::after { content: "On"; color: var(--color-good); }
+    .check-row:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
     .readonly-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1357,6 +1387,7 @@ function onboardingPage(config: CodexProConfig): string {
     .primary:active {
       transform: translateY(1px);
     }
+    .resource-link:disabled,
     .resource-link[aria-disabled="true"],
     .action-link[aria-disabled="true"],
     .copy-mini:disabled,
@@ -1365,27 +1396,27 @@ function onboardingPage(config: CodexProConfig): string {
       opacity: 0.55;
     }
     @media (hover: hover) and (pointer: fine) {
-      .resource-link:hover,
+      .resource-link:not(:disabled):hover,
       .action-link:hover,
-      .copy-mini:hover,
-      .primary:hover {
+      .copy-mini:not(:disabled):hover,
+      .primary:not(:disabled):hover {
         border-color: var(--color-accent);
         background: var(--surface-hover);
         color: var(--color-accent-strong);
         transform: translateY(-1px);
       }
       .action-link.primary-link:hover,
-      .copy-mini:hover,
-      .primary:hover {
+      .copy-mini:not(:disabled):hover,
+      .primary:not(:disabled):hover {
         border-color: var(--color-action-strong);
         background: var(--color-action-strong);
         color: var(--color-accent-ink);
       }
-      .section-tabs a:hover {
+      .section-tabs a:not([aria-current="page"]):hover {
         background: var(--surface-hover);
         color: var(--color-accent-strong);
       }
-      .profile-form input:hover,
+      .profile-form input:not([type="checkbox"]):hover,
       .profile-form select:hover {
         border-color: var(--color-rule-strong);
         background: var(--color-panel-2);
@@ -1461,6 +1492,74 @@ function onboardingPage(config: CodexProConfig): string {
         width: 100%;
       }
     }
+    /* Compact operator workbench: one active view, legible status, aligned controls. */
+    main { width: min(1040px, calc(100% - 32px)); padding-top: 16px; }
+    .topbar { margin-bottom: 12px; padding: 0; }
+    .brand-title { font-size: 23px; font-weight: 750; color: var(--color-ink); }
+    .brand-kicker { font-size: 10px; font-weight: 650; }
+    .logo { width: 38px; height: 38px; }
+    .section-tabs { margin-bottom: 16px; box-shadow: none; border-radius: 10px; flex-wrap: wrap; overflow: visible; }
+    .section-tabs a { font-weight: 650; min-height: 36px; padding: 0 16px; border-radius: 6px; }
+    .section-tabs a[aria-current="page"] { box-shadow: none; }
+    .panel { border-radius: 12px; padding: 20px; box-shadow: 0 2px 6px rgba(20,34,54,.04); }
+    .panel h2 { font-size: 17px; font-weight: 650; }
+    #overview > .status { grid-template-columns: repeat(6, minmax(0,1fr)); }
+    #overview > .status .row { border: 1px solid var(--color-rule); border-radius: 8px; padding: 10px 12px; }
+    #overview > .status .row:nth-child(3) { grid-column: 1 / -1; }
+    #overview > .status .row:nth-child(1), #overview > .status .row:nth-child(n+6) { grid-column: span 2; }
+    #overview > .status .row:nth-child(2) { grid-column: span 4; }
+    #overview > .status .row:nth-child(4), #overview > .status .row:nth-child(5) { grid-column: span 3; }
+    .label { color: var(--color-muted); font-weight: 650; text-transform: none; font-size: 12px; }
+    .pill { max-width: 100%; min-height: 24px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; font-weight: 650; }
+    .pill.neutral { color: var(--color-muted); border-color: var(--color-rule); background: var(--color-panel-2); }
+    .pill.warn { color: #945200; border-color: #d8b78a; background: #fff7e9; }
+    .capability-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 22px 0 8px; }
+    .capability-head a, .note a { color: var(--color-accent-strong); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+    .capability-list { border: 1px solid var(--color-rule); border-radius: 8px; padding: 0 12px; }
+    .capability-row { display: grid; grid-template-columns: minmax(130px, .85fr) 105px minmax(0, 2fr); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--color-rule); }
+    .capability-row:last-child { border-bottom: 0; }
+    .feature-name { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+    .feature-reason { font-size: 12px; color: var(--color-soft); overflow-wrap: anywhere; }
+    .profile-group { border-radius: 10px; box-shadow: none; background: var(--color-surface); }
+    .profile-group legend { font-size: 14px; font-weight: 650; }
+    .profile-form label { font-weight: 550; }
+    .profile-form label span { text-transform: none; color: var(--color-soft); }
+    .profile-form input, .profile-form select { border-radius: 8px; min-width: 0; min-height: 40px; }
+    .current-url, .save-bar { border-radius: 10px; box-shadow: none; }
+    .save-bar .actions { flex-shrink: 0; }
+    .save-bar .resource-link:disabled { opacity: .55; cursor: not-allowed; }
+    [data-view="diagnostics"]:first-of-type { margin-top: 0; }
+    .steps { margin-top: 18px; }
+    .steps li { align-items: center; }
+    details summary { justify-content: flex-start; line-height: 1.35; gap: 8px; font-weight: 650; }
+    details summary small { margin-left: auto; text-align: right; }
+    details summary::after { margin-left: auto; flex: 0 0 auto; }
+    details[open] summary { margin-bottom: 12px; }
+    .resource-link, .action-link, .primary, .copy-mini { box-shadow: none; font-weight: 650; min-height: 38px; }
+    .resource-link:hover, .action-link:hover, .primary:hover, .copy-mini:hover { transform: none; }
+    .foot { line-height: 1.45; }
+    @media (max-width: 720px) {
+      main { width: calc(100% - 24px); }
+      .topbar { flex-direction: row; align-items: center; }
+      #overview > .status { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      #overview > .status .row:not(:nth-child(3)) { grid-column: auto; }
+      .feature-grid { grid-template-columns: 1fr; }
+      .capability-row { grid-template-columns: minmax(0,1fr) auto; gap: 4px 10px; }
+      .feature-reason { grid-column: 1 / -1; }
+      .save-bar .actions { flex-shrink: 1; }
+    }
+    @media (max-width: 480px) {
+      .panel { padding: 14px; }
+      .section-tabs a { flex: 1 1 40%; padding: 0 8px; }
+      .section-head { gap: 8px; }
+      #overview > .status { grid-template-columns: minmax(0,1fr); }
+      #overview > .status .row:nth-child(n) { grid-column: auto; }
+      .brand-title { font-size: 19px; }
+      .brand-kicker { font-size: 9px; }
+      .profile-group { padding: 12px; }
+      details summary { flex-wrap: wrap; }
+      details summary small { order: 1; flex-basis: 100%; text-align: left; margin-left: 0; }
+    }
     @media (prefers-reduced-motion: reduce) {
       *,
       *::before,
@@ -1478,77 +1577,54 @@ function onboardingPage(config: CodexProConfig): string {
       <div class="brand">
         <span class="logo" aria-hidden="true"><img src="/favicon.ico" alt=""></span>
         <span>
-          <span class="brand-kicker">Workspace control</span>
+          <span class="brand-kicker">Local control</span>
           <span class="brand-title">CodexPro Full</span>
         </span>
       </div>
       <nav class="quick-links" aria-label="CodexPro resources">
-        <a class="action-link primary-link" href="${chatgptUrl}" target="_blank" rel="noreferrer">Open ChatGPT settings</a>
         <a class="resource-link" href="${docsUrl}" target="_blank" rel="noreferrer">Docs</a>
       </nav>
     </header>
     <nav class="section-tabs" aria-label="Page sections">
       <a href="#overview">Status</a>
       <a href="#profile">Settings</a>
-      <a href="#connect">Connect ChatGPT</a>
+      <a href="#connect">Connect</a>
       <a href="#diagnostics">Diagnostics</a>
     </nav>
-    <section class="panel" id="overview" aria-label="Runtime overview">
-      <div class="section-head"><div><h2>Runtime overview</h2><p>Current effective state. Saved profile edits are labeled next launch and never mutate the running process.</p></div></div>
+    <section class="panel" id="overview" data-view="overview" aria-label="Runtime overview">
+      <div class="section-head"><div><h2>Runtime overview</h2><p>Effective settings for the running local server.</p></div><span class="pill">Local server running</span></div>
       <div class="status">
         <div class="row"><span class="label">Package</span><span class="mono">${escapeHtml(buildIdentity().packageName)} ${escapeHtml(buildIdentity().version)}</span></div>
         <div class="row"><span class="label">Build</span><span class="mono">${escapeHtml(buildIdentity().revision || "unknown")} / ${escapeHtml(buildIdentity().channel)}</span></div>
         <div class="row"><span class="label">Workspace</span><span class="mono">${escapeHtml(config.defaultRoot)}</span></div>
-        <div class="row"><span class="label">Transport</span><span class="pill">${escapeHtml(config.host)}:${escapeHtml(config.port)}</span></div>
-        <div class="row"><span class="label">Tools / write / bash</span><span class="pill">${escapeHtml(config.toolMode)} / ${escapeHtml(config.writeMode)} / ${escapeHtml(config.bashMode)}</span></div>
+        <div class="row"><span class="label">Transport</span><span>${escapeHtml(transportLabel)} <span class="pill ${transportStatus === "Ready" ? "" : "neutral"}">${escapeHtml(transportStatus)}</span></span><span class="mono">${escapeHtml(config.host)}:${escapeHtml(config.port)}</span></div>
+        <div class="row"><span class="label">Authentication</span><span class="pill ${config.authToken ? "" : "warn"}">${escapeHtml(authLabel)}</span></div>
+        <div class="row"><span class="label">Tool mode</span><strong>${escapeHtml(optionLabel(config.toolMode))}</strong></div>
+        <div class="row"><span class="label">Write mode</span><strong>${escapeHtml(optionLabel(config.writeMode))}</strong></div>
+        <div class="row"><span class="label">Bash mode</span><strong>${escapeHtml(optionLabel(config.bashMode))}</strong></div>
       </div>
+      <div class="capability-head"><h2>Effective capabilities</h2><a href="#profile">Edit settings</a></div>
+      <div class="capability-list">${capabilityRows}</div>
       <details class="status-details">
-        <summary>Full capability status <small>Read-only tool availability and reasons</small></summary>
-        <div class="status">${capabilityRows}</div>
+        <summary>Runtime guardrails <small>Session and output settings</small></summary>
+        <div class="status">
+          <div class="row"><span class="label">Local MCP</span><span class="mono">${escapeHtml(localMcp)}</span></div>
+          <div class="row"><span class="label">Bash transcript</span><span>${escapeHtml(optionLabel(config.bashTranscript))}</span></div>
+          <div class="row"><span class="label">Bash session</span><span>${escapeHtml(config.bashSessionId ? config.bashSessionId + (config.requireBashSession ? " (required)" : "") : "Not set")}</span></div>
+          <div class="row"><span class="label">Codex sessions</span><span>${escapeHtml(optionLabel(config.codexSessions))}</span></div>
+        </div>
       </details>
     </section>
-    <section class="overview">
-      ${profileForm(config)}
-      <aside class="side-stack">
-        <section class="panel guide-panel" id="guide">
-          <div class="section-head">
-            <div>
-              <h2>Quick path</h2>
-              <p>Use ChatGPT like a coding agent for this workspace without widening the local trust boundary.</p>
-            </div>
-          </div>
-          <div class="guide-list">
-            <div class="guide-item"><span class="num">1</span><span><strong>Review the profile</strong><p>Choose the tunnel, port, mode, bash, write, tool, Codex session, and workspace defaults for the next launch.</p></span></div>
-            <div class="guide-item"><span class="num">2</span><span><strong>Copy the connection detail</strong><p>OpenAI uses a Tunnel ID; other providers use the public Server URL shown by the launcher.</p></span></div>
-            <div class="guide-item"><span class="num">3</span><span><strong>Connect ChatGPT</strong><p>Choose Tunnel for OpenAI, or Server URL for other providers. Do not share your private connection credentials.</p></span></div>
-            <div class="guide-item"><span class="num">4</span><span><strong>Restart for policy changes</strong><p>Saved profile changes apply when CodexPro starts again. The live server does not mutate under an active ChatGPT session.</p></span></div>
-          </div>
-        </section>
-        <article class="run-card" id="status" aria-label="Current runtime">
-          <h2>Runtime guardrails</h2>
-          <div class="status">
-            <div class="row"><span class="label">Workspace</span><span class="mono">${escapeHtml(config.defaultRoot)}</span></div>
-            <div class="row"><span class="label">Local MCP</span><span class="mono">${escapeHtml(localMcp)}</span></div>
-            <div class="row"><span class="label">Write mode</span><span class="pill ${config.writeMode === "workspace" ? "" : "warn"}">${escapeHtml(writeTone)}</span></div>
-            <div class="row"><span class="label">Tool mode</span><span class="pill ${config.toolMode === "standard" ? "" : "warn"}">${escapeHtml(config.toolMode)}</span></div>
-            <div class="row"><span class="label">Bash mode</span><span class="pill ${config.bashMode === "safe" ? "" : "warn"}">${escapeHtml(config.bashMode)}</span></div>
-            <div class="row"><span class="label">Transcript</span><span class="pill ${config.bashTranscript === "compact" ? "" : "warn"}">${escapeHtml(config.bashTranscript)}</span></div>
-            <div class="row"><span class="label">Bash session</span><span class="pill ${config.requireBashSession ? "warn" : ""}">${escapeHtml(config.bashSessionId ? `${config.bashSessionId}${config.requireBashSession ? " required" : ""}` : "not set")}</span></div>
-            <div class="row"><span class="label">Codex sessions</span><span class="pill ${config.codexSessions === "off" ? "" : "warn"}">${escapeHtml(config.codexSessions)}</span></div>
-            <div class="row"><span class="label">Widget domain</span><span class="mono">${escapeHtml(config.widgetDomain)}</span></div>
-            <div class="row"><span class="label">Auth</span><span class="pill">${escapeHtml(authLabel)}</span></div>
-          </div>
-        </article>
-      </aside>
-    </section>
-    <section class="workspace-grid">
-      <section class="panel" id="connect">
+    ${profileMarkup.settings}
+    <section class="panel" id="connect" data-view="connect">
         <div class="section-head">
           <div>
           <h2>Connect ChatGPT</h2>
             <p>Connect using a Tunnel ID for OpenAI, or a Server URL for HTTP tunnel providers.</p>
           </div>
         </div>
+        ${profileMarkup.connection}
+        <p class="note">To change your provider, open <a href="#profile">Settings</a> and save for the next launch.</p>
         ${profileValues(config).tunnel === "openai" ? `<ol class="steps">
           <li><span class="num">1</span><span>Open ChatGPT settings and create an app connection.</span></li>
           <li><span class="num">2</span><span>Choose <code>Tunnel</code> as the connection type.</span></li>
@@ -1561,10 +1637,8 @@ function onboardingPage(config: CodexProConfig): string {
           <li><span class="num">4</span><span>For a personal URL with a private token, choose <code>No Authentication / None</code>. Shared production access requires OAuth or an Authorization header.</span></li>
         </ol>`}
         <p class="note"><a class="action-link" href="${chatgptUrl}" target="_blank" rel="noreferrer">Open ChatGPT settings</a></p>
-      </section>
-      <aside class="side-stack">
-        <section class="panel" id="access">
-          <h2>Admin boundary</h2>
+      <details class="status-details" id="access">
+          <summary>Admin boundary</summary>
           <ul class="scope-list">
             <li><strong>/setup</strong><span>this setup and settings page</span></li>
             <li><strong>/admin/profile</strong><span>saved workspace profile API</span></li>
@@ -1572,10 +1646,9 @@ function onboardingPage(config: CodexProConfig): string {
             <li><strong>/healthz</strong><span>authenticated status check</span></li>
             <li><strong>/mcp</strong><span>MCP endpoint for ChatGPT and local clients</span></li>
           </ul>
-        </section>
-      </aside>
+      </details>
     </section>
-    <section class="panel details-panel" id="diagnostics">
+    <section class="panel details-panel" id="diagnostics" data-view="diagnostics">
       <div class="section-head">
         <div>
           <h2>Diagnostics</h2>
@@ -1588,12 +1661,12 @@ function onboardingPage(config: CodexProConfig): string {
         <pre class="mono" data-diagnostics-output>Loading diagnostics...</pre>
       </details>
     </section>
-    <details class="panel cli-panel details-panel" id="cli">
+    <details class="panel cli-panel details-panel" id="cli" data-view="diagnostics">
       <summary>CLI controls <small>Commands for special runtime modes</small></summary>
       <p class="note">Copy these for manual restarts. Browser settings never restart your runtime.</p>
       <div class="controls">${controls}</div>
     </details>
-    <details class="panel details-panel">
+    <details class="panel details-panel" data-view="diagnostics">
       <summary>Allowed roots</summary>
       <ul class="roots">${allowedRoots}</ul>
       <p class="note">CodexPro rejects workspace access outside these roots.</p>
@@ -1611,14 +1684,30 @@ function onboardingPage(config: CodexProConfig): string {
     }
     const sectionLinks = Array.from(document.querySelectorAll(".section-tabs a"));
     function syncSectionNavigation() {
-      const selected = sectionLinks.some((link) => link.getAttribute("href") === window.location.hash)
-        ? window.location.hash : "#overview";
-      sectionLinks.forEach((link) => {
-        if (link.getAttribute("href") === selected) link.setAttribute("aria-current", "location");
+      const aliases = { "#status": "#overview", "#guide": "#profile", "#access": "#connect", "#cli": "#diagnostics" };
+      const requested = aliases[window.location.hash] || window.location.hash;
+      const selected = sectionLinks.some(link => link.getAttribute("href") === requested) ? requested : "#overview";
+      sectionLinks.forEach(link => {
+        if (link.getAttribute("href") === selected) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
       });
+      document.querySelectorAll("[data-view]").forEach(panel => { panel.hidden = "#" + panel.dataset.view !== selected; });
     }
-    window.addEventListener("hashchange", syncSectionNavigation);
+    function showSelectedView() {
+      syncSectionNavigation();
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", showSelectedView);
+    window.addEventListener("popstate", showSelectedView);
+    document.addEventListener("click", event => {
+      const link = event.target instanceof Element ? event.target.closest("a[href^='#']") : null;
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const hash = link.getAttribute("href");
+      if (!sectionLinks.some(item => item.getAttribute("href") === hash)) return;
+      event.preventDefault();
+      if (location.hash !== hash) history.pushState(null, "", hash);
+      showSelectedView();
+    });
     syncSectionNavigation();
     document.querySelectorAll("[data-copy], [data-copy-kind]").forEach((button) => {
       button.addEventListener("click", async () => {
@@ -1824,6 +1913,9 @@ function onboardingPage(config: CodexProConfig): string {
           commitProfileDefaults(submittedDefaults);
           savedSnapshot = submittedSnapshot;
           persistedProfile = true;
+          profileForm.setAttribute("data-profile-exists", "true");
+          const profileBadge = document.querySelector("[data-profile-badge]");
+          if (profileBadge) { profileBadge.textContent = "saved"; profileBadge.classList.remove("neutral", "warn"); }
           if (status) {
             status.removeAttribute("role");
             status.setAttribute("role", "status");

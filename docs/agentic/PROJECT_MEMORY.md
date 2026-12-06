@@ -1,6 +1,6 @@
 # CodexPro Project Memory
 
-Last verified: 2026-12-06 (Asia/Bangkok)
+Last verified: 2026-12-07 (Asia/Bangkok)
 
 ## Canonical workspace and identity
 
@@ -12,7 +12,7 @@ Last verified: 2026-12-06 (Asia/Bangkok)
 - Current public stable release: **v0.34.1**, tagged at `3a8652b531817c04abf110610347050f1ea3e10f`. Hosted CI passed on Ubuntu/Node 20 and Windows/Node 24 (run 44144120850); Pages and tag-triggered full Release run 44145117697 passed at the same source SHA. The official tarball and checksum sidecar match SHA-256 `6550b118d587f17ad7a90ad12a28702a5fbdb96d2762508761648ce19b607d24`; 309 packaged entries were inspected for unsafe/private paths. An isolated install verified all three CLI entrypoints and release-channel metadata. **The global installation was upgraded to the 0.35.0 main-channel candidate on 2026-12-07; verify the exact installed revision at each maintenance task. The authorized runtime was stopped and not restarted.**
 - Exact local/origin HEAD, runtime PIDs, and tunnel state are execution state: recover them from Git/runtime evidence at the start of each task rather than treating old values as durable memory.
 
-- Development candidate: **0.35.0**, Plans 50/51 implemented; local clean install, build, focused MCP/CLI, full smoke, stress, audit, packaging and isolated installation passed. Node 24 spec-reporter incompatibility was reproduced locally after hosted CI failed; focused labs and checks regressions passed on Node 22 and Node 24 after correction. Hosted CI must be verified for the new revision. The two Testing Labs use existing workspace policy, guarded local snapshots and deterministic offline fixtures. No added dependency, network fixture resolver, persistent mock server or general mutation engine. Public stable remains 0.34.1.
+- Development candidate: **0.35.0**, Plans 50/51 implemented; local clean install, build, focused MCP/CLI, full smoke, stress, audit, packaging and isolated installation passed. Node 24 spec-reporter incompatibility was reproduced locally after hosted CI failed; focused labs and checks regressions passed on Node 22 and Node 24 after correction. Hosted CI run 47677076577 passed Ubuntu/Node 20 and Windows/Node 24 for the preceding candidate. Subsequent maintenance enables v11 MCP Apps cards by default (explicit opt-out retained), provides four responsive local-control views, and prevents the Test Lab from traversing external junctions. Full clean-install release gate passed (build, smoke, stress, zero audit vulnerabilities, package integrity and isolated installed-package smoke). Isolated Chromium checks passed for the responsive control panel and the real MCP Apps iframe handshake/result/theme/height. Recheck hosted CI for the final revision. Actual ChatGPT rendering requires reconnecting to the updated runtime. The two Testing Labs use existing workspace policy, guarded local snapshots and deterministic offline fixtures. No added dependency, network fixture resolver, persistent mock server or general mutation engine. Public stable remains 0.34.1.
 
 ## Product boundary
 

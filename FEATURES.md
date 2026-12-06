@@ -311,10 +311,10 @@ The executor/watch/loop commands remain local CLI features; they are not exposed
 
 ## 16. ChatGPT cards and UI
 
-Custom tool cards are optional:
+Tool cards are enabled by default for normal runtimes. Disable them if your MCP client does not render cards:
 
 ```bash
-CODEXPRO_TOOL_CARDS=1 codexpro start
+codexpro start --tool-cards off
 ```
 
 They provide compact UI for selected high-signal results while raw reads/searches stay in normal chat output.

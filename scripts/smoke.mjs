@@ -315,7 +315,7 @@ if (process.platform === 'win32' && diagnosticConfig.structuredContent.bashRunti
     throw new Error(`dedicated Git did not follow selected Git-for-Windows Bash: ${JSON.stringify(diagnosticConfig.structuredContent.gitRuntime)}`);
   }
 }
-const toolCardUri = 'ui://widget/codexpro-tool-card-v10.html';
+const toolCardUri = 'ui://widget/codexpro-tool-card-v11.html';
 const toolsByName = new Map(tools.tools.map((tool) => [tool.name, tool]));
 function hasWidgetMeta(name) {
   const meta = toolsByName.get(name)?._meta ?? {};
@@ -340,7 +340,7 @@ for (const visualTool of toolNames) {
 }
 const cardClient = new McpStdioClient('node', ['dist/stdio.js', '--root', tmp, '--allow-root', tmp, '--bash', 'safe', '--tool-mode', 'full'], {
   cwd: path.resolve('.'),
-  env: { ...process.env, CODEXPRO_ROOT: tmp, CODEXPRO_ALLOWED_ROOTS: tmp, CODEXPRO_TOOL_CARDS: '1' }
+  env: Object.fromEntries(Object.entries({ ...process.env, CODEXPRO_ROOT: tmp, CODEXPRO_ALLOWED_ROOTS: tmp }).filter(([key]) => key !== 'CODEXPRO_TOOL_CARDS'))
 });
 await cardClient.request('initialize', {
   protocolVersion: '2024-11-05',

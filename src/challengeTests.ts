@@ -11,7 +11,7 @@ import { runBash, makeRestrictedBashEnv } from "./bashOps.js";
 import { gitRuntimeInfo } from "./gitOps.js";
 import { parseTestOutput } from "./testResultOps.js";
 import { hasSecretValue, introducedSecretFindings } from "./redact.js";
-import { captureSourceIdentity, compareSourceIdentity } from "./sourceEvidence.js";
+import type { SourceIdentity, VerificationSourceEvidence } from "./sourceEvidence.js";
 
 export interface TestMutation { path: string; old_text: string; new_text: string; }
 export interface ChallengeRequest { check_id?: string; confirm?: boolean; mutations?: TestMutation[]; timeout_ms?: number; session_id?: string; }
@@ -28,6 +28,8 @@ const active = new Set<string>();
 const MAX_FILES = 4000;
 const MAX_FILE = 4_000_000;
 const MAX_TOTAL = 64_000_000;
+const MAX_VISITED_ENTRIES = 20_000;
+const MAX_INVENTORY_MS = 20_000;
 const testCommand = /(?:^|\s)(?:test(?::[\w-]+)?|pytest)(?:\s|$)/i;
 function fail(message: string): never { throw new CodexProError("Counterfactual Test Lab: " + message); }
 function comparable(value: string): string { const resolved = path.resolve(value); return process.platform === "win32" ? resolved.toLowerCase() : resolved; }
@@ -44,12 +46,93 @@ function sourcePath(value: string): string {
   }
   return rel;
 }
-function git(config: CodexProConfig, workspace: Workspace, args: string[]): string {
+function git(config: CodexProConfig, workspace: Workspace, args: string[], input?: string, allowNoMatches = false): string {
   const runtime = gitRuntimeInfo(config);
   if (!runtime.available) fail("Git is required for a bounded source snapshot.");
-  const r = spawnSync(runtime.executable ?? "git", args, { cwd: workspace.root, encoding: "utf8", windowsHide: true, timeout: 5000, maxBuffer: 2_000_000, env: makeRestrictedBashEnv({ ...config, inheritEnv: false }) });
-  if (r.error || r.status !== 0) fail("Git inventory failed or exceeded its bounds.");
+  const r = spawnSync(runtime.executable ?? "git", args, { cwd: workspace.root, encoding: "utf8", windowsHide: true, timeout: 5000, maxBuffer: 2_000_000, input, env: makeRestrictedBashEnv({ ...config, inheritEnv: false }) });
+  if (r.error || (r.status !== 0 && !(allowNoMatches && r.status === 1))) fail("Git inventory failed or exceeded its bounds.");
   return String(r.stdout ?? "");
+}
+function excluded(guard: PathGuard, workspace: Workspace, rel: string): boolean {
+  return guard.isBlockedRelativePath(rel, workspace) ||
+    /(?:^|\/)(?:\.ai-bridge|\.ssh|\.aws|\.git|node_modules|\.venv|venv|\.npmrc|\.netrc|\.pypirc|\.gitconfig)(?:\/|$)/i.test(rel);
+}
+function splitGitPaths(output: string): string[] {
+  return output.split("\0").filter(Boolean).map(safeRelative);
+}
+
+// Git for Windows can descend an untracked directory junction when enumerating
+// --others. Enumerate tracked entries from the index, then prune a guarded
+// breadth-first filesystem walk using Git's own ignore rules. No external
+// junction or symlink is traversed, including nested repository boundaries.
+async function snapshotInventory(config: CodexProConfig, guard: PathGuard, workspace: Workspace) {
+  const tracked = new Set(splitGitPaths(git(config, workspace, ["ls-files", "-z", "--cached"])));
+  if (tracked.size > MAX_FILES) fail("repository inventory exceeds 4000 files; use a smaller repository.");
+  const candidates = new Set(tracked);
+  let omitted = 0, visited = 0;
+  const deadline = Date.now() + MAX_INVENTORY_MS;
+  let directories = [""];
+  while (directories.length) {
+    const entries: { rel: string; directory: boolean }[] = [];
+    for (const dir of directories) {
+      if (Date.now() > deadline) fail("safe repository inventory exceeded its time limit.");
+      let absolute = workspace.root;
+      if (dir) {
+        absolute = guard.resolve(workspace, dir).absPath;
+        const stat = await fsp.lstat(absolute);
+        if (!stat.isDirectory() || stat.isSymbolicLink() || comparable(await fsp.realpath(absolute)) !== comparable(absolute)) {
+          omitted++;
+          continue;
+        }
+      }
+      const children = await fsp.readdir(absolute, { withFileTypes: true });
+      visited += children.length;
+      if (visited > MAX_VISITED_ENTRIES) fail("safe repository inventory exceeded its entry limit; use a smaller repository.");
+      // An independent repository or submodule is not part of this untracked tree.
+      if (dir && children.some(child => child.name === ".git")) { omitted++; continue; }
+      for (const child of children) {
+        const rel = safeRelative(dir ? dir + "/" + child.name : child.name);
+        if (child.name === ".git") continue;
+        if (excluded(guard, workspace, rel)) { if (!tracked.has(rel)) omitted++; continue; }
+        // A tracked directory is a gitlink or a replaced tracked file. Do not descend.
+        if (child.isDirectory() && tracked.has(rel)) continue;
+        if (child.isSymbolicLink() || (!child.isFile() && !child.isDirectory())) {
+          if (!tracked.has(rel)) omitted++;
+          continue;
+        }
+        if (child.isDirectory()) {
+          try {
+            const resolved = guard.resolve(workspace, rel);
+            if (comparable(await fsp.realpath(resolved.absPath)) !== comparable(resolved.absPath)) {
+              if (!tracked.has(rel)) omitted++;
+              continue;
+            }
+          } catch { if (!tracked.has(rel)) omitted++; continue; }
+        }
+        entries.push({ rel, directory: child.isDirectory() });
+      }
+    }
+    // --no-index keeps ignore decisions independent of tracked membership.
+    // The tracked set above still includes force-tracked ignored files.
+    const ignored = new Set<string>();
+    for (let i = 0; i < entries.length; i += 512) {
+      if (Date.now() > deadline) fail("safe repository inventory exceeded its time limit.");
+      const batch = entries.slice(i, i + 512);
+      const input = batch.map(entry => entry.rel + (entry.directory ? "/" : "") + "\0").join("");
+      for (const value of git(config, workspace, ["check-ignore", "--no-index", "-z", "--stdin"], input, true).split("\0").filter(Boolean)) {
+        ignored.add(value.replace(/\/$/, ""));
+      }
+    }
+    directories = [];
+    for (const entry of entries) {
+      if (ignored.has(entry.rel)) continue;
+      if (entry.directory) directories.push(entry.rel);
+      else candidates.add(entry.rel);
+      if (candidates.size > MAX_FILES) fail("repository inventory exceeds 4000 files; use a smaller repository.");
+    }
+  }
+  if (candidates.size > MAX_FILES) fail("repository inventory exceeds 4000 files; use a smaller repository.");
+  return { candidates: [...candidates].sort(), omitted };
 }
 async function boundedRead(file: string, max: number): Promise<Buffer | undefined> {
   const handle = await fsp.open(file, "r");
@@ -67,17 +150,18 @@ async function boundedRead(file: string, max: number): Promise<Buffer | undefine
     return buffer.subarray(0, offset);
   } finally { await handle.close(); }
 }
-async function snapshot(config: CodexProConfig, guard: PathGuard, workspace: Workspace, dest: string, policy: PolicyCheck) {
+async function snapshot(config: CodexProConfig, guard: PathGuard, workspace: Workspace, dest: string | undefined, policy: PolicyCheck) {
   const top = git(config, workspace, ["rev-parse", "--show-toplevel"]).trim();
   if (comparable(await fsp.realpath(top)) !== comparable(await fsp.realpath(workspace.root))) fail("open the Git repository root, not a nested workspace.");
-  const candidates = [...new Set(git(config, workspace, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).split("\0").filter(Boolean))].sort();
-  if (candidates.length > MAX_FILES) fail("repository inventory exceeds 4000 files; use a smaller repository.");
+  const head = git(config, workspace, ["rev-parse", "--verify", "--quiet", "HEAD"], undefined, true).trim();
+  const inventory = await snapshotInventory(config, guard, workspace);
+  const candidates = inventory.candidates;
   const files = new Set<string>();
   const digest = createHash("sha256");
-  let bytes = 0, omitted = 0;
+  let bytes = 0, omitted = inventory.omitted;
   for (const candidate of candidates) {
     const rel = safeRelative(candidate);
-    if (guard.isBlockedRelativePath(rel, workspace) || /(?:^|\/)(?:\.ai-bridge|\.ssh|\.aws|\.git|node_modules|\.venv|venv|\.npmrc|\.netrc|\.pypirc|\.gitconfig)(?:\/|$)/i.test(rel)) { omitted++; continue; }
+    if (excluded(guard, workspace, rel)) { omitted++; continue; }
     let resolved: ReturnType<PathGuard["resolve"]>;
     try { resolved = guard.resolve(workspace, rel); policy("read", rel); }
     catch { omitted++; continue; }
@@ -91,14 +175,25 @@ async function snapshot(config: CodexProConfig, guard: PathGuard, workspace: Wor
       omitted++; continue;
     }
     if (hasSecretValue(data.toString("utf8"))) { omitted++; continue; }
-    const target = path.join(dest, ...rel.split("/"));
-    await fsp.mkdir(path.dirname(target), { recursive: true });
-    await fsp.writeFile(target, data, { flag: "wx", mode: stat.mode & 0o777 });
+    if (dest) {
+      const target = path.join(dest, ...rel.split("/"));
+      await fsp.mkdir(path.dirname(target), { recursive: true });
+      await fsp.writeFile(target, data, { flag: "wx", mode: stat.mode & 0o777 });
+    }
     bytes += data.length;
     files.add(rel);
-    digest.update(rel).update("\0").update(createHash("sha256").update(data).digest()).update("\0");
+    digest.update(rel).update("\0").update(String(stat.mode & 0o777)).update("\0").update(createHash("sha256").update(data).digest()).update("\0");
   }
-  return { files, bytes, omitted, sha256: digest.digest("hex") };
+  const sha256 = digest.digest("hex");
+  const identity: SourceIdentity = { head_sha: /^[a-f0-9]{40}$/i.test(head) ? head : null, working_tree_sha256: sha256, complete: omitted === 0 && Boolean(head) };
+  return { files, bytes, omitted, sha256, identity };
+}
+function compareSnapshots(before: SourceIdentity, after: SourceIdentity): VerificationSourceEvidence {
+  const same = before.head_sha === after.head_sha && before.working_tree_sha256 === after.working_tree_sha256;
+  const complete = before.complete && after.complete;
+  return { before, after, changed_during_run: !same, current_matches: complete ? same : null,
+    ...(!same ? { warning: "Eligible source changed during the experiment; results may be stale." }
+      : !complete ? { warning: "Eligible snapshot contents are unchanged; omitted paths or missing Git HEAD are not covered." } : {}) };
 }
 function classify(result: Awaited<ReturnType<typeof runBash>>, check: TrustedCheck): RunEvidence {
   const parsed = parseTestOutput(check.framework, result.stdout, result.stderr, 16_000);
@@ -148,13 +243,12 @@ export async function challengeTests(config: CodexProConfig, guard: PathGuard, w
   active.add(key);
   let scratch: string | undefined;
   try {
-    const before = captureSourceIdentity(workspace.root);
     scratch = await fsp.mkdtemp(path.join(os.tmpdir(), "codexpro-test-lab-"));
     scratch = await fsp.realpath(scratch);
     const base = path.join(scratch, "source");
     await fsp.mkdir(base);
     const copied = await snapshot(config, guard, workspace, base, policy);
-    const copiedSource = compareSourceIdentity(before, captureSourceIdentity(workspace.root));
+    const copiedSource = compareSnapshots(copied.identity, (await snapshot(config, guard, workspace, undefined, policy)).identity);
     if (copiedSource.changed_during_run === true) fail("source changed while the snapshot was being created; retry after edits settle.");
     if (!copied.files.has(check.source)) fail("the selected check manifest was not included in the safe snapshot.");
     if (mutations.some(m => !copied.files.has(m.path))) fail("a mutation target was absent, blocked, linked, oversized or excluded from the snapshot.");
@@ -205,7 +299,7 @@ export async function challengeTests(config: CodexProConfig, guard: PathGuard, w
     return {
       mode: "experiment", check: { id: check.id, command: check.command }, baseline, mutations: results,
       snapshot: { files: copied.files.size, bytes: copied.bytes, omitted: copied.omitted, sha256: copied.sha256 },
-      source_evidence: compareSourceIdentity(before, captureSourceIdentity(workspace.root)),
+      source_evidence: compareSnapshots(copied.identity, (await snapshot(config, guard, workspace, undefined, policy)).identity),
       note: "Results are evidence for selected tests, not proof of correctness. Host execution is not an OS sandbox; no dependencies were installed or shared."
     };
   } finally {
