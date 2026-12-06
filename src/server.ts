@@ -176,7 +176,19 @@ const TOOL_CARD_RENDER_TOOL_NAMES = new Set<string>([
   "git_status",
   "handoff_to_agent",
   "handoff_to_codex",
-  "bash"
+  "bash",
+  "codexpro_self_test",
+  "connection_diagnostics",
+  "tool_surface_diagnostics",
+  "run_checks",
+  "verify_changes",
+  "start_checks",
+  "start_verification",
+  "job_status",
+  "operation_status",
+  "preflight_changes",
+  "challenge_tests",
+  "simulate_contract"
 ]);
 
 const OPTIONAL_TOOL_CARD_META = [
@@ -191,7 +203,18 @@ function usesToolCard(config: CodexProConfig, name: string): boolean {
 }
 
 function descriptorOptionsForConfig(config: CodexProConfig, name: string, options: Record<string, unknown>): Record<string, unknown> {
-  if (usesToolCard(config, name)) return options;
+  if (usesToolCard(config, name)) {
+    const title = String(options.title ?? name);
+    return {
+      ...options,
+      _meta: {
+        "openai/toolInvocation/invoking": title + "...",
+        "openai/toolInvocation/invoked": title + " ready",
+        ...((options._meta as Record<string, unknown> | undefined) ?? {}),
+        ...toolCardMeta()
+      }
+    };
+  }
   const meta = { ...((options._meta as Record<string, unknown> | undefined) ?? {}) };
   for (const key of OPTIONAL_TOOL_CARD_META) delete meta[key];
   return { ...options, _meta: meta };

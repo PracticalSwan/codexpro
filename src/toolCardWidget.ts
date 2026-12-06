@@ -1,5 +1,6 @@
-export const TOOL_CARD_URI = "ui://widget/codexpro-tool-card-v11.html";
+export const TOOL_CARD_URI = "ui://widget/codexpro-tool-card-v12.html";
 export const TOOL_CARD_LEGACY_URIS = [
+  "ui://widget/codexpro-tool-card-v11.html",
   "ui://widget/codexpro-tool-card-v10.html",
   "ui://widget/codexpro-tool-card-v9.html",
   "ui://widget/codexpro-tool-card-v8.html"
@@ -484,6 +485,119 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
         return card(title, command || "Command finished", success ? "Passed" : "Review", success ? "good" : "warn", factsBlock + codeBlock("Terminal", output, true));
       }
 
+
+      // Render only bounded, already-returned evidence. No extra tools or requests.
+      const metrics = (entries) => '<div class="metrics">' + entries.map(([value,label]) => metric(value,label)).join("") + '</div>';
+      const notice = (message, tone = "") => '<div class="notice ' + tone + '">' + escapeHtml(truncate(message, 400)) + '</div>';
+      const records = (items, format, empty = "None") => {
+        const rows = toArray(items);
+        return list(rows.slice(0, 10).map(item => truncate(format(item), 420)), empty) +
+          (rows.length > 10 ? notice((rows.length - 10) + " more in the tool result") : "");
+      };
+      const stateTone = (state) => /^(?:failed|fail|error|interrupted)$/.test(state) ? "bad" :
+        /^(?:pass|passed|healthy|completed)$/.test(state) ? "good" : "warn";
+
+      function renderSelfTest(data) {
+        const state = asText(data.health || data.status, "unknown");
+        return card("CodexPro health check", asText(data.root, "Local runtime"), state, stateTone(state),
+          metrics([[number(data.passed),"passed"],[number(data.failed),"failed"],[number(data.warned)+number(data.degraded),"warnings"],[number(data.skipped),"skipped"]]) +
+          factRows([["Duration", data.duration_ms == null ? "" : data.duration_ms + " ms"],["Security posture",data.security_posture],["Tool mode",data.tool_mode]]) +
+          fold("Check details", records(data.checks, c => asText(c.status) + " | " + asText(c.name) + ": " + asText(c.detail)), true));
+      }
+
+      function renderDiagnostics(data, surface) {
+        if (surface) {
+          const missing = toArray(data.missing_tools), unexpected = toArray(data.unexpected_tools);
+          const matched = data.matches_expected === true;
+          return card("Tool availability", "Effective runtime", matched ? "Matched" : "Review", matched ? "good" : "warn",
+            metrics([[toArray(data.registered_tools).length,"registered"],[missing.length,"missing"],[unexpected.length,"unexpected"]]) +
+            (missing.length ? fold("Missing tools",list(missing),true) : "") +
+            (unexpected.length ? fold("Unexpected tools",list(unexpected),true) : "") +
+            fold("Capabilities",records(data.capability_explanations,c => asText(c.id) + " | " + asText(c.state) + ": " + asText(c.reason)),true));
+        }
+        const state=asText(data.state,"unknown");
+        return card("Connection health","MCP transport",state,stateTone(state),
+          metrics([[number(data.active_sessions),"retained sessions"],[number(data.responses),"responses"],[number(data.dispatch_failures)+number(data.response_failures),"dispatch / response failures"],[number(data.auth_failures),"auth failures"]]) +
+          factRows([["Requests",data.request_arrivals],["Last event",data.last_event_at]]) +
+          fold("Capabilities",records(Object.entries(data.capabilities || {}), c => c[0]+": "+c[1]),false));
+      }
+
+      function verificationBody(data) {
+        const selected=toArray(data.selectedChecks || data.checks), results=toArray(data.results);
+        const passed=results.filter(c => c.ok === true).length;
+        const failed=results.filter(c => c.ok === false).length;
+        const evidence=data.source_evidence || {};
+        const provenance=evidence.current_matches === false || evidence.changed_during_run === true ? "Source changed; results may be stale." : evidence.warning;
+        const failures=results.flatMap(c => toArray(c.structured?.failures));
+        return metrics([[selected.length,"selected"],[passed,"checks passed"],[failed,"checks failed"],[toArray(data.remainingCheckIds).length,"remaining"]]) +
+          (provenance ? notice(provenance,"warn") : "") +
+          (results.length ? fold("Check outcomes",records(results,c => (c.ok === true ? "Passed" : c.ok === false ? "Failed" : "Unknown") + " | " + asText(c.check?.command) + " | exit " + asText(c.exitCode,"unknown") + " | " + asText(c.durationMs,"?") + " ms"),true) :
+            fold("Available / selected checks",records(selected,c => asText(c.command) + " | " + asText(c.id)),true)) +
+          (failures.length ? fold("Failure evidence",records(failures,c => [c.file,c.line,c.test,c.message].filter(v=>v!=null&&v!=="").join(" | ")),true) : "") +
+          (data.routing?.recommendedExecution ? factRows([["Recommended execution",data.routing.recommendedExecution],["Async tool",data.routing.asyncToolName]]) : "");
+      }
+
+      function renderVerification(data) {
+        const ran=toArray(data.results).length>0;
+        const stale=data.source_evidence?.current_matches===false || data.source_evidence?.changed_during_run===true;
+        const badge=data.replayed ? "Replayed" : data.ok===false ? "Failed" : data.executed===false ? "Not run" :
+          !ran ? "No checks run" : data.complete!==true ? "Incomplete" : stale ? "Stale" : data.ok===true ? "Passed" : "Unknown";
+        return card("Verification checks",asText(data.codexpro_title,"Trusted checks"),badge,badge==="Passed"?"good":badge==="Failed"?"bad":"warn",
+          verificationBody(data) + (data.replayed ? notice("Existing receipt returned; checks were not repeated.") : ""));
+      }
+
+      function renderJob(data) {
+        const job=data.job || {}, progress=job.progress || {}, result=job.result || {};
+        const state=asText(job.state,"unknown");
+        const badge=state==="completed" && result.ok===false ? "Checks failed" : state==="completed" && data.verification_source_current===false ? "Stale results" : state;
+        const tone=badge==="Checks failed"?"bad":badge==="Stale results"?"warn":state==="completed"?"":stateTone(state);
+        const done=progress.completed, total=progress.total;
+        return card("Verification job",asText(job.id || data.job_id,"Job"),badge,tone,
+          factRows([["Phase",progress.phase],["Progress",done==null?"":asText(done)+(total==null?"":" / "+total)],["Updated",job.updatedAt],["Message",progress.message]]) +
+          (job.error ? notice(job.error,"bad") : "") +
+          (data.verification_source_current===false ? notice("Verification no longer matches current source.","warn") : "") +
+          (Array.isArray(result.results) ? verificationBody(result) : "") +
+          (state==="queued" || state==="running" ? notice("Snapshot only. Use job_status to refresh; completion has not been verified.") : ""));
+      }
+
+      function renderOperation(data) {
+        const op=data.operation || {}, state=asText(op.state,"unknown");
+        return card("Operation receipt",asText(op.id || data.operation_id,"Operation"),data.found===false?"Not found":state,data.found===false?"warn":state==="completed"?"":stateTone(state),
+          factRows([["Kind",op.kind],["Started",op.startedAt],["Updated",op.updatedAt],["Note",op.summary?.note],["Exit code",op.summary?.exitCode]]) +
+          (op.error ? notice(typeof op.error==="string"?op.error:op.error.message || "Operation error","bad") : "") +
+          (state==="started" ? notice("Operation is not settled. Check its receipt and actual workspace before retrying.","warn") : "") +
+          (state==="completed" ? notice("Receipt completed; this is not independent proof that the requested outcome is correct.") : ""));
+      }
+
+      function renderPreflight(data) {
+        const issues=toArray(data.issues), notices=toArray(data.notices), ok=data.ok===true;
+        const describe=i => asText(i.path)+(i.line?":"+i.line:"")+" | "+asText(i.kind)+" | "+asText(i.detail);
+        return card("Pre-commit safety scan","Selected paths",ok?"No blocking findings":data.ok===false?"Issues found":"Unknown",ok?"good":data.ok===false?"bad":"warn",
+          metrics([[toArray(data.paths).length,"paths"],[issues.length,"blocking findings"],[notices.length,"notices"]]) +
+          fold("Blocking findings",records(issues,describe),issues.length>0) +
+          (notices.length?fold("Review notices",records(notices,describe),true):"") +
+          notice("Bounded scan only; not a guarantee that the repository is secret-free."));
+      }
+
+      function renderTestLab(data) {
+        const mutations=toArray(data.mutations), baseline=data.baseline || {};
+        const detected=mutations.filter(m=>m.status==="detected").length, survived=mutations.filter(m=>m.status==="survived").length;
+        const badge=data.mode==="discover"?"Discovery":baseline.status!=="passed"?"Baseline not established":survived?"Survived":mutations.length && detected===mutations.length?"All detected":"Review";
+        return card("Counterfactual test lab","Disposable test snapshots",badge,badge==="All detected"?"good":"warn",
+          (data.mode==="discover" ? fold("Eligible checks",records(data.checks,c=>asText(c.command)+" | "+asText(c.id)),true) :
+          metrics([[asText(baseline.status,"unknown"),"baseline"],[detected,"detected"],[survived,"survived"],[mutations.length-detected-survived,"other"]]) +
+          fold("Mutation outcomes",records(mutations,m=>asText(m.path)+" | "+asText(m.status)+": "+asText(m.reason)),true)) +
+          (data.note?notice(data.note):""));
+      }
+
+      function renderContractLab(data) {
+        const scenarios=toArray(data.scenarios);
+        return card("Offline contract lab","Synthetic fixtures","Generated","",
+          metrics([[scenarios.length,"scenarios"],[asText(data.seed,"unknown"),"seed"]]) +
+          fold("Scenarios",records(scenarios,s=>asText(s.name)+" | HTTP "+asText(s.status)+": "+asText(s.expected)),true) +
+          notice("Synthetic fixtures, not live endpoint test results.") + (data.note?notice(data.note):""));
+      }
+
       function renderGeneric(data) {
         const title = asText(data.codexpro_title, "Tool result");
         const preview = JSON.stringify(data, null, 2);
@@ -514,6 +628,14 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
         else if (tool === "show_changes") root.innerHTML = data.analysis ? renderChangeAnalysis(data) : renderChanges(data);
         else if (tool === "handoff_to_agent" || tool === "handoff_to_codex") root.innerHTML = renderHandoff(data);
         else if (tool === "bash") root.innerHTML = renderBash(data);
+        else if (tool === "codexpro_self_test") root.innerHTML = renderSelfTest(data);
+        else if (tool === "connection_diagnostics" || tool === "tool_surface_diagnostics") root.innerHTML = renderDiagnostics(data,tool === "tool_surface_diagnostics");
+        else if (tool === "run_checks" || tool === "verify_changes") root.innerHTML = renderVerification(data);
+        else if (tool === "start_checks" || tool === "start_verification" || tool === "job_status") root.innerHTML = renderJob(data);
+        else if (tool === "operation_status") root.innerHTML = renderOperation(data);
+        else if (tool === "preflight_changes") root.innerHTML = renderPreflight(data);
+        else if (tool === "challenge_tests") root.innerHTML = renderTestLab(data);
+        else if (tool === "simulate_contract") root.innerHTML = renderContractLab(data);
         else root.innerHTML = renderGeneric(data);
         return true;
       }
@@ -566,7 +688,7 @@ export const toolCardWidgetHtml = String.raw`<!doctype html>
       });
       if (host && host !== window) {
         host.postMessage({ jsonrpc: "2.0", id: 1, method: "ui/initialize",
-          params: { appInfo: { name: "CodexPro Tool Card", version: "11.0.0" },
+          params: { appInfo: { name: "CodexPro Tool Card", version: "12.0.0" },
             appCapabilities: {}, protocolVersion: "2026-01-26" } }, "*");
       }
     })();

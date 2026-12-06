@@ -128,4 +128,28 @@ assert.match(standard.root.innerHTML, /Verification completed/);
 assert.equal(standard.document.documentElement.dataset.theme, "dark");
 message({ source: standard.host, data: { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: "light" } } });
 assert.equal(standard.document.documentElement.dataset.theme, "light");
+
+const cardCases = [
+  [{codexpro_tool:"codexpro_self_test",health:"pass",passed:15,failed:0,checks:[{name:"auth",status:"pass",detail:"configured"}]}, /CodexPro health check/, /15/],
+  [{codexpro_tool:"connection_diagnostics",state:"degraded",auth_failures:2}, /Connection health/, /auth failures/],
+  [{codexpro_tool:"tool_surface_diagnostics",matches_expected:false,missing_tools:["read"]}, /Tool availability/, /Missing tools/],
+  [{codexpro_tool:"run_checks",executed:false,checks:[{id:"check_1",command:"npm test"}]}, /Not run/, /npm test/],
+  [{codexpro_tool:"verify_changes",complete:true,ok:true,results:[]}, /No checks run/, /Verification checks/],
+  [{codexpro_tool:"verify_changes",complete:true,ok:true,source_evidence:{current_matches:false},results:[{ok:true,check:{command:"npm test"}}]}, /Stale/, /Source changed/],
+  [{codexpro_tool:"verify_changes",complete:true,ok:false,results:[{ok:false,check:{command:"npm test"},structured:{failures:[{message:"<script>bad</script>"}]}}]}, /Failure evidence/, /&lt;script&gt;bad/],
+  [{codexpro_tool:"start_checks",job:{id:"job_1",state:"queued"}}, /Verification job/, /completion has not been verified/],
+  [{codexpro_tool:"start_verification",job:{state:"running",progress:{completed:1,total:3}}}, /1 \/ 3/, /running/],
+  [{codexpro_tool:"job_status",job:{state:"completed",result:{ok:false}}}, /Checks failed/, /Verification job/],
+  [{codexpro_tool:"operation_status",found:true,operation:{id:"op_1",state:"started"}}, /not settled/, /Operation receipt/],
+  [{codexpro_tool:"preflight_changes",ok:false,paths:["a"],issues:[{path:"a",kind:"secret",detail:"value withheld"}]}, /Issues found/, /value withheld/],
+  [{codexpro_tool:"challenge_tests",mode:"experiment",baseline:{status:"inconclusive"},mutations:[{path:"a",status:"not_run"}]}, /Baseline not established/, /not_run/],
+  [{codexpro_tool:"simulate_contract",seed:1,scenarios:[{name:"rate limited",status:429,expected:"retry"}]}, /Offline contract lab/, /HTTP 429/]
+];
+for (const [payload,first,second] of cardCases) {
+  const mounted=mount({toolOutput:{structuredContent:payload}});
+  assert.match(mounted.root.innerHTML,first,payload.codexpro_tool);
+  assert.match(mounted.root.innerHTML,second,payload.codexpro_tool);
+  assert.doesNotMatch(mounted.root.innerHTML, /<script>bad/);
+}
+
 console.log("✓ widget smoke test passed");

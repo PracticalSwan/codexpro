@@ -60,7 +60,7 @@ codexpro start --mode pro
 codexpro start --headless
 ```
 
-Tool cards are enabled by default. To opt out:
+Tool cards are enabled by default. The v12 cards summarize health, tool availability, trusted checks, verification jobs, operation receipts, preflight findings and Testing Labs alongside workspace/Git/terminal cards. They do not run additional tools or poll in the background. To opt out:
 
 ```bash
 codexpro start --tool-cards off

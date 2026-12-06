@@ -317,7 +317,7 @@ Tool cards are enabled by default for normal runtimes. Disable them if your MCP 
 codexpro start --tool-cards off
 ```
 
-They provide compact UI for selected high-signal results while raw reads/searches stay in normal chat output.
+They provide compact UI for selected high-signal results: workspace, Git, changes, terminal output, runtime self-test, connection/tool availability, trusted checks, verification jobs, operation receipts, pre-commit findings and both Testing Labs. Raw reads/searches stay in normal chat output. Job cards are snapshots, not live polling; test discovery, stale evidence, failed checks and synthetic fixtures are explicitly distinguished from successful verification.
 
 ## 17. Tunnels and remote connection options
 
