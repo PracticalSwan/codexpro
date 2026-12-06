@@ -27,6 +27,10 @@ codexpro start
 
 0.35.0 候选版默认在手动启动时检查更新的稳定发行版。使用 `codexpro settings user-default --auto-update off` 关闭自动更新，使用 `on` 恢复。更新不会停止现有运行实例；安装完成后手动再次运行 `codexpro start`。
 
+## Full Access 防误操作保护（0.35.0 开发候选版）
+
+Full Bash 保留受信任的开发命令，同时阻止部分直接破坏性 Shell 和 Git 操作。使用 `scratch_artifact` 分配、预览及清理经过所有权验证的临时目录。MCP 根据可用能力和任务推荐相关工具，但不能保证模型一定调用，也不是操作系统沙箱。详见 [安全说明](SECURITY.md) 与 [高级工作流](docs/usage-workflows.md)。
+
 ## Testing Labs（0.35.0 开发候选版）
 
 - **Counterfactual Test Lab**：在临时项目副本中进行明确指定的代码变更，检查现有测试是否能够发现变更。要求基线测试通过，不修改原项目。

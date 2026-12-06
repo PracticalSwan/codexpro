@@ -10,7 +10,9 @@ import { gatherContextV2 } from '../dist/contextOps.js';
 import { ContextCache } from '../dist/contextCache.js';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-const base=await fs.mkdtemp(path.join(os.tmpdir(),'codexpro-global-instructions-'));
+// Runner temp directories may use Windows short names or macOS /var aliases.
+// Canonicalize the newly created fixture, not arbitrary configured Codex homes.
+const base=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'codexpro-global-instructions-')));
 const home=path.join(base,'home'),root=path.join(base,'repo');
 const prev=process.env.CODEX_HOME;
 process.env.CODEX_HOME=home;
@@ -25,7 +27,7 @@ try {
  const workspace=new WorkspaceManager(config).defaultWorkspace(),guard=new PathGuard(config);
  const resolve=p=>instructionsForPath(config,guard,workspace,p);
  let result=await resolve('src.v2/Makefile');
- assert.deepEqual(result.sources,['global:AGENTS.md','AGENTS.md','src.v2/AGENTS.md']);
+ assert.deepEqual(result.sources,['global:AGENTS.md','AGENTS.md','src.v2/AGENTS.md'],JSON.stringify(result.warnings));
  assert(result.text.indexOf('GLOBAL_ONLY_MARKER')<result.text.indexOf('ROOT_ONLY_MARKER'));
  assert(result.text.indexOf('ROOT_ONLY_MARKER')<result.text.indexOf('NESTED_ONLY_MARKER'));
  assert(!result.text.includes('NEVER_READ_THIS_FILE'));

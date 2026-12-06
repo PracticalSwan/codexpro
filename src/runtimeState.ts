@@ -1,8 +1,10 @@
 import type { WorkspaceProcessManager } from "./processOps.js";
 import type { WorkspaceEventTracker } from "./workspaceEvents.js";
 import { ContextCache } from "./contextCache.js";
+import { ScratchRegistry } from "./scratchSafety.js";
 
 export class CodexProRuntimeState {
+  readonly scratch = new ScratchRegistry();
   private readonly processManagers = new Map<string, WorkspaceProcessManager>();
   private readonly eventTrackers = new Map<string, WorkspaceEventTracker>();
   private readonly contextCaches = new Map<string, ContextCache<any>>();

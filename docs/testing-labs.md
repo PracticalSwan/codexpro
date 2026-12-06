@@ -2,6 +2,10 @@
 
 Available in the 0.35.0 development candidate. Both labs require Full tool mode for MCP. Use `codexpro labs` for the equivalent local commands. Local CLI invocations honor saved mode settings and workspace policy, do not start a tunnel, and do not change profiles.
 
+## When agents should use the labs
+
+After ordinary checks pass, discover eligible Counterfactual Test Lab checks for substantial correctness-critical changes, regression fixes, or uncertain test strength. Use one to four meaningful source replacements only with trusted dependency-ready tests; skip trivial/docs-only tasks and unavailable compatible checks. Use the Offline Contract Lab for API-client, structured AI response, validation and retry/error-handling changes when a supported local schema exists. Run actual assertions with generated scenarios. The MCP server and tool descriptions recommend these routes; tool selection remains client-dependent, not guaranteed.
+
 ## Counterfactual Test Lab
 
 A normal test pass shows the observed behavior passes selected checks. A controlled replacement can reveal whether those checks would notice a regression.

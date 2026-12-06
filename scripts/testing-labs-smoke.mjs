@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/client';
 import { loadConfig } from '../dist/config.js';
-import { toolNamesForMode } from '../dist/server.js';
+import { toolNamesForMode, serverInstructions } from '../dist/server.js';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 const base = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-testing-labs-'));
@@ -40,8 +40,32 @@ try {
   const modeConfig = loadConfig(['--root',root,'--tool-mode','full','--bash','full','--write','workspace']);
   for (const config of [{...modeConfig,toolMode:'standard'},{...modeConfig,writeMode:'off'},{...modeConfig,bashMode:'off'},{...modeConfig,connectionTest:true},{...modeConfig,executionBackend:'docker'}]) assert.ok(!toolNamesForMode(config).includes('challenge_tests'));
   assert.ok(!toolNamesForMode({...modeConfig,toolMode:'standard'}).includes('simulate_contract'));
+  assert.match(serverInstructions(modeConfig), /challenge_tests.*regression/i);
+  assert.match(serverInstructions(modeConfig), /simulate_contract.*API/i);
+  assert.doesNotMatch(serverInstructions({...modeConfig,toolMode:'standard'}), /challenge_tests|simulate_contract/);
+  assert.doesNotMatch(serverInstructions({...modeConfig,writeMode:'off'}), /challenge_tests/);
   const ws = (await client.callTool({name:'open_current_workspace',arguments:{}})).structuredContent.workspace_id;
   const call = (name,args) => client.callTool({name,arguments:{workspace_id:ws,...args}});
+  assert.ok(names.includes('scratch_artifact'));
+  assert.ok(!toolNamesForMode({...modeConfig,bashMode:'safe'}).includes('scratch_artifact'));
+  const allocated = await call('scratch_artifact',{action:'create'});
+  assert.notEqual(allocated.isError,true,JSON.stringify(allocated.structuredContent));
+  const artifact = allocated.structuredContent;
+  try {
+    await fs.writeFile(path.join(artifact.path,'fixture.txt'),'owned fixture',{flag:'wx'});
+    const preview = await call('scratch_artifact',{action:'preview',artifact_id:artifact.id});
+    assert.equal(preview.structuredContent.files,1);
+    assert.equal((await call('scratch_artifact',{action:'remove',artifact_id:'scratch_00000000-0000-0000-0000-000000000000'})).isError,true);
+    const removed = await call('scratch_artifact',{action:'remove',artifact_id:artifact.id});
+    assert.equal(removed.structuredContent.removed,true);
+    await assert.rejects(fs.lstat(artifact.path),{code:'ENOENT'});
+  } finally {
+    try {
+      await fs.lstat(artifact.path);
+      const cleanup = await call('scratch_artifact',{action:'remove',artifact_id:artifact.id});
+      assert.equal(cleanup.structuredContent.removed,true);
+    } catch(error) { if(error.code!=='ENOENT') throw error; }
+  }
   const available = await call('challenge_tests',{});
   assert.notEqual(available.isError,true);
   const check = available.structuredContent.checks.find(c=>c.command==='npm test');

@@ -1,6 +1,6 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
-import os from "node:os";
+import { createScratch, removeScratch, type ScratchReceipt } from "./scratchSafety.js";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { z } from "zod";
@@ -210,7 +210,6 @@ function completed(evidence: RunEvidence): boolean { return evidence.termination
 function sameTests(before: RunEvidence, after: RunEvidence): boolean {
   return before.passed + before.failed + before.skipped === after.passed + after.failed + after.skipped && before.skipped === after.skipped;
 }
-async function remove(root: string): Promise<void> { await fsp.rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); }
 
 export async function challengeTests(config: CodexProConfig, guard: PathGuard, workspace: Workspace, request: ChallengeRequest, policy: PolicyCheck) {
   if (config.toolMode !== "full" || config.writeMode !== "workspace" || config.bashMode === "off" || config.connectionTest || config.executionBackend !== "host") fail("requires Full mode, workspace writes and host Bash access.");
@@ -241,11 +240,10 @@ export async function challengeTests(config: CodexProConfig, guard: PathGuard, w
   const key = comparable(workspace.root);
   if (active.has(key) || active.size >= 2) fail("another experiment is running; retry after it completes.");
   active.add(key);
-  let scratch: string | undefined;
+  let scratch: ScratchReceipt | undefined;
   try {
-    scratch = await fsp.mkdtemp(path.join(os.tmpdir(), "codexpro-test-lab-"));
-    scratch = await fsp.realpath(scratch);
-    const base = path.join(scratch, "source");
+    scratch = await createScratch();
+    const base = path.join(scratch.root, "source");
     await fsp.mkdir(base);
     const copied = await snapshot(config, guard, workspace, base, policy);
     const copiedSource = compareSnapshots(copied.identity, (await snapshot(config, guard, workspace, undefined, policy)).identity);
@@ -254,9 +252,9 @@ export async function challengeTests(config: CodexProConfig, guard: PathGuard, w
     if (mutations.some(m => !copied.files.has(m.path))) fail("a mutation target was absent, blocked, linked, oversized or excluded from the snapshot.");
     const timeoutMs = Math.max(1000, Math.min(request.timeout_ms ?? 10_000, 30_000, config.maxBashTimeoutMs));
     async function run(label: string, mutation?: { path: string; content: string }) {
-      const runRoot = path.join(scratch!, label);
+      const runRoot = path.join(scratch!.root, label);
       await fsp.cp(base, runRoot, { recursive: true, errorOnExist: true, force: false });
-      try {
+      {
         if (mutation) await fsp.writeFile(path.join(runRoot, ...mutation.path.split("/")), mutation.content, "utf8");
         const isolated = { id: workspace.id, root: runRoot, openedAt: workspace.openedAt };
         const isolatedConfig = { ...config, defaultRoot: runRoot, allowedRoots: [runRoot], inheritEnv: false };
@@ -264,7 +262,7 @@ export async function challengeTests(config: CodexProConfig, guard: PathGuard, w
         const isolatedChecks = await discoverTrustedChecks(isolatedConfig, isolatedGuard, isolated);
         if (!isolatedChecks.some(c => c.id === check.id && c.command === check.command)) fail("test command differs in the disposable snapshot.");
         return classify(await runBash(isolatedConfig, isolatedGuard, isolated, check.command, { timeoutMs, sessionId: request.session_id }), check);
-      } finally { await remove(runRoot); }
+      }
     }
     const baselineEvidence = await run("baseline");
     const baselinePassed = completed(baselineEvidence) && baselineEvidence.exit_code === 0 && baselineEvidence.passed > 0 && baselineEvidence.failed === 0;
@@ -303,6 +301,6 @@ export async function challengeTests(config: CodexProConfig, guard: PathGuard, w
       note: "Results are evidence for selected tests, not proof of correctness. Host execution is not an OS sandbox; no dependencies were installed or shared."
     };
   } finally {
-    try { if (scratch) await remove(scratch); } finally { active.delete(key); }
+    try { if (scratch) await removeScratch(scratch); } finally { active.delete(key); }
   }
 }

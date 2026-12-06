@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add capability-aware MCP routing guidance for specialist inspection, verification, recoverable mutations, authorized Git publication, diagnostics, task continuity and Testing Labs; keep routing advisory rather than forcing irrelevant calls.
+- Add default-active Full Access accident prevention for direct removal and selected destructive Git commands; add a workspace-bound `scratch_artifact` allocator/preview/remove tool with canonical identity checks and enumerated cleanup. Counterfactual Test Lab uses the same ownership-validated cleanup. No OS sandbox is claimed.
+- Canonicalize temporary test fixture paths, improve global AGENTS diagnostics, account for absolute POSIX process names in updater inventory, and add Apple Silicon and Intel macOS smoke/package CI jobs. macOS support remains subject to hosted results.
+
 - Simplify local setup/status into four responsive views with clear effective capabilities, next-launch settings, accessible toggles, connection guidance, and separate diagnostics. Verify save/discard, validation, navigation and mobile layout in Chromium.
 - Make Counterfactual Test Lab inventory junction-safe on Windows using guarded traversal and Git ignore rules. Hash eligible source contents and executable permissions before/after the experiment, and report omitted paths as incomplete evidence.
 

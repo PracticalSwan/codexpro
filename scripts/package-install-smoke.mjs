@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { CODEXPRO_PACKAGE, assertCodexProReleaseEnvironment } from "./release-guard.mjs";
@@ -25,7 +25,7 @@ function requireSuccess(result, label) {
 }
 
 const release = assertCodexProReleaseEnvironment();
-const scratch = mkdtempSync(join(tmpdir(), "codexpro-package-smoke-"));
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), "codexpro-package-smoke-")));
 const packDir = join(scratch, "pack");
 const consumerDir = join(scratch, "consumer");
 mkdirSync(packDir);

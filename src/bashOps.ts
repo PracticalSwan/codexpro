@@ -10,6 +10,7 @@ import { CodexProError, PathGuard } from "./guard.js";
 import { redactSensitiveText } from "./redact.js";
 import { resolveExecutionBackend } from "./execution/index.js";
 import { terminateHostProcessTree } from "./execution/hostBackend.js";
+import { assertFullAccessSafety } from "./fullAccessSafety.js";
 
 export type BashRuntimeKind = "native-bash" | "wsl" | "unix-bash" | "docker" | "unavailable";
 
@@ -173,7 +174,7 @@ export function assertBashCommandAllowed(config: CodexProConfig, command: string
   if (config.bashMode === "off") {
     throw new CodexProError("bash tool is disabled. Start with CODEXPRO_BASH_MODE=safe or CODEXPRO_BASH_MODE=full to enable it.");
   }
-  if (config.bashMode === "full") return;
+  if (config.bashMode === "full") { assertFullAccessSafety(command); return; }
 
   const raw = command.trim();
   const normalized = compact(command);

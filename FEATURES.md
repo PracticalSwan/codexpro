@@ -22,6 +22,12 @@ Feature availability depends on the active profile. Use `server_config` and `too
 - **Offline Contract Lab:** deterministic synthetic JSON and HTTP-error scenarios from a supported JSON Schema subset or OpenAPI 3.1 JSON response. No network or persistent service.
 - Full mode; local CLI: `codexpro labs`. See [examples, safety and limits](docs/testing-labs.md). Not part of the 0.34.1 public stable artifact.
 
+## Tool routing and Full Access safety (0.35.0 candidate)
+
+- Mode-aware MCP instructions recommend relevant specialist inspection, verification, recovery and publication tools, not a mandatory tool quota.
+- Full Access retains unrestricted trusted program execution but rejects selected direct destructive shell/Git commands. `scratch_artifact` creates and removes only live-receipt-owned disposable directories using bounded identity-validated enumeration. See [Security](SECURITY.md) and [Advanced workflows](docs/usage-workflows.md).
+- CI includes Windows, Linux, and Apple Silicon/Intel macOS verification lanes; macOS is not advertised as fully verified until actual hosted tests pass.
+
 ## Quick start
 
 From an installed build:

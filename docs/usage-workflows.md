@@ -36,6 +36,27 @@ propose_goal
 
 Goal execution never automatically commits, pushes, merges, deploys, publishes, or uploads.
 
+## Choosing the right tool
+
+The MCP server advertises concise capability-aware routing guidance. Use the smallest appropriate workflow rather than invoking every available tool:
+
+| Scenario | Preferred tools |
+| --- | --- |
+| Unfamiliar architecture or cross-file investigation | `inspect_workspace`, `gather_context`; `read_many`/`search_many` for known sets |
+| Source changes | `edit`/`apply_patch`; `prepare_change_set` and `apply_change_set` for coordinated atomic edits |
+| Routine verification | `verify_changes` or `run_checks`; `start_verification`/`start_checks` for expensive suites |
+| Test strength or API resilience | `challenge_tests` after a passing recognized baseline; `simulate_contract` for supported local API schemas and actual assertions |
+| Notebook, dataset, package, visual evidence | `read_notebook`, `inspect_table`, `inspect_dependency`, `view_image` |
+| Running local HTTP service | opt-in `probe_local_service` for authorized loopback GET/HEAD; browser/test evidence for visual behavior |
+| Authorized Git publication | `show_changes`, `preflight_changes`, `git_stage`, `git_commit`, optional enabled `git_push` |
+| Interrupted work or connection failure | `operation_status`, `save_task_snapshot`/`load_task_snapshot`, `connection_diagnostics`, `tool_surface_diagnostics` as applicable |
+
+Guidance is advisory: a client may not inject initialization instructions, and model selection varies by task and host. Tool descriptions provide additional selection cues. No new scheduler, quota target or automatic tool-call loop is introduced.
+
+### Owned scratch artifacts (Full host Bash)
+
+Call `scratch_artifact` with `{"action":"create"}` and retain the returned `id` and `path`. Put only disposable task-owned files there. Once the task and any processes are finished, call `{"action":"preview","artifact_id":"scratch_..."}`, then `{"action":"remove","artifact_id":"scratch_..."}`. Never supply arbitrary paths, bypass a cleanup denial, or use raw recursive deletion. Live receipt ownership expires when the service restarts; abandoned paths require separate reviewed recovery. The guard is not a sandbox. See [Security](../SECURITY.md).
+
 ## Core CLI
 
 ```bash

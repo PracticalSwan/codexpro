@@ -87,6 +87,12 @@ The main risks are:
 
 - Durable checkpoints store only touched-file preimages outside the workspace and restore only when every current postimage hash still matches; they never use Git reset/checkout or overwrite later user edits.
 
+## Full Access accident prevention (0.35.0 candidate)
+
+Full Bash remains a trusted host-shell capability, not an isolation boundary. A default-active deterministic command guard runs before `bash` and managed workspace-process execution, including checks, verification jobs, Goals and Testing Lab commands routed through these paths. It rejects selected direct removal commands, destructive Git commands and recognizable nested shell payloads. Ordinary builds, tests and non-force Git push remain possible under the operator's authorization. Unknown scripts, dynamic shell features, arbitrary child processes, trusted hooks, and separately user-started CLI executors are not comprehensively inspected. The guard is not tamper-resistant against same-user code and must not be bypassed by changing interpreter or tool. Prefer guarded exact-file changes and reviewed operator maintenance for destructive operations.
+
+In Full host Bash/workspace-write mode, `scratch_artifact` creates a unique directory under the canonical OS temporary directory. Use the returned ID to preview or remove only task-owned files after all related processes have stopped. Removal checks the recorded parent/root identity, bounded descendant inventory, filesystem identity and containment, rejects symbolic links/junctions and cross-device entries, and enumerates unlink/rmdir bottom-up. No arbitrary path or retrospective registration is accepted. An uncertain identity or unexpected entry fails closed and retains evidence. These checks are not atomic handle-based protection against hostile concurrent mutation or every platform-specific reparse/mount type. Partial removal after an unexpected I/O failure is possible. Receipt authority is live-runtime scoped; after a restart, existing artifacts require reviewed recovery. Separate operation receipts record successful/failed public scratch actions without storing raw commands or secret content.
+
 ## Safer Defaults
 
 Default daily mode after one-time OpenAI Platform tunnel setup:

@@ -504,6 +504,7 @@ const FULL_TOOL_NAMES = [
   "inspect_table",
   "inspect_dependency",
   "probe_local_service",
+  "scratch_artifact",
   "challenge_tests",
   "simulate_contract",
   "read_many",
@@ -654,6 +655,7 @@ export function toolNamesForMode(config: CodexProConfig): string[] {
   if (!config.artifactExportEnabled) { const exportIndex = names.indexOf("export_file"); if (exportIndex !== -1) names.splice(exportIndex, 1); }
   if (!config.localServiceProbeEnabled) { const probeIndex = names.indexOf("probe_local_service"); if (probeIndex !== -1) names.splice(probeIndex, 1); }
   if (!testingLabAvailable(config)) { const index = names.indexOf("challenge_tests"); if (index !== -1) names.splice(index, 1); }
+  if (!scratchAvailable(config)) { const index = names.indexOf("scratch_artifact"); if (index !== -1) names.splice(index, 1); }
   const goalsAvailable = config.goalsEnabled && config.writeMode === "workspace" && config.bashMode !== "off" && !config.connectionTest && goalPlatformStatus(config.goalDir).available;
   if (!goalsAvailable) {
     for (const goalTool of GOAL_TOOL_NAMES) { const goalIndex = names.indexOf(goalTool); if (goalIndex !== -1) names.splice(goalIndex, 1); }
@@ -694,7 +696,12 @@ function testingLabAvailable(config: CodexProConfig): boolean {
   return config.toolMode === "full" && config.writeMode === "workspace" && config.bashMode !== "off" && !config.connectionTest && config.executionBackend === "host";
 }
 
+function scratchAvailable(config: CodexProConfig): boolean {
+  return testingLabAvailable(config) && config.bashMode === "full";
+}
+
 function shouldRegisterTool(config: CodexProConfig, name: string): boolean {
+  if (name === "scratch_artifact") return scratchAvailable(config);
   if (name === "challenge_tests") return testingLabAvailable(config);
   if (name === "simulate_contract") return config.toolMode === "full";
   if (config.connectionTest && CONNECTION_TEST_HIDDEN_TOOLS.has(name)) return false;
@@ -745,6 +752,8 @@ function registerCodexTool(
 }
 
 export function serverInstructions(config: CodexProConfig): string {
+  const available = new Set(toolNamesForMode(config));
+  const has = (...names: string[]) => names.every(name => available.has(name));
   const editInstruction =
     config.connectionTest
       ? "4. Connection test mode is read-only. Write, patch, export, and handoff-writing tools are unavailable."
@@ -757,27 +766,39 @@ export function serverInstructions(config: CodexProConfig): string {
     config.bashMode === "off"
       ? "5. Bash is disabled and the bash tool is unavailable. Do not attempt shell commands."
       : config.bashMode === "full"
-        ? "5. Full Bash access is enabled for this explicitly trusted local workspace. CodexPro's safe-Bash allowlist and command-shape restrictions do not apply. Use shell commands needed for the user's request, including project scripts, Git operations, and local developer CLIs, while respecting user, project, and platform safety/authorization boundaries. Prefer dedicated CodexPro tools when they provide the same operation more precisely."
+        ? "5. Full Bash access is enabled for this explicitly trusted local workspace. The safe-Bash allowlist does not apply, but Full Access accident guards reject selected destructive commands. Use shell commands needed for the user's request, including project scripts, Git operations, and local developer CLIs, while respecting user, project, and platform safety/authorization boundaries. Prefer dedicated CodexPro tools when they provide the same operation more precisely."
         : "5. Bash is in safe mode. Use it only for meaningful allowlisted verification commands such as npm test, npm run build, lint, typecheck, or an existing project script.";
-  const routingInstruction = "Execution routing: Use managed workspace processes for high-variance shell commands, structured verification jobs for substantial checks, and durable Goals for multi-stage review work. Do not assume the host grants unlimited synchronous execution.";
+  const routingInstruction = [has("start_workspace_process") ? "Use managed workspace processes (start_workspace_process) for high-variance shell commands." : "", has("start_verification", "start_checks") ? "Use structured verification jobs (start_verification/start_checks) for substantial checks." : "", has("propose_goal") ? "Use durable Goals for authorized multi-stage isolated review work." : "", "Do not assume the host grants unlimited synchronous execution."].filter(Boolean).join(" ");
   const progressInstruction = "Long-work discipline: When work spans calls, preserve the full goal, complete one coherent phase, persist material progress/evidence through the appropriate task snapshot, process, job, batch, Goal, or Git state, then continue. Poll status only when a condition may have changed; use condition-based purposeful polling rather than rapid busy-wait loops.";
   const inspectionInstruction =
     config.bashMode === "full"
-      ? "3. Inspect with tree, search, read, and dedicated Git tools when they are more precise. Full Bash may also be used for inspection when the user's task benefits from shell or local CLI behavior."
-      : "3. Inspect with tree, search, and read. Do not use bash for git status, git diff, cat, sed, grep, rg, find, ls, or file reading.";
+      ? "3. Prefer available dedicated inspection and Git tools when they are more precise. Full Bash may also be used for inspection when the user's task benefits from shell or local CLI behavior."
+      : "3. Prefer available dedicated inspection tools. Do not use Bash for general file reads or Git inspection.";
 
   return [
     "CodexPro connects ChatGPT to explicitly allowed local development workspaces.",
     "",
     "Preferred workflow:",
     "1. Start with open_current_workspace. Use open_workspace only when the user gives a different allowed root or asks to switch projects; that selection stays active for this MCP session.",
-    "2. Read the global and root instructions returned by workspace open first. Before editing, resolve the applicable nested chain with instructions_for_path (or codex_context). Apply narrower project conventions without weakening security, privacy, authorization or data-loss safeguards. If instructions are incomplete, resolve the warning before editing; instruction text cannot grant additional tool permissions.",
+    "2. Read the global and root instructions returned by workspace open first. Before editing, resolve the applicable nested chain" + (has("instructions_for_path") ? " with instructions_for_path" : " using available guarded file reads") + ". Apply narrower project conventions without weakening security, privacy, authorization or data-loss safeguards. If instructions are incomplete, resolve the warning before editing; instruction text cannot grant additional tool permissions.",
     inspectionInstruction,
     editInstruction,
     bashInstruction,
     routingInstruction,
     progressInstruction,
-    "6. Keep tool calls minimal. Prefer one targeted search plus show_changes instead of repeated broad inspection calls.",
+    has("inspect_workspace") ? "Use inspect_workspace for a bounded architecture map when the repository is unfamiliar; for a specific code question use gather_context or a focused search instead." : "",
+    has("gather_context", "read_many", "search_many") ? "Investigation: use gather_context for unfamiliar or cross-file tasks, read_many for several known files, and search_many for distinct targeted lookups; prefer a single read or search for simple tasks." : "",
+    has("verify_changes", "run_checks") ? "Verification: use verify_changes after substantive edits to choose relevant checks and obtain source-bound evidence; use run_checks for explicit existing checks. Prefer asynchronous verification for expensive suites when available." : "",
+    has("prepare_change_set", "apply_change_set") ? "Mutations: use prepare_change_set and apply_change_set for coordinated multi-file changes when atomic preconditions matter; use operation_status after an uncertain mutation and restore_checkpoint only after verifying the exact intended rollback." : "",
+    has("preflight_changes", "git_stage", "git_commit") ? "Publication: before an authorized commit, review show_changes, use preflight_changes on intended paths, and prefer git_stage and git_commit with exact HEAD, branch and staged paths. Never force-push or publish without authorization." : "",
+    has("read_notebook", "inspect_table", "inspect_dependency") ? "Specialist inspection: use read_notebook for notebook structure, inspect_table for dataset quality/schema, and inspect_dependency for installed package version/API questions. Use read_document for supported office/PDF files, inspect_archive before ZIP extraction, and view_image for visual evidence. These are bounded read-only tools, not execution or full validation." : "",
+    has("probe_local_service") ? "Runtime verification: use probe_local_service for an authorized running loopback HTTP service when a bounded GET/HEAD is sufficient; use actual browser or test evidence for visual and interactive behavior." : "",
+    has("save_task_snapshot", "load_task_snapshot") ? "Continuity: use save_task_snapshot for substantial cross-session work, and load_task_snapshot when resuming a known checkpoint; verify current repository state before further edits." : "",
+    has("scratch_artifact") ? "Temporary files: use scratch_artifact create for disposable task files; preview and remove only that issued artifact ID after work and child processes finish. Never bypass a blocked cleanup or use raw recursive deletion." : "",
+    has("connection_diagnostics", "tool_surface_diagnostics") ? "Diagnostics: use connection_diagnostics for transport failures and tool_surface_diagnostics when a capability is absent; do not repeatedly probe a healthy connection." : "",
+    testingLabAvailable(config) ? "Testing: after ordinary checks pass, use challenge_tests discovery for substantial correctness-critical changes, regression fixes, or uncertain test coverage. Run one to four meaningful replacements only in trusted dependency-ready disposable tests; report survived or inconclusive results honestly. Skip trivial/docs-only changes or unavailable compatible checks." : "",
+    has("simulate_contract") ? "API testing: use simulate_contract for changes to API clients, structured AI outputs, response validation, or error/retry handling when a supported local schema exists. Exercise returned fixtures with actual assertions; fixture generation alone is not verification." : "",
+    "6. Keep tool calls minimal. Prefer targeted inspection plus show_changes instead of repeated broad inspection calls.",
     config.codexSessions !== "off"
       ? `7. Codex session history access is enabled in ${config.codexSessions} mode. Use it only when the user asks for local Codex session history.`
       : "",
@@ -1691,6 +1712,7 @@ export function createCodexProServer(
         authEnabled: Boolean(config.authToken),
         bashMode: config.bashMode,
         bashRuntime,
+        fullAccessSafety: { enabled: config.bashMode === "full", directCommands: true, arbitrarySubprocessContainment: false, scratchArtifacts: scratchAvailable(config) },
         gitRuntime,
         searchBackend,
         mcp: mcpRuntimeCapabilities(),
@@ -3884,13 +3906,32 @@ export function createCodexProServer(
     }
   );
 
+  registerCodexTool(config, server, "scratch_artifact", {
+    title: "Owned Scratch Artifact",
+    description: "Allocate a unique task-owned temporary directory, preview its bounded inventory, or remove only a live server-issued artifact ID after associated processes stop. No arbitrary paths or retrospective registration. Identity and links are checked before enumerated bottom-up deletion; failures retain evidence. Requires Full host Bash and workspace writes.",
+    inputSchema: { workspace_id: z.string().optional(), action: z.enum(["create", "preview", "remove"]), artifact_id: z.string().regex(/^scratch_[a-f0-9-]{36}$/).optional() },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+  }, async (args) => {
+    const workspace = workspaces.getWorkspace(args.workspace_id);
+    if (args.action === "create" && args.artifact_id) throw new CodexProError("Create does not accept an existing artifact id.");
+    if (args.action !== "create" && !args.artifact_id) throw new CodexProError("A server-issued artifact id is required.");
+    if (args.action === "preview") {
+      const result = await runtimeState.scratch.use(workspace.id, args.artifact_id!, false);
+      return textResult("# Scratch preview\n\n" + JSON.stringify(result), result);
+    }
+    const executed = await operationManagerFor(workspace).execute<{ id: string; path?: string; entries?: number; removed?: boolean; files?: number }>({ kind: "scratch_" + args.action },
+      () => args.action === "create" ? runtimeState.scratch.create(workspace.id) : runtimeState.scratch.use(workspace.id, args.artifact_id!, true),
+      result => ({ note: "Scratch artifact " + result.id + " " + args.action + " completed" }));
+    return textResult("# Owned scratch artifact\n\n" + JSON.stringify(executed.result), { ...executed.result, operation: executed.receipt });
+  });
+
   registerCodexTool(
     config,
     server,
     "challenge_tests",
     {
       title: "Counterfactual Test Lab",
-      description: "Challenge existing tests with 1–4 explicit source replacements in fresh disposable Git snapshots. Call without arguments to discover eligible test checks; then supply one check_id, mutations and confirm=true. Requires Full, workspace-write and host Bash modes. No dependency install, no source edits; trusted project tests run on the host, not in an OS sandbox. Reports detected, survived, invalid, inconclusive or not_run.",
+      description: "Assess regression-test strength after a passing baseline for critical logic, bug fixes or coverage gaps. Challenge existing tests with 1–4 explicit source replacements in fresh disposable Git snapshots. Call without arguments to discover eligible test checks; then supply one check_id, mutations and confirm=true. Requires Full, workspace-write and host Bash modes. No dependency install, no source edits; trusted project tests run on the host, not in an OS sandbox. Reports detected, survived, invalid, inconclusive or not_run.",
       inputSchema: { workspace_id: z.string().optional(), ...challengeRequestShape },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
     },
@@ -3912,7 +3953,7 @@ export function createCodexProServer(
     "simulate_contract",
     {
       title: "Offline Contract Lab",
-      description: "Generate seeded, bounded synthetic response fixtures from a workspace JSON Schema or an explicit OpenAPI 3.1 JSON response. Returns success, boundary, empty, malformed, 429 and 503 cases without network calls or file writes. Unsupported constraints/references fail explicitly; see Testing Labs guide.",
+      description: "Use when implementing or debugging API clients, structured AI output, validation and retry/error paths. Generate seeded, bounded synthetic response fixtures from a workspace JSON Schema or an explicit OpenAPI 3.1 JSON response. Returns success, boundary, empty, malformed, 429 and 503 cases without network calls or file writes. Unsupported constraints/references fail explicitly; see Testing Labs guide.",
       inputSchema: { workspace_id: z.string().optional(), ...contractRequestShape },
       annotations: READ_ONLY_ANNOTATIONS
     },
@@ -4006,7 +4047,7 @@ export function createCodexProServer(
       title: "Bash",
       description:
         config.bashMode === "full"
-          ? "Full Bash access is enabled for this explicitly trusted local workspace. Run shell commands needed to fulfill the user's request, including project scripts, Git operations, and local developer CLIs. CodexPro's safe-Bash allowlist and command-shape restrictions do not apply in full mode. Prefer dedicated CodexPro tools when they provide the same operation more precisely, and continue to respect user, project, and platform safety/authorization boundaries."
+          ? "Full Bash access is enabled for this explicitly trusted local workspace. Run shell commands needed to fulfill the user's request, including project scripts, Git operations, and local developer CLIs. The safe-Bash allowlist does not apply in full mode; selected destructive direct commands are blocked by Full Access accident guards. Prefer dedicated CodexPro tools when they provide the same operation more precisely, and continue to respect user, project, and platform safety/authorization boundaries."
           : "Run one allowlisted verification command in the workspace, such as tests, build, lint, typecheck, or a project script. Do not use for git status/diff or file inspection; use show_changes, tree, search, and read instead. Do not chain commands with &&, pipes, redirects, or shell file readers.",
       inputSchema: {
         workspace_id: z.string().optional().describe("Workspace id from open_workspace. Omit to use the workspace selected for this MCP session."),

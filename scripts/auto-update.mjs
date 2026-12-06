@@ -127,7 +127,7 @@ export function processInventoryBusy() {
   if(result.error || result.status!==0)throw Error('Process inventory unavailable.');
   let entries;
   if(win) {const parsed=JSON.parse(result.stdout.trim()||'[]');entries=Array.isArray(parsed)?parsed:[parsed];}
-  else entries=result.stdout.split(/\r?\n/).map(line=>line.match(/^\s*(\d+)\s+(\S+)\s+(.*)$/)).filter(m=>m&&/^(?:node|nodejs|codexpro(?:-mcp(?:-http)?)?)$/.test(m[2])).map(m=>({ProcessId:Number(m[1]),CommandLine:m[3]}));
+  else entries=result.stdout.split(/\r?\n/).map(line=>line.match(/^\s*(\d+)\s+(\S+)\s+(.*)$/)).filter(m=>m&&/^(?:node|nodejs|codexpro(?:-mcp(?:-http)?)?)$/.test(path.basename(m[2]))).map(m=>({ProcessId:Number(m[1]),CommandLine:m[3]}));
   if(!entries.some(entry=>Number(entry.ProcessId)===process.pid))throw Error('Incomplete process inventory.');
   return entries.some(entry=>Number(entry.ProcessId)!==process.pid && (!entry.CommandLine || /(?:codexpro[-_ ]?full|codexpro)[\\/](?:scripts[\\/]codexpro\.mjs|dist[\\/](?:http|stdio)\.js)|(?:^|[\s\\/])codexpro(?:-mcp(?:-http)?|\.mjs)?(?:[\s"'$]|$)/i.test(entry.CommandLine) || /[\\/]scripts[\\/]codexpro\.mjs(?:[\s"']|$)/i.test(entry.CommandLine)));
 }

@@ -20,6 +20,8 @@ Last verified: 2026-12-07 (Asia/Bangkok)
 
 - Plan 53: shared bounded AGENTS resolver loads the operator Codex home first and workspace root/nearest target scopes next; workspace open, path instructions, Codex context and gather context share the chain. Instruction hashes invalidate cache and batch evidence. Guidance does not widen host or workspace permissions; no new MCP tool or persistent copies of global text. RED regression confirmed the missing global source; dedicated MCP regression, context continuity/cache/batch regression, real operator global-file resolution and full local release gate passed. Global replacement remains subject to exact-owner stop authorization.
 
+- Plan 54 candidate: Full Access direct-command accident guard, live-receipt scratch allocation and ownership-validated cleanup, Testing Lab integration, capability-aware MCP routing. Local focused build/guard/scratch/labs smokes passed; no arbitrary-subprocess sandbox or guaranteed model selection is claimed. Plan 55 candidate: canonical fixture paths, POSIX process inventory compatibility and real macOS ARM64/Intel hosted lanes; hosted platform status remains unverified until CI completes.
+
 ## Product boundary
 
 CodexPro Full is a local MCP bridge for explicitly allowed development workspaces. It is not a hosted SaaS, model proxy, quota/account pool, approval bypass, generic remote desktop, autonomous model loop, or default cloud source/prompt store.

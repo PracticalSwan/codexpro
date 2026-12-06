@@ -80,6 +80,9 @@ Plan 48 supersedes the deadline-specific runtime behavior in historical Plans 22
 
 | 53 | P1 | Unified global and project instructions | [plan](../superpowers/plans/2026-12-07-global-instructions.md) | Implemented in 0.35.0 candidate; local full release gate passed |
 
+| 54 | P0 | Full Access accident prevention and capability-aware tool usage | [plan](../superpowers/plans/2026-12-07-full-access-safety.md) | Candidate implementation; focused tests passed |
+| 55 | P0 | macOS compatibility and hosted validation | [plan](../superpowers/plans/2026-12-07-macos-compatibility.md) | Candidate CI matrix; hosted verification pending |
+
 ## Verified implementation sequence
 
 `38 → 39 → 40 → 41 → 42 → 43 → 44 → 45 → 46`

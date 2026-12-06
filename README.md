@@ -57,6 +57,10 @@ After initial setup, use `codexpro start` from the same project to reuse its pro
 
 You can allow more than one project through the same tunnel. Keep the allowed roots specific rather than granting access to your entire home directory.
 
+## Full Access guardrails (0.35.0 development candidate)
+
+Full Bash keeps trusted development commands available while blocking selected direct destructive shell/Git operations. Use `scratch_artifact` for disposable task files and ownership-validated cleanup. The MCP server recommends relevant tools by capability and task; this is not a sandbox or a guarantee of model tool selection. See [Security](SECURITY.md) and [Advanced workflows](docs/usage-workflows.md).
+
 ## Testing Labs (0.35.0 development candidate)
 
 Two new engineering workflows are available on the current development line, not the tagged 0.34.1 stable archive:

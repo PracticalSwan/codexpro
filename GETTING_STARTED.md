@@ -37,6 +37,10 @@ When an existing runtime uses the configured port, `codexpro doctor` reports the
 
 Do **not** install `codexpro@latest` from npm expecting CodexPro Full; that is the upstream distribution, not this fork.
 
+### Full Access accident prevention (0.35.0 candidate)
+
+Full mode keeps normal trusted development commands available. Selected direct destructive shell/Git commands are blocked; use guarded exact-file edits and `scratch_artifact` for task-owned temporary files. The latter requires Full host Bash and workspace-write mode. The server provides capability-aware tool-routing guidance, but model usage is not guaranteed. See [Security](SECURITY.md) and [Advanced workflows](docs/usage-workflows.md).
+
 ### Instruction discovery (0.35.0 candidate)
 
 Opening a workspace returns the selected global `AGENTS.override.md` or `AGENTS.md` from `CODEX_HOME` (default `~/.codex`), then the selected workspace-root instructions. Resolve nested guidance with `instructions_for_path` before editing. More specific project conventions refine general defaults without weakening security or authorization. Only the recognized instruction files are read outside the workspace; no generic home access is granted. Guidance is redacted and bounded, and incomplete chains are explicitly reported. Do not put secrets in instruction files.
