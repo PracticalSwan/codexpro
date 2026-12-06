@@ -16,6 +16,8 @@ Last verified: 2026-12-07 (Asia/Bangkok)
 
 - Current card maintenance: v12 uses the existing shared renderer with a selective descriptor allowlist; diagnostic, verification, durable-job, operation receipt, preflight and Testing Labs cards are bounded read-only presentations of existing results. Older resource URIs resolve to the current widget. No new MCP tool, dependency or polling loop. Local build, focused MCP stdio/HTTP smoke, complete smoke suite, stress and npm audit (zero vulnerabilities) passed. The v12 renderer also passed 36 real Chromium iframe renders (12 added tools at 1280/390/320 px), standard handshake, dark theme, resize, escaped failure evidence and no horizontal overflow. Global replacement remains subject to exact-owner stop authorization.
 
+- Plan 52: operator-authorized startup-only stable auto-update; global npm installation only, per-user default-on preference, exact GitHub assets/checksum, runtime/installation lock, no background scheduler or automatic restart. Public stable stays separate from the development candidate. Focused regression including an actual offline npm replacement in an isolated global prefix passed. Live GitHub metadata and independent Windows process inventory checks passed; complete local release gate (build, smoke, stress, audit, package and isolated install) passed. No runtime replacement is performed by a running service.
+
 ## Product boundary
 
 CodexPro Full is a local MCP bridge for explicitly allowed development workspaces. It is not a hosted SaaS, model proxy, quota/account pool, approval bypass, generic remote desktop, autonomous model loop, or default cloud source/prompt store.

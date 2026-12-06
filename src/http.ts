@@ -9,6 +9,7 @@ import type { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/no
 import { expandHome, loadConfig, type CodexProConfig } from "./config.js";
 import { CODEXPRO_PACKAGE_NAME, CODEXPRO_VERSION } from "./packageIdentity.js";
 import { buildIdentity } from "./buildIdentity.js";
+import { assertNoPackageUpdate } from "./updateGuard.js";
 import {
   profilePathForRoot,
   readRuntimeConnection,
@@ -1949,6 +1950,7 @@ async function main(): Promise<void> {
     return;
   }
 
+  assertNoPackageUpdate();
   const config = loadConfig();
   if (config.requireHttpToken && !config.authToken) {
     throw new Error(

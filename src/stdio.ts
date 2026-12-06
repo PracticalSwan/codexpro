@@ -3,6 +3,7 @@ import { createStdioTransportCompat } from "./mcpCompat.js";
 import { loadConfig } from "./config.js";
 import { createCodexProServer } from "./server.js";
 import { CODEXPRO_VERSION } from "./packageIdentity.js";
+import { assertNoPackageUpdate } from "./updateGuard.js";
 
 function printHelp(): void {
   console.log(`CodexPro MCP stdio server
@@ -26,6 +27,7 @@ async function main(): Promise<void> {
     return;
   }
 
+  assertNoPackageUpdate();
   process.env.CODEXPRO_ALLOW_NO_HTTP_TOKEN ??= "1";
   const config = loadConfig();
   const server = createCodexProServer(config);

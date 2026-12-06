@@ -16,6 +16,7 @@ import {
   verifyCloudflaredAsset
 } from './cloudflared-release.mjs';
 import { resolveOpenAiRuntimeKey, runOpenAiKeyCommand } from './openai-key-store.mjs';
+import { autoUpdateEnabled, runAutoUpdate } from './auto-update.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UNTRACKED_FILE_HASH_BYTES = 64 * 1024;
@@ -71,6 +72,7 @@ Usage:
   codexpro start --tunnel openai --openai-tunnel-id tunnel_...
   codexpro settings
   codexpro settings user-default --local-service-probe on|off
+  codexpro settings user-default --auto-update on|off
   codexpro profiles list|show
   codexpro status [--root /path/to/repo] [--json]
   codexpro stop [--root /path/to/repo] [--json]
@@ -140,6 +142,7 @@ Options:
   --widget-domain <origin>   Dedicated HTTPS origin for ChatGPT widget iframes.
                              Required for app submission. Default: https://practicalswan.github.io.
   --tool-cards <on|off>      ChatGPT tool cards for selected results. Default: on.
+  --auto-update <on|off>     Skip startup updates for this launch with off. Default: user preference (on).
   --analysis <on|off>        Enable built-in repository analysis. Default: on.
   --artifact-export <on|off> Enable export_file. Default: off unless saved.
   --local-service-probe <on|off>
@@ -247,6 +250,7 @@ Workspace settings:
   codexpro settings set --tunnel ngrok --hostname your-domain.ngrok-free.dev
   codexpro settings set --project /path/to/another/repo
   codexpro settings user-default --local-service-probe on|off
+  codexpro settings user-default --auto-update on|off
   codexpro settings set --clear-projects
   codexpro settings use
   codexpro settings delete --yes
@@ -881,12 +885,13 @@ function userDefaultProfile() {
   return userProbePreference() ? { localServiceProbeEnabled: true } : {};
 }
 
-function saveUserProbePreference(enabled) {
+function saveUserPreference(field, enabled) {
   const home = codexProHome();
   fs.mkdirSync(home, { recursive: true, mode: 0o700 });
   const filePath = path.join(home, 'user-preferences.json');
   const existing = readJsonFile(filePath);
-  const payload = { ...(existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {}), localServiceProbeEnabled: enabled };
+  if (!existing || typeof existing !== 'object' || Array.isArray(existing)) throw new Error('Invalid user preference file; refusing to overwrite.');
+  const payload = { ...existing, [field]: enabled };
   fs.writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
   try { fs.chmodSync(filePath, 0o600); } catch {}
 }
@@ -4608,11 +4613,17 @@ async function runSettings(argv) {
   const profile = args.noProfile ? userDefaultProfile() : loadWorkspaceProfile(root);
 
   if (action === 'user-default') {
+    if (args.autoUpdate !== undefined && !['on','off'].includes(args.autoUpdate)) throw new Error('--auto-update must be on or off.');
     if (args.localServiceProbeEnabled !== undefined) {
-      saveUserProbePreference(boolFromValue(args.localServiceProbeEnabled, false));
+      saveUserPreference('localServiceProbeEnabled', boolFromValue(args.localServiceProbeEnabled, false));
       statusLine('ok', `Local service probe user preference: ${userProbePreference() ? 'on' : 'off'}`);
-    } else {
-      console.log(JSON.stringify({ localServiceProbeEnabled: userProbePreference() }));
+    }
+    if (args.autoUpdate !== undefined) {
+      saveUserPreference('autoUpdateEnabled', args.autoUpdate === 'on');
+      statusLine('ok', `Auto-update user preference: ${autoUpdateEnabled(codexProHome()) ? 'on' : 'off'}`);
+    }
+    if (args.localServiceProbeEnabled === undefined && args.autoUpdate === undefined) {
+      console.log(JSON.stringify({ localServiceProbeEnabled: userProbePreference(), autoUpdateEnabled: autoUpdateEnabled(codexProHome()) }));
     }
     return;
   }
@@ -5015,6 +5026,18 @@ async function main() {
     args.toolCards = 'off';
     args.logRequests = true;
   }
+  if (args.autoUpdate !== undefined && !['on','off'].includes(args.autoUpdate)) throw new Error('--auto-update must be on or off.');
+  // A saved global opt-out always wins. Connection tests never initiate updates.
+  const update = await runAutoUpdate({ packageRoot: projectRoot, userHome: codexProHome(),
+    enabled: !connectionTest && args.autoUpdate !== 'off' && autoUpdateEnabled(codexProHome()) });
+  if (update.state === 'locked') throw new Error('A CodexPro update lock is present. Do not start another runtime until the update has settled.');
+  if (update.state === 'failed') throw new Error(update.reason + ' Inspect the installed package before starting.');
+  if (update.state === 'updated') {
+    statusLine('ok', `CodexPro updated to ${update.version}. Run codexpro start again to use the new release.`);
+    return;
+  }
+  if (update.state === 'unavailable') statusLine('warn', 'Auto-update unavailable; continuing with the current installation.');
+  if (update.state === 'deferred') statusLine('warn', 'Auto-update deferred; a runtime is active or update safety could not be established.');
   const effectiveArgs = { ...profile, ...args };
   if (profile.profilePath && !args.noProfile) {
     statusLine('ok', `Using saved profile: ${profile.profilePath}`);

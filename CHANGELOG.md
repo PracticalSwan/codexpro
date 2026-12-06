@@ -5,6 +5,7 @@
 - Simplify local setup/status into four responsive views with clear effective capabilities, next-launch settings, accessible toggles, connection guidance, and separate diagnostics. Verify save/discard, validation, navigation and mobile layout in Chromium.
 - Make Counterfactual Test Lab inventory junction-safe on Windows using guarded traversal and Git ignore rules. Hash eligible source contents and executable permissions before/after the experiment, and report omitted paths as incomplete evidence.
 
+- Add default-on, user-configurable startup auto-update for global npm installations, with strictly newer stable releases, checksum validation, runtime exclusion, bounded downloads, and manual startup after replacement.
 - Add v12 high-signal cards for diagnostics, verification, jobs, operation receipts, preflight scans and Testing Labs; distinguish discovery, stale evidence, failures and synthetic fixtures. Preserve v11 and older resource aliases.
 - Enable v11 ChatGPT tool cards by default with the standard MCP Apps initialization handshake, legacy compatibility, explicit opt-out, and unchanged model-visible structured evidence.
 

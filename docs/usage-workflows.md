@@ -66,6 +66,19 @@ Tool cards are enabled by default. The v12 cards summarize health, tool availabi
 codexpro start --tool-cards off
 ```
 
+## Startup auto-update (0.35.0 candidate)
+
+The default-enabled updater checks only on a manual start of a global npm installation. It accepts strictly newer stable GitHub releases and verifies the exact archive SHA-256 sidecar (and GitHub asset digest when present). It never updates a source checkout, downgrades a candidate, or stops a running service. An active or uncertain runtime defers the update; offline checks continue with the current installation. A failed installation retains its update lock and blocks subsequent startup for inspection. After a successful installation, run start again.
+
+```bash
+codexpro settings user-default
+codexpro settings user-default --auto-update off
+codexpro settings user-default --auto-update on
+codexpro start --auto-update off
+```
+
+The preference is shared by profiles under the same CodexPro home. An invalid preference file fails closed. An interrupted update may leave a lock; inspect the installed package and confirm no updater is active before manually resolving the lock.
+
 ## Multiple projects
 
 For most multi-chat workflows, use **one CodexPro runtime** with multiple explicitly allowed projects. One-off:

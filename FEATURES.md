@@ -311,6 +311,8 @@ The executor/watch/loop commands remain local CLI features; they are not exposed
 
 ## 16. ChatGPT cards and UI
 
+Global npm installations in the 0.35.0 candidate support default-on startup auto-update. Only strictly newer stable releases from the canonical GitHub repository are eligible; SHA-256 is verified before installation. Active or uncertain runtime ownership defers replacement. Disable per user with `codexpro settings user-default --auto-update off` or skip one launch with `codexpro start --auto-update off`. No background updater or automatic service restart; after installation, start manually again.
+
 Tool cards are enabled by default for normal runtimes. Disable them if your MCP client does not render cards:
 
 ```bash

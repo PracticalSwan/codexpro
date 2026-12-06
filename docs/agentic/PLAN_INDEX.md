@@ -76,6 +76,8 @@ Plan 48 supersedes the deadline-specific runtime behavior in historical Plans 22
 | 50 | P1 | Counterfactual Test Lab | [plan](../superpowers/plans/2026-12-06-testing-labs.md) | Implemented in 0.35.0 candidate; local full release gate passed |
 | 51 | P1 | Offline Contract Lab | [plan](../superpowers/plans/2026-12-06-testing-labs.md) | Implemented in 0.35.0 candidate; local full release gate passed |
 
+| 52 | P1 | Startup auto-update | [plan](../superpowers/plans/2026-12-07-startup-auto-update.md) | Implemented in 0.35.0 candidate; local full release gate passed |
+
 ## Verified implementation sequence
 
 `38 → 39 → 40 → 41 → 42 → 43 → 44 → 45 → 46`
