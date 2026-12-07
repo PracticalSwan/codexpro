@@ -7,7 +7,7 @@ Requires Node.js 20+, Git, Windows/Linux/macOS (Intel or Apple Silicon), and acc
 Install the stable GitHub Release package:
 
 ```bash
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.2/codexpro-full-0.35.2.tgz
+npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.1/codexpro-full-0.35.1.tgz
 codexpro --version
 ```
 
