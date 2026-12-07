@@ -1,6 +1,6 @@
 # v0.36.0 — Public adoption qualification specification
 
-**Status:** Source qualification passed; versioned candidate preparation and live qualification remain in progress. Original planning specification: 2026-12-07. See the [implementation evidence](../plans/2026-12-07-public-adoption-implementation-evidence.md) for actual results. Applies to Plans 62–63 in the [canonical master plan](../plans/2026-12-07-public-adoption-baseline.md); Plan 58 defines comparative workflow evaluation. Read [development workflow](../../agentic/DEVELOPMENT_WORKFLOW.md), [Security](../../../SECURITY.md), and [public launch checklist](../../../PUBLIC_LAUNCH_CHECKLIST.md). The legacy stable package remains v0.35.3. This specification is not itself operational authorization.
+**Status:** Versioned source, package, provenance and protected operator installation qualified; live connector and independent adoption qualification remain open. Original planning specification: 2026-12-07. See the [implementation evidence](../plans/2026-12-07-public-adoption-implementation-evidence.md) for actual results. Applies to Plans 62–63 in the [canonical master plan](../plans/2026-12-07-public-adoption-baseline.md); Plan 58 defines comparative workflow evaluation. Read [development workflow](../../agentic/DEVELOPMENT_WORKFLOW.md), [Security](../../../SECURITY.md), and [public launch checklist](../../../PUBLIC_LAUNCH_CHECKLIST.md). The legacy stable package remains v0.35.3. This specification is not itself operational authorization.
 
 ## 1. Positioning, eligibility and supported environments
 

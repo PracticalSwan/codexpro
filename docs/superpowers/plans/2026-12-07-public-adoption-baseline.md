@@ -1,6 +1,6 @@
 # CodexPro Full v0.36.0 — Public Adoption Baseline Implementation Plan
 
-**Status:** Implemented source candidate passed local and four-platform CI; versioned candidate qualification in progress. Original planning record: 2026-12-07. The acceptance checklists below retain the original design and are reconciled in the linked implementation evidence. User-controlled live transition and public recommendation remain pending.
+**Status:** Exact v0.36.0 candidate passed local and four-platform CI, attested pre-release publication and protected installation; awaiting user-controlled startup and live qualification. Original planning record: 2026-12-07. The acceptance checklists below retain the original design and are reconciled in the linked implementation evidence. User-controlled manual startup, live qualification and public recommendation remain pending.
 
 **Goal:** Make the existing local-development bridge independently adoptable by eligible users, with evidence-backed workflow quality, safe defaults, reproducible setup and bounded maintenance cost.
 

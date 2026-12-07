@@ -58,7 +58,7 @@ Verified/released = delivered; frozen = retained scope; retired = removed; super
 | 59 | P0/P1 | Context and workspace truth | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Source/SDK verified; host gate pending |
 | 60 | P0/P1 | Verification truth and continuation | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Source/SDK verified |
 | 61 | P1 (P0 gate) | Reproduction-driven safety/reliability and operator evidence | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Source/SDK verified; live gate pending |
-| 62 | P0 | Public installation, onboarding and support | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Migration verified; independent onboarding pending |
-| 63 | P0 | Release qualification and adoption gate | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Versioned candidate qualification; live gate pending |
+| 62 | P0 | Public installation, onboarding and support | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Migration and package installation verified; independent onboarding pending |
+| 63 | P0 | Release qualification and adoption gate | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Attested pre-release installed; live gate pending |
 
 Plan 48 supersedes deadline-specific Plans 22/23/26/28; jobs and batches from 24/25/27 remain supported. For future direction see [Architecture roadmap](ARCHITECTURE_ROADMAP.md).

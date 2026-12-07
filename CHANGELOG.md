@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.36.0 (2026-12-07; candidate pending live qualification)
+## 0.36.0 (2026-12-07; published qualification pre-release)
 
 - Improve bounded context budgets, exact multi-read line ranges, explicit incomplete instruction coverage, source-verified cache reuse, and opt-in compact evidence for compatible structured-content clients; legacy responses remain the default.
 - Preserve Git filename fidelity and configured executable handling, report Git discovery failures without silently walking ignored worktrees, bound optional provider and Git execution, and rebaseline workspace events on incomplete coverage or changed policy/branch.
