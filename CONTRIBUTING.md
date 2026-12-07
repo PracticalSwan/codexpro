@@ -16,7 +16,7 @@ For isolated local connector testing:
 npm run connect:local -- --root /path/to/test/repo
 ```
 
-Use a disposable test workspace, not a live user-owned runtime. See [development workflow](docs/agentic/DEVELOPMENT_WORKFLOW.md) for risk-specific checks.
+Use a disposable test workspace, not a live user-owned runtime. See [development workflow](https://github.com/PracticalSwan/codexpro/blob/main/docs/agentic/DEVELOPMENT_WORKFLOW.md) for risk-specific checks.
 
 ## Pull requests
 

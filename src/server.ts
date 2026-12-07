@@ -3157,7 +3157,7 @@ export function createCodexProServer(
       inputSchema: {
         workspace_id: z.string().optional().describe("Workspace id from open_workspace. Omit to use the workspace selected for this MCP session."),
         query: z.string().describe("Text or regex to search for."),
-        regex: z.boolean().optional().describe("Treat query as a regular expression. Requires ripgrep. Default: false."),
+        regex: z.boolean().optional().describe("Treat query as a regular expression. Uses ripgrep syntax when available, otherwise JavaScript regex syntax. Default: false."),
         path: z.string().optional().describe("Directory or file relative to workspace root. Default: ."),
         glob: z.string().optional().describe("Optional glob, for example src/**/*.ts."),
         include_hidden: z.boolean().optional().describe("Include hidden files that are not blocked. Default: false."),

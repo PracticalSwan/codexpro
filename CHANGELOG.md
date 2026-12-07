@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.35.2 (2026-12-07)
+
+- Clarify regex search support: ripgrep syntax with ripgrep, JavaScript regex syntax with the Node fallback.
+- Include linked public reference guides in release archives while continuing to exclude internal planning documents.
+
 - Reject native Windows Bash commands over 8,000 UTF-16 code units before launch to prevent MSYS argument truncation and partial execution. Share Bash invocation arguments across synchronous commands and managed processes, including explicit WSL routing.
 
 ## 0.35.1 (2026-12-07)

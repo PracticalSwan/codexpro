@@ -4,7 +4,7 @@ Use for release and connector launch readiness, not routine documentation edits.
 
 ## Package
 
-- [ ] Complete the [release workflow](docs/agentic/DEVELOPMENT_WORKFLOW.md#full-release-workflow).
+- [ ] Complete the [release workflow](https://github.com/PracticalSwan/codexpro/blob/main/docs/agentic/DEVELOPMENT_WORKFLOW.md#full-release-workflow).
 - [ ] Verify the public archive, checksum, isolated installation and CLI entrypoints.
 - [ ] Exclude credentials, profiles, private URLs, runtime state and unrelated artifacts.
 - [ ] Confirm installation instructions and English/Chinese documentation match the release. Do not claim npm publication unless independently verified.
