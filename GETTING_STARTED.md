@@ -14,7 +14,7 @@ Supported platforms are Windows, Linux and macOS (Intel or Apple Silicon). Use a
 
 ## Install
 
-Install a published package from the release list. The stable legacy release remains v0.35.3. The [v0.36.0 qualification pre-release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) requires Node.js 22+ and has passed cross-platform package and release-integrity checks. It is available for deliberate manual qualification, not automatic updates or a general public recommendation. Verify its archive and signed provenance before installing; live connector and independent onboarding qualification remain open.
+Install a published package from the release list. The stable legacy release remains v0.35.3. The [v0.36.0 qualification pre-release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) requires Node.js 22+ and has passed cross-platform package and release-integrity checks and the maintainer's live Windows Full Tunnel qualification. It is available for deliberate manual qualification, not automatic updates or a general public recommendation. Verify its archive and signed provenance before installing. Independent first-time onboarding and broader advertised-environment lifecycle qualification remain open.
 
 ```bash
 npm install -g --engine-strict=true --force=false https://github.com/PracticalSwan/codexpro/releases/download/v0.35.3/codexpro-full-0.35.3.tgz
