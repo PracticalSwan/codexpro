@@ -50,7 +50,14 @@ function normalizeLockKey(absPath: string): string {
 }
 
 export async function canonicalWriteKey(absPath: string): Promise<string> {
-  try { return normalizeLockKey(await fsp.realpath(absPath)); } catch {}
+  try {
+    const real = await fsp.realpath(absPath);
+    const info = await fsp.stat(real, { bigint: true });
+    if (info.isFile() && info.nlink > 1n && info.ino !== 0n) {
+      return `hardlink:${info.dev}:${info.ino}:${info.birthtimeNs}`;
+    }
+    return normalizeLockKey(real);
+  } catch {}
   let current = path.dirname(absPath);
   const suffix = [path.basename(absPath)];
   while (path.dirname(current) !== current) {
@@ -331,6 +338,7 @@ export async function writeTextFile(
     throw new CodexProError(`Write content is too large (${contentBytes} bytes). Limit: ${config.maxWriteBytes} bytes.`);
   }
   return withFileWriteLocks([resolved.absPath], async () => {
+    guard.resolve(workspace, filePath, { forWrite: true });
     let oldText = "";
     let existed = false;
     try {
@@ -356,6 +364,7 @@ export async function writeTextFile(
     }
 
     const diff = makeUnifiedDiff(oldText, content, resolved.relPath);
+    guard.resolve(workspace, filePath, { forWrite: true });
     await writeText(resolved.absPath, content, existed ? oldText : undefined, resolved.relPath);
     return { path: resolved.relPath, bytes: contentBytes, sha256: sha256(content), existed, diff };
   });
@@ -373,6 +382,7 @@ export async function editTextFile(
   if (!oldText) throw new CodexProError("old_text must not be empty.");
   const resolved = guard.resolve(workspace, filePath, { forWrite: true });
   return withFileWriteLocks([resolved.absPath], async () => {
+    guard.resolve(workspace, filePath, { forWrite: true });
     await guard.assertTextFile(resolved.absPath, Math.max(config.maxWriteBytes, config.maxReadBytes));
     const before = await fsp.readFile(resolved.absPath, "utf8");
     assertExpectedSha(options.expectedSha256, before, resolved.relPath);
@@ -406,6 +416,7 @@ export async function editTextFile(
     if (newSecret) throw new CodexProError(`Secret-looking content is blocked: ${newSecret.category} introduced at ${resolved.relPath}:${newSecret.line}; edit blocked. No secret value is exposed.`);
 
     const diff = makeUnifiedDiff(before, after, resolved.relPath);
+    guard.resolve(workspace, filePath, { forWrite: true });
     await writeText(resolved.absPath, after, before, resolved.relPath);
     return { path: resolved.relPath, replacements, bytes: afterBytes, sha256: sha256(after), diff };
   });

@@ -42,6 +42,7 @@ Optional Docker execution uses a selected local image, one scoped workspace moun
 ## Changes, recovery and publication
 
 - Use SHA-256 preconditions and guarded change sets to avoid overwriting concurrent edits. Review receipts and checkpoints before retrying an ambiguous mutation.
+- Guarded writes through hardlinks require a bounded proof that every alias is an allowed regular file in the same canonical directory; otherwise they fail closed. Ordinary edits preserve verified sibling hardlink identity and serialize on the shared inode. Change sets require single-link targets. These checks do not constitute a sandbox or eliminate external filesystem races.
 - Owned scratch artifacts are scoped to recorded task ownership and verified containment. Receipt ownership is scoped to the live runtime. Preview before cleanup; cleanup cannot guarantee protection against every concurrent filesystem race or I/O failure. Do not substitute arbitrary paths or deletion commands.
 - Stage only intended files. Git publication is separately gated; no automatic push is implied by a commit or Goal projection.
 - Trusted hooks require an explicit fingerprint match. Local handoff execution and remote-side-effect controls do not constitute a sandbox.

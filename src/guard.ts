@@ -198,6 +198,42 @@ export class PathGuard {
     }
   }
 
+  // Preserve ordinary in-place edits only when every inode alias is accounted
+  // for in the same canonical directory and passes the workspace policy.
+  private assertVerifiedHardlinks(workspace: Workspace, absPath: string, inputPath: string): void {
+    const denied = () => new CodexProError(`Refusing to write through an unverified or blocked hardlink alias: ${inputPath}`);
+    try {
+      const target = fs.realpathSync.native(absPath);
+      const initial = fs.lstatSync(target, { bigint: true });
+      const parent = path.dirname(target);
+      if (!initial.isFile() || initial.ino === 0n || !isSubpath(parent, workspace.root)) throw denied();
+      const deadline = performance.now() + 1000;
+      const dir = fs.opendirSync(parent);
+      let seen = 0;
+      let matched = 0n;
+      try {
+        for (let entry = dir.readSync(); entry; entry = dir.readSync()) {
+          if (++seen > 4096 || performance.now() > deadline) throw denied();
+          if (!entry.isFile()) continue;
+          const alias = path.join(parent, entry.name);
+          const info = fs.lstatSync(alias, { bigint: true });
+          if (!info.isFile() || info.dev !== initial.dev || info.ino !== initial.ino || info.birthtimeNs !== initial.birthtimeNs) continue;
+          if (info.nlink !== initial.nlink || this.isBlockedRelativePath(displayPath(alias, workspace.root), workspace) ||
+              (process.platform === "win32" && unsafeWindowsPathComponent(entry.name))) throw denied();
+          matched++;
+          if (matched === initial.nlink) break;
+        }
+      } finally {
+        dir.closeSync();
+      }
+      const final = fs.lstatSync(absPath, { bigint: true });
+      if (matched !== initial.nlink || !final.isFile() || final.dev !== initial.dev ||
+          final.ino !== initial.ino || final.birthtimeNs !== initial.birthtimeNs || final.nlink !== initial.nlink) throw denied();
+    } catch {
+      throw denied();
+    }
+  }
+
   resolve(workspace: Workspace, inputPath = ".", options: { forWrite?: boolean } = {}): { absPath: string; relPath: string } {
     const expanded = expandHome(inputPath || ".");
     const candidate = path.isAbsolute(expanded) ? expanded : path.join(workspace.root, expanded);
@@ -243,7 +279,7 @@ export class PathGuard {
           throw new CodexProError(`Refusing to write through a symlink: ${inputPath}`);
         }
         if (info.isFile() && info.nlink > 1) {
-          throw new CodexProError(`Refusing to write through a hardlink alias: ${inputPath}`);
+          this.assertVerifiedHardlinks(workspace, absPath, inputPath);
         }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;

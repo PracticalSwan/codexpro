@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../dist/config.js';
 import { PathGuard, WorkspaceManager } from '../dist/guard.js';
-import { sha256 } from '../dist/fsOps.js';
+import { sha256, editTextFile } from '../dist/fsOps.js';
 import { OperationStore } from '../dist/operations/store.js';
 import { OperationManager } from '../dist/operations/manager.js';
 import { ResourceBudget, OperationBudgetError } from '../dist/operations/budget.js';
@@ -196,6 +196,31 @@ try {
   assert((await fs.lstat(duplicateAlias)).isSymbolicLink(), 'duplicate alias fixture identity changed');
   await fs.unlink(duplicateAlias);
 }
+
+// Preserve verified sibling aliases, but refuse protected or unaccounted-for aliases.
+const hardlinkDir = path.join(root, 'hardlink-fixture');
+await fs.mkdir(hardlinkDir);
+const linkedFile = path.join(hardlinkDir, 'source.txt');
+const siblingFile = path.join(hardlinkDir, 'alias.txt');
+await fs.writeFile(linkedFile, 'base\n');
+await fs.link(linkedFile, siblingFile);
+const race = await Promise.allSettled([
+  editTextFile(config, guard, workspace, 'hardlink-fixture/source.txt', 'base', 'first', {expectedSha256: sha256('base\n')}),
+  editTextFile(config, guard, workspace, 'hardlink-fixture/alias.txt', 'base', 'second', {expectedSha256: sha256('base\n')})
+]);
+assert(race.filter(x => x.status === 'fulfilled').length === 1, 'verified hardlink alias edits did not serialize');
+const linkedText = await fs.readFile(linkedFile, 'utf8');
+assert(linkedText === await fs.readFile(siblingFile, 'utf8') && linkedText !== 'base\n', 'hardlink identity not preserved');
+const blockedAlias = path.join(hardlinkDir, '.env');
+await fs.link(linkedFile, blockedAlias);
+await rejects(() => editTextFile(config, guard, workspace, 'hardlink-fixture/source.txt', linkedText, 'denied\n'), /blocked|hardlink/i, 'protected hardlink alias');
+await fs.unlink(blockedAlias);
+const externalAlias = path.join(stateDir, 'external-hardlink.txt');
+await fs.link(linkedFile, externalAlias);
+await rejects(() => editTextFile(config, guard, workspace, 'hardlink-fixture/source.txt', linkedText, 'denied\n'), /hardlink/i, 'external hardlink alias');
+assert(await fs.readFile(externalAlias, 'utf8') === linkedText, 'external hardlink content changed');
+await fs.unlink(externalAlias);
+await rejects(() => prepareChangeSet({operationManager: manager, config, guard, workspace, changes: [{path: 'hardlink-fixture/source.txt', content: 'denied\n', expectedSha256: sha256(linkedText)}]}), /unsafe|hardlink/i, 'transaction with hardlinks');
 
 const sourceMarker = 'UNIQUE_SOURCE_CONTENT_MUST_NOT_PERSIST_93842';
 await fs.writeFile(path.join(root, 'c.txt'), 'c-before\n');

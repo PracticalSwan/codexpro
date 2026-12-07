@@ -5,7 +5,7 @@
 ## 0.35.3 (2026-12-07)
 
 - Bound authentication and profile-save rate-limit storage, reject non-JSON profile updates, validate admin Origins, and protect local control pages with per-response CSP nonces.
-- Recheck canonical target and file identity during change-set apply and rollback, reject duplicate canonical targets and guarded hardlink writes, and block unsafe Windows path components.
+- Recheck canonical target and file identity during change-set apply and rollback, reject duplicate canonical targets, reject hardlinked change sets, preserve verified sibling hardlinks for ordinary edits with shared identity locks, and block unsafe Windows path components.
 - Use ownership-validated archive staging and cleanup; reject ambiguous Windows archive names and recheck destination before publication.
 
 - Reject untrusted MCP Origin headers before authentication or session processing; allow explicit trusted browser origins. Add opt-in header-only MCP authentication while preserving legacy query-token clients and local status authentication.
