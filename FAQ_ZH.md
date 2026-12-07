@@ -28,6 +28,10 @@ HTTP 回退模式可使用 `codexpro connection-test --root /path/to/repo`，该
 
 启动器可在隧道客户端退出或持续异常时恢复该子进程，不重启本地 MCP 服务。通过就绪检查后才恢复连接状态。若恢复失败，检查 `codexpro status` 和 `connection_diagnostics`。
 
+## 如何管理钩子？
+
+下一次维护更新提供 **Settings > Hooks** 本地命令快捷入口，以及 `codexpro hooks project status|init|add|enable|disable` 命令。创建、添加钩子不会自动授予信任；请先检查事件、可执行文件、参数和实际脚本，再确认配置的 SHA-256 指纹。禁用会撤销信任并保留配置。当前稳定版仍可使用 `codexpro trust hooks` 和 `codexpro hooks staged-commit`。详见[钩子说明](docs/hooks.md)。Shell 安全检查仅用于防止误操作，不是操作系统沙箱，也不能保证拦截任意动态执行或同一用户权限下的代码。
+
 ## 为什么旧版自动更新器不提供较新的发行版？
 
 旧版更新器无法强制检查新的 Node.js 版本要求，因此 GitHub 的 latest 接口保留 v0.35.3；较新版本应从完整发行列表选择。请先升级至仍维护的 Node.js 22 或 24，然后使用 npm 的 engine-strict 选项手动安装已验证的发行包。当前 [v0.36.0 稳定版](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) 已通过软件包检查和 Windows Full Tunnel 实际连接验证。新版更新器会检查 Node.js 兼容性，并从完整发行列表选择稳定版本。详见 [Node.js 兼容性迁移](GETTING_STARTED.md#nodejs-compatibility-migration)。

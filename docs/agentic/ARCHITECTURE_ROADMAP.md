@@ -4,6 +4,8 @@
 
 The foundation and consolidation plans are complete or dispositioned in [Plan index](PLAN_INDEX.md). The [v0.36.0 Public Adoption Baseline](../superpowers/plans/2026-12-07-public-adoption-baseline.md) (Plans 58–63) is released stable after source implementation, local and four-platform CI, signed artifact verification, operator-authorized installation and live Windows Full Tunnel qualification. [Implementation evidence](../superpowers/plans/2026-12-07-public-adoption-implementation-evidence.md) records verified behavior and non-blocking follow-up validation. Preserve the existing tool surface and architecture. Freeze feature expansion; prioritize confirmed defects, security, measured performance and user feedback for maintenance.
 
+The [safety and hook maintenance plan](../superpowers/plans/2026-12-08-safety-hooks-maintenance.md) extends the existing accident guard, effective policy, guarded file/cleanup checks and local hook lifecycle without expanding the MCP authorization surface. Keep unreleased maintenance separate from the installed stable baseline until required release gates pass.
+
 ## Design constraints
 
 - Extend existing modules, schemas and providers before adding public tools or persistent stores.

@@ -22,6 +22,10 @@ Previous verified baseline: [v0.35.2](https://github.com/PracticalSwan/codexpro/
 
 ## Maintenance
 
+### Safety and hook maintenance (2026-12-08 local)
+
+[Plan 64](../superpowers/plans/2026-12-08-safety-hooks-maintenance.md) records source changes and measured evidence. Starting baseline v0.36.0; classifier probes reproduced 26 missed denials and one false positive without executing destructive commands. Expanded static inspection, blocked ancestors, exact literal edit and identity/scratch revalidation, batch and structured execution policy, and local hook lifecycle are implemented. Focused build and isolated MCP regression passed. The final local `release:check`, legacy upgrade smoke and diff check exited 0 (7m 2s, Windows Node 22.19.0): all 70 smoke commands, stress with cleanup, zero audit vulnerabilities, candidate packaging and isolated package installation. Fixed and reran the root wildcard policy regression found by the first final run. All 154 checked local documentation links resolve. Hosted gates remain separate. Settings adds copyable local hook commands, not browser-based trust mutation. No new MCP tools/dependencies. No change to real hook/trust/profile state, no runtime restart, no claim of OS containment. GitHub Pages run 47900263611 remained queued during maintenance; keep v0.36.0 package/links until required hosted checks pass. Proposed patch v0.36.1, not yet released or installed.
+
 ### v0.35.3 release hardening (2026-12-07)
 
 Implemented MCP Origin and tokenless Host validation, optional header-only MCP auth preserving existing defaults, bounded HTTP rate windows, JSON-only admin profile mutation, CSP nonces, complete updater build-identity revalidation, canonical change-set/file identity checks, duplicate-target rejection, Windows alias guards, owned archive staging/cleanup, and pinned CI Actions with least-privilege verification separated from artifact publication and attestation. No additional MCP tools or package dependencies were introduced.

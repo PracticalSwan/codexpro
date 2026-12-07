@@ -1559,6 +1559,21 @@ export function createCodexProServer(
     if (name === SUPERTOOL_NAME && !shouldRegisterTool(configForWorkspace(workspace), action)) return;
     assertWorkspaceToolPolicy(workspace, action, actionArgs);
   });
+  const authorizeCheck = (workspace: Workspace) => (check: { source: string; command: string }) => {
+    assertWorkspaceToolPolicy(workspace, "read", { path: check.source });
+    assertWorkspaceToolPolicy(workspace, "bash", { command: check.command });
+  };
+  const authorizeGoalTasks = async (workspace: Workspace, tasks: GoalRecord["tasks"]) => {
+    const checks = await discoverTrustedChecks(configForWorkspace(workspace), guard, workspace);
+    for (const task of tasks) {
+      if (task.kind === "command") assertWorkspaceToolPolicy(workspace, "bash", { command: task.command });
+      else {
+        const check = checks.find(item => item.id === task.checkId);
+        if (!check) throw new CodexProError("Goal check is no longer discoverable.");
+        authorizeCheck(workspace)(check);
+      }
+    }
+  };
   const hookSessionStarted = new Set<string>();
   // Persist only fixed categories, never exception messages, arguments, or private paths.
   const activityFailureSummary = (error: unknown): string => {
@@ -1956,6 +1971,13 @@ export function createCodexProServer(
     const workspaceConfig = configForWorkspace(workspace);
     assertBashSession(workspaceConfig, args.session_id);
     await jobStore.requireForWorkspace(args.job_id, workspace);
+    const savedPayload = await jobStore.readPayload(args.job_id);
+    if (Array.isArray(savedPayload.selectedChecks)) {
+      for (const check of savedPayload.selectedChecks) {
+        if (!check || typeof check.source !== "string" || typeof check.command !== "string") throw new CodexProError("Invalid saved verification check.");
+        authorizeCheck(workspace)(check);
+      }
+    }
     const record = await resumeJob(workspaceConfig, jobStore, workspace, args.job_id);
     const job = publicJobRecord(record);
     return textResult(`# Resume Job\n\nState: ${record.state}`, { workspace_id: workspace.id, job_id: record.id, job });
@@ -2071,7 +2093,7 @@ export function createCodexProServer(
         command: String(args.command ?? ""),
         cwd: args.cwd,
         sessionId: args.session_id
-      });
+      }, workspaceConfig, guard);
       return textResult(
         `# Workspace Process Started\n\nProcess: ${processRecord.id}\nState: ${processRecord.state}\nCWD: ${processRecord.cwd}\nOperation: ${processRecord.operationId}`,
         { workspace_id: workspace.id, process: processRecord, execution_hint: executionHint }
@@ -2116,7 +2138,7 @@ export function createCodexProServer(
     },
     async (args) => {
       const workspace = workspaces.getWorkspace(args.workspace_id);
-      const page = processManagerFor(workspace).readOutput(args.process_id, { cursor: args.cursor, maxBytes: args.max_bytes });
+      const page = processManagerFor(workspace).readOutput(args.process_id, { cursor: args.cursor, maxBytes: args.max_bytes }, configForWorkspace(workspace));
       const text = [
         "# Workspace Process Output", "", `Process: ${page.processId}`, `Cursor: ${page.cursor} -> ${page.nextCursor}`,
         `Has more: ${page.hasMore}`, `Dropped before cursor: ${page.droppedBytes}`, "", "## stdout", "", page.stdout || "(empty)", "", "## stderr", "", page.stderr || "(empty)"
@@ -2174,6 +2196,7 @@ export function createCodexProServer(
           guard,
           workspace,
           checkIds: args.check_ids,
+          authorize: authorizeCheck(workspace),
           timeoutMs: args.timeout_ms,
           sessionId: args.session_id
         }),
@@ -2220,6 +2243,7 @@ export function createCodexProServer(
         workspace,
         changedPaths: args.changed_paths,
         run: shouldRun,
+        authorize: authorizeCheck(workspace),
         timeoutMs: args.timeout_ms,
         sessionId: args.session_id
       });
@@ -2259,7 +2283,7 @@ export function createCodexProServer(
     const workspace = workspaces.getWorkspace(args.workspace_id);
     const workspaceConfig = configForWorkspace(workspace);
     assertBashSession(workspaceConfig, args.session_id);
-    const record = await startChecksJob({ config: workspaceConfig, guard, workspace, store: jobStore, checkIds: args.check_ids, timeoutMs: args.timeout_ms });
+    const record = await startChecksJob({ config: workspaceConfig, guard, workspace, store: jobStore, checkIds: args.check_ids, timeoutMs: args.timeout_ms, authorize: authorizeCheck(workspace) });
     const payload = await jobStore.readPayload(record.id);
     const selected = Array.isArray(payload.selectedChecks) ? payload.selectedChecks.map((check: any) => check?.id).filter(Boolean) : [];
     const job = publicJobRecord(record);
@@ -2275,7 +2299,7 @@ export function createCodexProServer(
     const workspace = workspaces.getWorkspace(args.workspace_id);
     const workspaceConfig = configForWorkspace(workspace);
     assertBashSession(workspaceConfig, args.session_id);
-    const record = await startVerificationJob({ config: workspaceConfig, guard, workspace, store: jobStore, changedPaths: args.changed_paths, timeoutMs: args.timeout_ms });
+    const record = await startVerificationJob({ config: workspaceConfig, guard, workspace, store: jobStore, changedPaths: args.changed_paths, timeoutMs: args.timeout_ms, authorize: authorizeCheck(workspace) });
     const payload = await jobStore.readPayload(record.id);
     const selected = Array.isArray(payload.selectedChecks) ? payload.selectedChecks.map((check: any) => check?.id).filter(Boolean) : [];
     const job = publicJobRecord(record);
@@ -3790,7 +3814,9 @@ export function createCodexProServer(
       const workspace = workspaces.getWorkspace(args.workspace_id);
       const workspaceConfig = configForWorkspace(workspace);
       assertBashSession(workspaceConfig, args.session_id);
-      const record = await startGoal(workspaceConfig, goalStoreFor(workspace), workspace, String(args.goal_id));
+      const store = goalStoreFor(workspace);
+      await authorizeGoalTasks(workspace, (await store.require(String(args.goal_id))).tasks);
+      const record = await startGoal(workspaceConfig, store, workspace, String(args.goal_id));
       return textResult(`# Goal Started\n\n${record.id} is running in isolated execution. Source projection is not automatic.`, publicGoalRecord(record));
     }
   );
@@ -3800,9 +3826,13 @@ export function createCodexProServer(
   ] as const) {
     registerCodexTool(
       config, server, name,
-      { title, description: `${title} by updating durable scheduler control state. This does not project changes into the source workspace.`, inputSchema: { workspace_id: z.string().optional(), goal_id: z.string() }, annotations: LOCAL_WRITE_ANNOTATIONS },
+      { title, description: `${title} by updating durable scheduler control state. This does not project changes into the source workspace.`, inputSchema: { workspace_id: z.string().optional(), goal_id: z.string(), ...(name === "resume_goal" ? { session_id: z.string().optional() } : {}) }, annotations: LOCAL_WRITE_ANNOTATIONS },
       async (args) => {
         const workspace = workspaces.getWorkspace(args.workspace_id);
+        if (name === "resume_goal") {
+          assertBashSession(configForWorkspace(workspace), args.session_id);
+          await authorizeGoalTasks(workspace, (await goalStoreFor(workspace).require(String(args.goal_id))).tasks);
+        }
         const record = await action(goalStoreFor(workspace), String(args.goal_id));
         return textResult(`# ${title}\n\nState: ${record.state}`, publicGoalRecord(record));
       }

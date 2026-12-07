@@ -124,9 +124,11 @@ export async function startChecksJob(input: {
   store: JobStore;
   checkIds: string[];
   timeoutMs?: number;
+  authorize?: (check: TrustedCheck) => void;
 }): Promise<JobRecord> {
   const discovered = await discoverTrustedChecks(input.config, input.guard, input.workspace);
   const selectedChecks = selectTrustedChecks(discovered, input.checkIds);
+  for (const check of selectedChecks) input.authorize?.(check);
   return createAndLaunch({
     config: input.config,
     workspace: input.workspace,
@@ -142,8 +144,10 @@ export async function startVerificationJob(input: {
   store: JobStore;
   changedPaths: string[];
   timeoutMs?: number;
+  authorize?: (check: TrustedCheck) => void;
 }): Promise<JobRecord> {
   const prepared = await prepareVerification({ config: input.config, guard: input.guard, workspace: input.workspace, changedPaths: input.changedPaths });
+  for (const check of prepared.selectedChecks) input.authorize?.(check);
   return createAndLaunch({
     config: input.config,
     workspace: input.workspace,

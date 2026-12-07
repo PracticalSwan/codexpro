@@ -5,6 +5,7 @@ import { redactSensitiveText } from "../redact.js";
 import { projectTrustStatus } from "../projectTrust.js";
 import { readGlobalHookSettings } from "./globalSettings.js";
 import { readHookConfig } from "./store.js";
+import { terminateHostProcessTree } from "../execution/hostBackend.js";
 import type { HookCommand, HookEvent, HookRequest, HookRunResult } from "./types.js";
 
 const stagedCommitSafetyScript = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../scripts/check-staged-commit.mjs");
@@ -31,7 +32,8 @@ function boundedMessage(stdout: string, stderr: string): string | undefined {
 async function runOne(event: HookEvent, root: string, command: HookCommand, request: HookRequest): Promise<HookRunResult> {
   const timeoutMs = Math.max(100, Math.min(30_000, command.timeoutMs ?? request.timeoutMs ?? 5_000));
   const maxOutputBytes = Math.max(1_024, Math.min(1_000_000, request.maxOutputBytes ?? 64_000));
-  const input = JSON.stringify({ event, ...(request.input ?? {}) }).slice(0, 32_000);
+  const encoded = JSON.stringify({ ...(request.input ?? {}), event });
+  const input = Buffer.byteLength(encoded) <= 32_000 ? encoded : JSON.stringify({ event, truncated: true });
   return new Promise((resolve) => {
     let stdout = "";
     let stderr = "";
@@ -43,7 +45,8 @@ async function runOne(event: HookEvent, root: string, command: HookCommand, requ
       env: safeEnvironment(event),
       shell: false,
       stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true
+      windowsHide: true,
+      detached: process.platform !== "win32"
     });
     const finish = (exitCode: number | null, reason?: string) => {
       if (settled) return;
@@ -55,11 +58,16 @@ async function runOne(event: HookEvent, root: string, command: HookCommand, requ
       const message = boundedMessage(stdout, stderr) ?? reason;
       resolve({ event, status, exitCode, ...(message ? { message } : {}) });
     };
+    const stopOwnedHook = () => {
+      if (child.exitCode === null && child.signalCode === null) {
+        try { terminateHostProcessTree(child, "SIGKILL"); } catch { child.kill("SIGKILL"); }
+      }
+    };
     const collect = (kind: "stdout" | "stderr", chunk: Buffer) => {
       observed += chunk.length;
       if (observed > maxOutputBytes) {
         outputLimited = true;
-        child.kill();
+        stopOwnedHook();
         return;
       }
       if (kind === "stdout") stdout += chunk.toString("utf8"); else stderr += chunk.toString("utf8");
@@ -74,9 +82,9 @@ async function runOne(event: HookEvent, root: string, command: HookCommand, requ
       finish(null, redactSensitiveText(error.message).slice(0, 500));
     });
     child.once("error", (error) => finish(null, redactSensitiveText(error.message).slice(0, 500)));
-    child.once("exit", (code) => finish(code, outputLimited ? `Hook output exceeded ${maxOutputBytes} bytes.` : undefined));
+    child.once("close", (code) => finish(code, outputLimited ? `Hook output exceeded ${maxOutputBytes} bytes.` : undefined));
     const timer = setTimeout(() => {
-      child.kill();
+      stopOwnedHook();
       finish(null, `Hook timed out after ${timeoutMs} ms.`);
     }, timeoutMs);
     timer.unref();
@@ -92,7 +100,9 @@ async function runGlobalStagedCommitHook(event: HookEvent, request: HookRequest)
     return { event, status: "blocked", exitCode: 2, message: `Global staged-commit safety hook settings are invalid: ${error instanceof Error ? error.message : String(error)}`.slice(0, 2_000) };
   }
   if (!enabled) return null;
-  const result = await runOne(event, request.root, { command: process.execPath, args: [stagedCommitSafetyScript], timeoutMs: 5_000 }, request);
+  let result: HookRunResult;
+  try { result = await runOne(event, request.root, { command: process.execPath, args: [stagedCommitSafetyScript], timeoutMs: 5_000 }, request); }
+  catch { return { event, status: "blocked", exitCode: 2, message: "Global staged-commit safety hook could not execute." }; }
   if (result.status === "allowed") return result;
   return { ...result, status: "blocked", exitCode: result.exitCode ?? 2, message: result.message ?? "Global staged-commit safety hook failed closed." };
 }
@@ -110,6 +120,16 @@ export async function runHooks(event: HookEvent, request: HookRequest): Promise<
   }
   if (!commands.length) return results;
   if (!trust.trusted) return [...results, { event, status: "skipped", exitCode: null, message: trust.changed ? "Project hook trust is stale because the hook file changed." : "Project hooks are not trusted." }];
-  for (const command of commands) results.push(await runOne(event, request.root, command, request));
+  for (const command of commands) {
+    // Recheck the exact trust fingerprint before every configured executable.
+    const current = await readHookConfig(request.root);
+    if (!current || current.sha256 !== loaded.sha256 || !(await projectTrustStatus(request.root, current.bytes, request.trustDir)).trusted) {
+      results.push({ event, status: "skipped", exitCode: null, message: "Project hook configuration or trust changed before execution." });
+      break;
+    }
+    const result = await runOne(event, request.root, command, request);
+    results.push(result);
+    if (result.status === "blocked") break;
+  }
   return results;
 }

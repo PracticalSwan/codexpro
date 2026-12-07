@@ -25,7 +25,25 @@ function recordPath(root: string, trustDir: string): string { return path.join(t
 
 async function readRecord(root: string, trustDir: string): Promise<TrustRecord | null> {
   try {
-    const parsed = JSON.parse(await fsp.readFile(recordPath(root, trustDir), "utf8"));
+    const canonicalTrust = await fsp.realpath(trustDir);
+    const relative = path.relative(root, canonicalTrust);
+    if (relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep))) return null;
+    const target = recordPath(root, canonicalTrust);
+    const info = await fsp.lstat(target);
+    if (!info.isFile() || info.size > 8192 || info.nlink !== 1) return null;
+    const handle = await fsp.open(target, "r");
+    let parsed: any;
+    try {
+      const opened = await handle.stat();
+      if (!opened.isFile() || opened.dev !== info.dev || opened.ino !== info.ino || opened.size > 8192) return null;
+      const buffer = Buffer.alloc(8193);
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+      const final = await fsp.lstat(target);
+      if (!final.isFile() || final.dev !== opened.dev || final.ino !== opened.ino ||
+          final.size !== opened.size || final.mtimeMs !== opened.mtimeMs || final.ctimeMs !== opened.ctimeMs ||
+          bytesRead !== opened.size) return null;
+      parsed = JSON.parse(buffer.subarray(0, bytesRead).toString("utf8"));
+    } finally { await handle.close(); }
     if (parsed?.version !== 1 || parsed?.canonicalRoot !== root || !/^[a-f0-9]{64}$/.test(String(parsed?.hookSha256 ?? ""))) return null;
     return parsed as TrustRecord;
   } catch (error) {
@@ -38,7 +56,7 @@ async function writeRecord(record: TrustRecord, trustDir: string): Promise<void>
   await fsp.mkdir(trustDir, { recursive: true, mode: 0o700 });
   const target = recordPath(record.canonicalRoot, trustDir);
   const temp = `${target}.${process.pid}.${randomUUID()}.tmp`;
-  await fsp.writeFile(temp, JSON.stringify(record, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
+  await fsp.writeFile(temp, JSON.stringify(record, null, 2) + "\n", { encoding: "utf8", mode: 0o600, flag: "wx" });
   await fsp.rename(temp, target);
   try { await fsp.chmod(target, 0o600); } catch { /* Windows ACLs remain authoritative. */ }
 }
@@ -60,10 +78,37 @@ export async function projectTrustStatus(root: string, hookBytes?: Buffer, trust
   };
 }
 
-export async function trustProjectHooks(root: string, trustDir = defaultTrustDir()): Promise<ProjectTrustStatus> {
+export async function trustProjectHooks(root: string, trustDir = defaultTrustDir(), expectedSha256?: string): Promise<ProjectTrustStatus> {
   const canonicalRoot = await fsp.realpath(root);
   const loaded = await readHookConfig(canonicalRoot);
   if (!loaded) throw new Error("No .codexpro-hooks.json exists in the workspace root.");
-  await writeRecord({ version: 1, canonicalRoot, hookSha256: loaded.sha256, trustedAt: new Date().toISOString() }, trustDir);
-  return projectTrustStatus(canonicalRoot, loaded.bytes, trustDir);
+  if (expectedSha256 !== undefined && loaded.sha256 !== expectedSha256) throw new Error("Hook fingerprint changed; review the exact configuration before enabling.");
+  // Trust must remain external to the project, including canonical aliases.
+  const requestedRelative = path.relative(canonicalRoot, path.resolve(trustDir));
+  if (requestedRelative === "" || (!path.isAbsolute(requestedRelative) && requestedRelative !== ".." && !requestedRelative.startsWith(".." + path.sep)))
+    throw new Error("Hook trust directory must be outside the workspace.");
+  await fsp.mkdir(trustDir, { recursive: true, mode: 0o700 });
+  const canonicalTrust = await fsp.realpath(trustDir);
+  const relative = path.relative(canonicalRoot, canonicalTrust);
+  if (relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep)))
+    throw new Error("Hook trust directory must be outside the workspace.");
+  await writeRecord({ version: 1, canonicalRoot, hookSha256: loaded.sha256, trustedAt: new Date().toISOString() }, canonicalTrust);
+  return projectTrustStatus(canonicalRoot, undefined, canonicalTrust);
+}
+
+export async function revokeProjectHooks(root: string, trustDir = defaultTrustDir()): Promise<void> {
+  const canonicalRoot = await fsp.realpath(root);
+  // A revocation can be performed even when the hook file is malformed.
+  // Replace the derived record with a non-trusting value rather than
+  // deleting a user-controlled path or leaving an older valid fingerprint.
+  const target = recordPath(canonicalRoot, trustDir);
+  let info;
+  try { info = await fsp.lstat(target); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return; throw error; }
+  if (!info.isFile() || info.nlink !== 1) throw new Error("Unverified hook trust record.");
+  const canonicalTrust = await fsp.realpath(trustDir);
+  const relative = path.relative(canonicalRoot, canonicalTrust);
+  if (relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep)))
+    throw new Error("Hook trust directory must be outside the workspace.");
+  await writeRecord({ version: 1, canonicalRoot, hookSha256: "", trustedAt: new Date().toISOString() }, canonicalTrust);
 }

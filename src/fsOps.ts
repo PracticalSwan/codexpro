@@ -74,13 +74,22 @@ export async function withFileWriteLocks<T>(absPaths: string[], task: () => Prom
 
 async function writeText(absPath: string, content: string, existingText?: string, relPath = path.basename(absPath), verifyTarget?: () => void): Promise<void> {
   if (existingText !== undefined) {
+    const initial = await fsp.lstat(absPath, { bigint: true });
+    if (!initial.isFile() || initial.ino === 0n) throw new CodexProError("Unverified write target: " + relPath);
     const handle = await fsp.open(absPath, "r+");
+    const sameIdentity = (stat: fs.BigIntStats) => stat.isFile() && stat.dev === initial.dev &&
+      stat.ino === initial.ino && stat.birthtimeNs === initial.birthtimeNs && stat.nlink === initial.nlink &&
+      stat.size === initial.size && stat.mtimeNs === initial.mtimeNs && stat.ctimeNs === initial.ctimeNs;
     try {
+      if (!sameIdentity(await handle.stat({ bigint: true }))) throw new CodexProError("Write target changed during open: " + relPath);
       const currentText = await handle.readFile("utf8");
       if (currentText !== existingText) {
         throw new CodexProError(`File changed during write: ${relPath}. Read the file again before writing.`);
       }
       const buffer = Buffer.from(content, "utf8");
+      verifyTarget?.();
+      if (!sameIdentity(await fsp.lstat(absPath, { bigint: true })) || !sameIdentity(await handle.stat({ bigint: true })))
+        throw new CodexProError("Write target changed before mutation: " + relPath);
       await handle.truncate(0);
       let offset = 0;
       while (offset < buffer.length) {
@@ -436,7 +445,7 @@ export async function editTextFile(
       if (occurrences !== 1) {
         throw new CodexProError(`old_text matched ${occurrences} times. Provide a more specific old_text or set replace_all=true.`);
       }
-      after = before.replace(oldText, newText);
+      after = before.replace(oldText, () => newText);
       replacements = 1;
     }
 
@@ -453,7 +462,7 @@ export async function editTextFile(
 
     const diff = makeUnifiedDiff(before, after, resolved.relPath);
     guard.resolve(workspace, filePath, { forWrite: true });
-    await writeText(resolved.absPath, after, before, resolved.relPath);
+    await writeText(resolved.absPath, after, before, resolved.relPath, () => { guard.resolve(workspace, filePath, { forWrite: true }); });
     return { path: resolved.relPath, replacements, bytes: afterBytes, sha256: sha256(after), diff };
   });
 }

@@ -91,6 +91,7 @@ Usage:
   codexpro trust status --root /path/to/repo
   codexpro trust hooks --root /path/to/repo
   codexpro hooks staged-commit status|enable|disable
+  codexpro hooks project status|init|add|enable|disable --root /path/to/repo
   codexpro tailscale --hostname your-device.your-tailnet.ts.net
   codexpro stable --hostname codexpro.example.com --tunnel-name codexpro
   codexpro pro-bundle --root /path/to/repo --copy
@@ -4582,11 +4583,77 @@ async function runTrust(argv) {
   throw new Error(`Unknown trust action: ${action}`);
 }
 
+async function runProjectHooksCommand(argv) {
+  const action = argv[0] && !argv[0].startsWith('--') ? argv[0] : 'status';
+  const args = parseArgs(argv.slice(action === argv[0] ? 1 : 0));
+  const root = realDir(args.root ?? process.env.CODEXPRO_ROOT ?? process.cwd());
+  const trustDir = process.env.CODEXPRO_TRUST_DIR || undefined;
+  const store = await import(pathToFileURL(path.join(projectRoot, 'dist', 'hooks', 'store.js')).href);
+  const trust = await import(pathToFileURL(path.join(projectRoot, 'dist', 'projectTrust.js')).href);
+  if (args.help) {
+    console.log('Usage: codexpro hooks project status|init|add|enable|disable --root <workspace>');
+    console.log('add: --event <event> --exec <executable> --args-json <JSON-array> [--timeout-ms <ms>]');
+    console.log('enable: --sha256 <reviewed fingerprint> or interactive confirmation');
+    return;
+  }
+  if (action === 'disable') {
+    await trust.revokeProjectHooks(root, trustDir);
+    statusLine('ok', 'Project hook trust revoked; configuration retained.');
+    return;
+  }
+  if (action === 'init') {
+    await store.createProjectHookFile(root);
+    statusLine('ok', 'Created .codexpro-hooks.json without granting trust.');
+    return;
+  }
+  if (action === 'add') {
+    let event = args.event, executable = args.exec, rawArgs = args.argsJson, timeout = args.timeoutMs;
+    if (!event || !executable) {
+      if (!process.stdin.isTTY) throw new Error('Non-interactive hook addition requires --event and --exec.');
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        event = event || await ask(rl, 'Hook event (session_start, before_tool, after_tool, task_end)?', 'before_tool');
+        executable = executable || await ask(rl, 'Executable (no shell interpolation)?');
+        rawArgs = rawArgs ?? await ask(rl, 'Arguments as a JSON array?', '[]');
+        timeout = timeout ?? await ask(rl, 'Timeout in milliseconds?', '5000');
+      } finally { rl.close(); }
+    }
+    let hookArgs;
+    try { hookArgs = JSON.parse(rawArgs ?? '[]'); } catch { throw new Error('Hook arguments must be a JSON array of strings.'); }
+    if (!Array.isArray(hookArgs) || !hookArgs.every(value => typeof value === 'string')) throw new Error('Hook arguments must be a JSON array of strings.');
+    const result = await store.addProjectHook(root, event, { command: executable, args: hookArgs, ...(timeout !== undefined ? { timeoutMs: Number(timeout) } : {}) });
+    console.log('Hook configuration saved, not trusted. Review the exact configuration before enabling. SHA-256: ' + result.sha256);
+    return;
+  }
+  const loaded = await store.readHookConfig(root);
+  const status = await trust.projectTrustStatus(root, loaded?.bytes, trustDir);
+  if (action === 'status' || action === 'list') {
+    console.log(JSON.stringify({ ...status, config: loaded?.config ?? null }, null, 2));
+    return;
+  }
+  if (action !== 'enable') throw new Error('Unknown project hook action.');
+  if (!loaded) throw new Error('Create or add a hook first.');
+  let expected = args.sha256;
+  if (!expected) {
+    if (!process.stdin.isTTY) throw new Error('Non-interactive enablement requires the reviewed --sha256 fingerprint.');
+    console.log(JSON.stringify(loaded.config, null, 2));
+    console.log('These executables run with your local account privileges. Review their scripts and arguments.');
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    try { if ((await ask(rl, 'Enable this exact configuration? (yes/no)', 'no')).toLowerCase() !== 'yes') return; }
+    finally { rl.close(); }
+    expected = loaded.sha256;
+  }
+  const enabled = await trust.trustProjectHooks(root, trustDir, expected);
+  if (!enabled.trusted) throw new Error('Hook configuration changed; trust not active.');
+  statusLine('ok', 'Enabled exact reviewed project hook fingerprint.');
+}
+
 async function runGlobalHooksCommand(argv) {
+  if (argv[0] === 'project') return runProjectHooksCommand(argv.slice(1));
   const feature = argv[0] && !argv[0].startsWith('--') ? argv[0] : 'status';
   const action = feature === 'staged-commit' ? (argv[1] ?? 'status') : feature;
   if (argv.includes('--help') || argv.includes('-h') || feature === 'help') {
-    console.log('Usage: codexpro hooks status | codexpro hooks staged-commit status|enable|disable');
+    console.log('Usage: codexpro hooks status | codexpro hooks staged-commit status|enable|disable | codexpro hooks project status|init|add|enable|disable');
     return;
   }
   if (feature !== 'status' && feature !== 'staged-commit') throw new Error(`Unknown global hook: ${feature}`);

@@ -174,7 +174,8 @@ export function assertBashCommandAllowed(config: CodexProConfig, command: string
   if (config.bashMode === "off") {
     throw new CodexProError("bash tool is disabled. Start with CODEXPRO_BASH_MODE=safe or CODEXPRO_BASH_MODE=full to enable it.");
   }
-  if (config.bashMode === "full") { assertFullAccessSafety(command); return; }
+  assertFullAccessSafety(command);
+  if (config.bashMode === "full") return;
 
   const raw = command.trim();
   const normalized = compact(command);

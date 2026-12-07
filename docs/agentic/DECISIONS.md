@@ -42,7 +42,7 @@
 **Why:** Repository-owned configuration must never self-escalate authority.
 
 ## D-011 — Executable hooks require external project trust
-**Decision:** Lifecycle hooks use a minimal event set and cannot run solely because hook configuration exists in a repository. Trust/fingerprints live outside the repository; changed executable hook configuration invalidates prior trust.
+**Decision:** Lifecycle hooks use a minimal event set and cannot run solely because hook configuration exists in a repository. Trust/fingerprints live outside the repository; changed executable hook configuration invalidates prior trust. Plan 64 adds local create/add/review/enable/revoke commands and Settings copy shortcuts, not remote executable-trust writes. A reviewed hook-file fingerprint does not attest the contents of referenced scripts. The accident guard stays a lightweight static check, not a shell interpreter or sandbox.
 **Why:** Opening or pulling an untrusted repository must not grant repository-controlled code execution.
 
 ## D-012 — Durable rollback snapshots only CodexPro-touched files

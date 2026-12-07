@@ -64,6 +64,10 @@ In workspace-write mode `import_file` accepts supported ChatGPT file references 
 
 Use SHA-256 preconditions on writes/edits and separate worktrees for substantial concurrent work. Reconcile interrupted operation receipts before retrying. See [Advanced workflows](docs/usage-workflows.md).
 
+## How do I manage hooks?
+
+The upcoming maintenance update adds **Settings > Hooks** shortcuts and local `codexpro hooks project status|init|add|enable|disable` commands. Add hooks with an executable, argument array and lifecycle event; creating or modifying configuration never grants trust. Review the script and exact fingerprint before enabling. Disable without deleting the configuration. The current stable release supports the existing `codexpro trust hooks` and `codexpro hooks staged-commit` commands. See [Hooks](docs/hooks.md) for details and the limits of hook trust.
+
 ## Why does secret scanning block an edit?
 
 It detects newly introduced or duplicated secret-like values, distinguishes unchanged legacy matches, and reports categories and lines without exposing values. It is heuristic; review staged changes before publication.

@@ -23,9 +23,10 @@ export function globalHookSettingsPath(homeDir = globalHookHome()): string {
 
 export function readGlobalHookSettings(homeDir = globalHookHome()): GlobalHookSettings {
   const filePath = globalHookSettingsPath(homeDir);
-  if (!fs.existsSync(filePath)) return { version: 1, stagedCommitSafety: false };
-  const stat = fs.lstatSync(filePath);
-  if (stat.isSymbolicLink() || !stat.isFile() || stat.size > 4096) throw new Error("Invalid CodexPro global hook settings file.");
+  let stat: fs.Stats;
+  try { stat = fs.lstatSync(filePath); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, stagedCommitSafety: false }; throw error; }
+  if (stat.isSymbolicLink() || !stat.isFile() || stat.nlink !== 1 || stat.size > 4096) throw new Error("Invalid CodexPro global hook settings file.");
   const raw = JSON.parse(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>;
   if (raw.version !== 1 || typeof raw.stagedCommitSafety !== "boolean") {
     throw new Error("Invalid CodexPro global hook settings file.");
@@ -50,7 +51,7 @@ export function saveGlobalHookSettings(
     updatedAt: new Date().toISOString()
   };
   const temp = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
+  fs.writeFileSync(temp, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600, flag: "wx" });
   fs.renameSync(temp, filePath);
   try { fs.chmodSync(filePath, 0o600); } catch { /* Windows ACLs remain authoritative. */ }
   return filePath;

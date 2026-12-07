@@ -5,7 +5,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { CodexProError } from "./guard.js";
 
-type Identity = { dev: bigint; ino: bigint; birth: bigint; directory: boolean };
+type Identity = { dev: bigint; ino: bigint; birth: bigint; directory: boolean; size: bigint; modified: bigint; changed: bigint };
 type Entry = { absolute: string; identity: Identity };
 export type ScratchReceipt = Readonly<{ id: string; root: string; parent: string; identity: Identity; parentIdentity: Identity }>;
 const MAX_ENTRIES = 20000;
@@ -14,9 +14,11 @@ const equalPath = (a: string, b: string) => process.platform === "win32" ? a.toL
 const fail = (reason: string): never => { throw new CodexProError("Scratch safety: " + reason + "; retained artifact for reviewed recovery."); };
 function identity(stat: BigIntStats): Identity {
   if (stat.isSymbolicLink() || (!stat.isDirectory() && !stat.isFile()) || (!stat.isDirectory() && stat.nlink !== 1n)) fail("link or unsupported filesystem entry");
-  return { dev: stat.dev, ino: stat.ino, birth: stat.birthtimeNs, directory: stat.isDirectory() };
+  if (stat.ino === 0n) fail("unavailable filesystem identity");
+  return { dev: stat.dev, ino: stat.ino, birth: stat.birthtimeNs, directory: stat.isDirectory(), size: stat.size, modified: stat.mtimeNs, changed: stat.ctimeNs };
 }
-function same(a: Identity, b: Identity) { return a.dev === b.dev && a.ino === b.ino && a.birth === b.birth && a.directory === b.directory; }
+function same(a: Identity, b: Identity) { return a.dev === b.dev && a.ino === b.ino && a.birth === b.birth && a.directory === b.directory &&
+    (a.directory || (a.size === b.size && a.modified === b.modified && a.changed === b.changed)); }
 async function inspect(absolute: string): Promise<Identity> {
   const info = identity(await fs.lstat(absolute, { bigint: true }));
   if (!equalPath(await fs.realpath(absolute), absolute)) fail("noncanonical or linked path");

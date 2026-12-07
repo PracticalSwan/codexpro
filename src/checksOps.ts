@@ -127,9 +127,11 @@ export async function runChecks(request: {
   checkIds: string[];
   timeoutMs?: number;
   sessionId?: string;
+  authorize?: (check: TrustedCheck) => void;
 }): Promise<CheckRunResult> {
   const discovered = await discoverTrustedChecks(request.config, request.guard, request.workspace);
   const selectedChecks = selectTrustedChecks(discovered, request.checkIds);
+  for (const check of selectedChecks) request.authorize?.(check);
   const results: CheckExecutionResult[] = [];
   const sourceBefore = captureSourceIdentity(request.workspace.root, request.config.gitExecutable);
   const requestedTimeoutMs = Math.max(1_000, Math.min(request.timeoutMs ?? 30_000, request.config.maxBashTimeoutMs));
@@ -204,6 +206,7 @@ export async function verifyChanges(request: {
   run?: boolean;
   timeoutMs?: number;
   sessionId?: string;
+  authorize?: (check: TrustedCheck) => void;
 }): Promise<VerificationPlanResult> {
   const { analysis, selectedChecks } = await prepareVerification({ config: request.config, guard: request.guard, workspace: request.workspace, changedPaths: request.changedPaths });
   if (request.run === false || !selectedChecks.length) {
@@ -216,7 +219,8 @@ export async function verifyChanges(request: {
     workspace: request.workspace,
     checkIds: selectedChecks.map((check) => check.id),
     timeoutMs: request.timeoutMs,
-    sessionId: request.sessionId
+    sessionId: request.sessionId,
+    authorize: request.authorize
   });
   return finalizeVerificationResult(analysis, selectedChecks, executed.results, { complete: executed.complete, remainingCheckIds: executed.remainingCheckIds }, verificationRoutingHint(request.config, selectedChecks, request.timeoutMs, "start_verification"), executed.source_evidence);
 }

@@ -21,6 +21,235 @@ for (const command of [
   'powershell.exe -NoProfile -Command "Write-Output hello"'
 ]) assert.doesNotThrow(() => assertBashCommandAllowed(config, command), command);
 
+// Classifier inputs only: no destructive command is executed.
+const guardCases = [
+  [
+    "ANSI-C hex",
+    "$'\\x72\\x6d' fixture",
+    true
+  ],
+  [
+    "ANSI-C octal",
+    "$'\\162\\155' fixture",
+    true
+  ],
+  [
+    "ANSI-C Unicode",
+    "$'\\u0072\\U0000006d' fixture",
+    true
+  ],
+  [
+    "escaped command word",
+    "r\\m fixture",
+    true
+  ],
+  [
+    "concatenated quotes",
+    "r'm' fixture",
+    true
+  ],
+  [
+    "quoted data",
+    "printf '%s' '$() rm fixture'",
+    false
+  ],
+  [
+    "ANSI-C data",
+    "printf '%s' $'\\x72\\x6d'",
+    false
+  ],
+  [
+    "nested substitution",
+    "printf \"%s\" \"$(rm fixture)\"",
+    true
+  ],
+  [
+    "nested second level",
+    "printf \"%s\" \"$(printf \"%s\" \"$(rm fixture)\")\"",
+    true
+  ],
+  [
+    "backticks",
+    "printf \"%s\" `rm fixture`",
+    true
+  ],
+  [
+    "ordinary substitution",
+    "printf \"%s\" \"$(git rev-parse HEAD)\"",
+    false
+  ],
+  [
+    "leading redirection",
+    ">fixture.log rm fixture",
+    true
+  ],
+  [
+    "control block",
+    "{ rm fixture; }",
+    true
+  ],
+  [
+    "wrapper operand",
+    "env -u EXAMPLE rm fixture",
+    true
+  ],
+  [
+    "wrapper duration",
+    "timeout 1 rm fixture",
+    true
+  ],
+  [
+    "find wrapped command",
+    "find . -exec command rm {} \\;",
+    true
+  ],
+  [
+    "xargs operand",
+    "xargs -I ITEM rm ITEM",
+    true
+  ],
+  [
+    "xargs ordinary",
+    "printf '%s' data | xargs -n 1 echo",
+    false
+  ],
+  [
+    "static nested shell",
+    "bash -lc \"r'm' fixture\"",
+    true
+  ],
+  [
+    "nested ordinary",
+    "bash -lc 'git status --short'",
+    false
+  ],
+  [
+    "dynamic evaluation",
+    "eval \"$payload\"",
+    true
+  ],
+  [
+    "dynamic shell payload",
+    "bash -c \"$payload\"",
+    true
+  ],
+  [
+    "literal eval",
+    "eval 'printf hello'",
+    false
+  ],
+  [
+    "dynamic command",
+    "\"$program\" fixture",
+    true
+  ],
+  [
+    "ordinary assignment",
+    "output=\"$(git rev-parse HEAD)\"; printf \"%s\" \"$output\"",
+    false
+  ],
+  [
+    "PowerShell call operator",
+    "pwsh -Command '& \"Remove-Item\" fixture'",
+    true
+  ],
+  [
+    "PowerShell escaped command",
+    "pwsh -Command 'Rem`ove-Item fixture'",
+    true
+  ],
+  [
+    "PowerShell encoded abbreviation",
+    "pwsh -en Zg==",
+    true
+  ],
+  [
+    "PowerShell dynamic invocation",
+    "pwsh -Command 'Invoke-Expression $payload'",
+    true
+  ],
+  [
+    "PowerShell reserved assignment",
+    "pwsh -Command 'if ($true) { $HOME = \"fixture\" }'",
+    true
+  ],
+  [
+    "PowerShell ordinary assignment",
+    "pwsh -Command '$value = \"fixture\"; Write-Output $value'",
+    false
+  ],
+  [
+    "cmd caret",
+    "cmd.exe /c 'r^d fixture'",
+    true
+  ],
+  [
+    "cmd call",
+    "cmd.exe /c 'call del fixture'",
+    true
+  ],
+  [
+    "Git index-only removal",
+    "git rm --cached file.txt",
+    false
+  ],
+  [
+    "Git file removal",
+    "git rm file.txt",
+    true
+  ],
+  [
+    "Git stash discard",
+    "git stash clear",
+    true
+  ],
+  [
+    "Git worktree force",
+    "git worktree remove --force fixture",
+    true
+  ],
+  [
+    "quoted Git evidence",
+    "git grep -n \"git stash clear\"",
+    false
+  ],
+  [
+    "quoted heredoc",
+    "python - <<'PY'\nrm fixture\nPY",
+    false
+  ],
+  [
+    "unquoted heredoc substitution",
+    "cat <<EOF\n$(rm fixture)\nEOF",
+    true
+  ],
+  [
+    "nested shell stdin",
+    "bash <<'SH'\nrm fixture\nSH",
+    true
+  ],
+  [
+    "regular Python heredoc",
+    "python - <<'PY'\nprint('hello')\nPY",
+    false
+  ],
+  [
+    "quoted code data",
+    "node -e \"console.log('rm fixture')\"",
+    false
+  ]
+];
+const misses = [];
+for (const [label, command, denied] of guardCases) {
+  let blocked = false;
+  try { assertBashCommandAllowed(config, command); }
+  catch (error) { assert.match(String(error), /Full Access safety/i, label); blocked = true; }
+  if (blocked !== denied) misses.push({ label, expectedDenied: denied, actualDenied: blocked });
+}
+try { assertBashCommandAllowed({...config,bashMode:'safe'}, 'git branch -D fixture'); misses.push({label:'Safe Bash destructive branch',expectedDenied:true,actualDenied:false}); }
+catch (error) { assert.match(String(error), /safety|safe/i); }
+assert.deepEqual(misses, [], 'guard classifier regressions');
+
 assert.match(serverInstructions(config), /verify_changes.*run_checks/i);
 assert.match(serverInstructions(config), /inspect_dependency/);
 assert.match(serverInstructions(config), /read_notebook/);

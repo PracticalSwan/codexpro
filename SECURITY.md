@@ -35,7 +35,7 @@ Allowed roots, canonical path containment, workspace policy and tool permissions
 
 Workspace policy can only tighten server/profile permissions. File import accepts supported ChatGPT attachment references rather than arbitrary download URLs. Codex transcript access is opt-in.
 
-Safe Bash limits commands but trusted scripts can still execute code. Full Bash runs with the host user's authority and blocks selected direct destructive shell/Git operations as accident prevention. It cannot constrain all subprocesses or arbitrary programs. Handoff/Pro modes restrict writes to bounded handoff artifacts; disable Bash entirely for untrusted repositories. Never circumvent a guard by changing tools or wrapping a blocked command. Keep roots narrow and use only trusted scripts and repositories.
+Safe Bash limits commands but trusted scripts can still execute code. Full Bash runs with the host user's authority and blocks selected direct destructive shell/Git operations as accident prevention. The maintenance candidate recognizes additional static quoting, wrappers, nested shell invocations, substitutions and destructive Git operations, with bounded inspection and conservative rejection of selected opaque forms. It cannot constrain all subprocesses or arbitrary programs. This lightweight guard is not a complete shell parser, OS sandbox, or defense against malicious same-user code; shell aliases, dynamic execution and unsupported grammar are not exhaustively modeled. Handoff/Pro modes restrict writes to bounded handoff artifacts; disable Bash entirely for untrusted repositories. Never circumvent a guard by changing tools or wrapping a blocked command. Keep roots narrow and use only trusted scripts and repositories.
 
 Optional Docker execution uses a selected local image, one scoped workspace mount, sanitized environment and bounded resources, without network access, privileged mounts or image pulls; unavailable isolation fails closed rather than falling back to host execution. Goals remain host-only. See [advanced workflows](docs/usage-workflows.md).
 
@@ -47,7 +47,7 @@ Optional Docker execution uses a selected local image, one scoped workspace moun
 
 - Owned scratch artifacts are scoped to recorded task ownership and verified containment. Receipt ownership is scoped to the live runtime. Preview before cleanup; cleanup cannot guarantee protection against every concurrent filesystem race or I/O failure. Do not substitute arbitrary paths or deletion commands.
 - Stage only intended files. Git publication is separately gated; no automatic push is implied by a commit or Goal projection.
-- Trusted hooks require an explicit fingerprint match. Local handoff execution and remote-side-effect controls do not constitute a sandbox.
+- Trusted hooks require an explicit configuration fingerprint match outside the workspace, not trust in referenced script bytes. New local management commands and Settings shortcuts in Unreleased do not automatically trust newly created or edited hooks. Review referenced code and grant trust only locally. Local handoff execution and remote-side-effect controls do not constitute a sandbox.
 - Process operations are ownership-checked and bounded by their own timeout/output limits. Reconcile interrupted operations before retrying external side effects.
 
 See [workspace policy](docs/workspace-policy.md), [checkpoints](docs/checkpoints.md), [hooks](docs/hooks.md) and [Goals](docs/goals.md).

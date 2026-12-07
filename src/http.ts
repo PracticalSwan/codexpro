@@ -441,6 +441,20 @@ function profileForm(config: CodexProConfig): { settings: string; connection: st
         </div>
         <p class="note" data-profile-status role="status" aria-live="polite" tabindex="-1">Credentials stay hidden. Nothing on this page restarts the active runtime.</p>
         <details class="profile-path"><summary>Saved profile location</summary><code>${escapeHtml(profilePath)}</code></details>
+        <fieldset class="profile-group">
+          <legend>Hooks</legend>
+          <p>Hooks execute with your local account privileges. Manage them in your local terminal; this page never grants execution trust or runs hooks.</p>
+          <div class="controls">
+            ${copyCommand("View project hooks", "Inspect hook configuration and its current trust fingerprint.", "codexpro hooks project status --root " + shellQuote(config.defaultRoot))}
+            ${copyCommand("Create hook configuration", "Create an empty, untrusted hook file without overwriting an existing file.", "codexpro hooks project init --root " + shellQuote(config.defaultRoot))}
+            ${copyCommand("Add a project hook", "Guided local setup: event, executable, argument array and timeout. Adding a hook invalidates prior trust.", "codexpro hooks project add --root " + shellQuote(config.defaultRoot))}
+            ${copyCommand("Enable reviewed project hooks", "Review the exact configuration and explicitly confirm its fingerprint locally.", "codexpro hooks project enable --root " + shellQuote(config.defaultRoot))}
+            ${copyCommand("Disable project hooks", "Revoke local execution trust without deleting the hook configuration.", "codexpro hooks project disable --root " + shellQuote(config.defaultRoot))}
+            ${copyCommand("Global staged-commit safety status", "Inspect the optional user-global commit gate.", "codexpro hooks staged-commit status")}
+            ${copyCommand("Enable staged-commit safety", "Enable the packaged commit check for all CodexPro workspaces.", "codexpro hooks staged-commit enable")}
+            ${copyCommand("Disable staged-commit safety", "Disable only the optional packaged global commit check.", "codexpro hooks staged-commit disable")}
+          </div>
+        </fieldset>
       </form>
     </section>` };
 }

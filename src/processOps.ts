@@ -68,6 +68,7 @@ interface ProcessEntry {
   chunks: OutputChunk[];
   observedBytes: number;
   retainedBytes: number;
+  retainedLimit: number;
   droppedBefore: number;
   requestedTermination?: WorkspaceProcessTerminationReason;
   closed: Promise<void>;
@@ -108,23 +109,25 @@ export class WorkspaceProcessManager {
     this.maxProcesses = Math.max(1, Math.min(options.maxProcesses ?? options.config.maxWorkspaceProcesses, 64));
   }
 
-  async start(request: StartWorkspaceProcessRequest): Promise<WorkspaceProcessRecord> {
+  async start(request: StartWorkspaceProcessRequest, config = this.options.config, guard = this.options.guard): Promise<WorkspaceProcessRecord> {
     if (this.closing) throw new CodexProError("Workspace process manager is closing.");
     const command = String(request.command ?? "").trim();
     if (!command) throw new CodexProError("command is required.");
-    assertBashSession(this.options.config, request.sessionId);
-    assertBashCommandAllowed(this.options.config, command);
+    assertBashSession(config, request.sessionId);
+    assertBashCommandAllowed(config, command);
 
-    const cwdResolved = this.options.guard.resolve(this.options.workspace, request.cwd ?? ".");
+    const cwdResolved = guard.resolve(this.options.workspace, request.cwd ?? ".");
+    const cwdIdentity = fs.statSync(cwdResolved.absPath, { bigint: true });
+    const cwdCanonical = fs.realpathSync(cwdResolved.absPath);
     if (!fs.statSync(cwdResolved.absPath).isDirectory()) throw new CodexProError(`Process cwd is not a directory: ${cwdResolved.relPath}`);
     const active = [...this.entries.values()].filter((entry) => entry.record.state === "running" || entry.record.state === "stopping").length;
-    if (active >= this.maxProcesses) throw new CodexProError(`Workspace process limit reached (${this.maxProcesses}).`);
+    if (active >= Math.min(this.maxProcesses, config.maxWorkspaceProcesses)) throw new CodexProError(`Workspace process limit reached (${this.maxProcesses}).`);
 
-    const backend = resolveExecutionBackend(this.options.config);
+    const backend = resolveExecutionBackend(config);
     let hostExecutable: string | undefined;
     let hostArgs: string[] | undefined;
     if (backend.kind === "host") {
-      const runtime = resolveBashRuntime(this.options.config);
+      const runtime = resolveBashRuntime(config);
       if (!runtime.available || !runtime.executable) throw new CodexProError(runtime.error || "Bash is unavailable.");
       hostExecutable = runtime.executable;
       hostArgs = bashInvocationArgs(runtime, command);
@@ -134,13 +137,17 @@ export class WorkspaceProcessManager {
     const closed = new Promise<void>((resolve) => { resolveClosed = resolve; });
     let backendHandle: BackendProcessHandle;
     try {
+      const verified = guard.resolve(this.options.workspace, request.cwd ?? ".");
+      const current = fs.statSync(verified.absPath, { bigint: true });
+      if (!current.isDirectory() || current.ino === 0n || current.dev !== cwdIdentity.dev || current.ino !== cwdIdentity.ino || fs.realpathSync(verified.absPath) !== cwdCanonical) throw new CodexProError("Process cwd changed before launch.");
+      if (this.closing || [...this.entries.values()].filter(entry => entry.record.state === "running" || entry.record.state === "stopping").length >= Math.min(this.maxProcesses, config.maxWorkspaceProcesses)) throw new CodexProError("Workspace process limit reached or manager closing.");
       backendHandle = backend.start({
-        config: this.options.config,
+        config,
         workspace: this.options.workspace,
         command,
-        cwdAbs: cwdResolved.absPath,
+        cwdAbs: cwdCanonical,
         cwdRel: relativeCwd(this.options.workspace, cwdResolved.absPath),
-        ...(backend.kind === "host" ? { hostExecutable, hostArgs, hostEnv: makeRestrictedBashEnv(this.options.config) } : {})
+        ...(backend.kind === "host" ? { hostExecutable, hostArgs, hostEnv: makeRestrictedBashEnv(config) } : {})
       });
     } catch (error) {
       await this.options.operationManager.fail(receipt.id, error).catch(() => {});
@@ -168,6 +175,7 @@ export class WorkspaceProcessManager {
       chunks: [],
       observedBytes: 0,
       retainedBytes: 0,
+      retainedLimit: config.maxProcessOutputBytes,
       droppedBefore: 0,
       closed,
       resolveClosed
@@ -188,13 +196,13 @@ export class WorkspaceProcessManager {
     return [...this.entries.values()].map((entry) => publicRecord(entry));
   }
 
-  readOutput(id: string, options: { cursor?: number; maxBytes?: number } = {}): ProcessOutputPage {
+  readOutput(id: string, options: { cursor?: number; maxBytes?: number } = {}, config = this.options.config): ProcessOutputPage {
     const entry = this.requireEntry(id);
     const requestedCursor = options.cursor ?? entry.droppedBefore;
     if (!Number.isInteger(requestedCursor) || requestedCursor < 0) throw new CodexProError("Process output cursor must be a non-negative integer.");
     if (requestedCursor > entry.observedBytes) throw new CodexProError(`Process output cursor is beyond available output: ${requestedCursor}.`);
     const cursor = Math.max(requestedCursor, entry.droppedBefore);
-    const maxBytes = Math.max(1, Math.min(options.maxBytes ?? this.options.config.maxProcessReadBytes, this.options.config.maxProcessReadBytes));
+    const maxBytes = Math.max(1, Math.min(options.maxBytes ?? config.maxProcessReadBytes, config.maxProcessReadBytes));
     const limit = Math.min(entry.observedBytes, cursor + maxBytes);
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
@@ -245,7 +253,7 @@ export class WorkspaceProcessManager {
     entry.observedBytes = end;
     entry.retainedBytes += data.byteLength;
     entry.chunks.push({ start, end, stream, data });
-    const maxRetained = Math.max(1, this.options.config.maxProcessOutputBytes);
+    const maxRetained = Math.max(1, entry.retainedLimit);
     while (entry.retainedBytes > maxRetained && entry.chunks.length) {
       const first = entry.chunks[0];
       const excess = entry.retainedBytes - maxRetained;

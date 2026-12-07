@@ -38,6 +38,10 @@ function patchPaths(patch: unknown): string[] {
 export function policyResourcesForTool(action: string, args: Record<string, any> = {}): string[] {
   if (action === "bash" || action === "start_workspace_process") return [normalizePolicyResource("bash", args.command)];
   if (action === "git_push") return [normalizePolicyResource("git", `${args.remote ?? ""}/${args.branch ?? ""}`)];
+  if (action === "read_many" && Array.isArray(args.items)) return [...new Set(args.items.map((item: any) => normalizePolicyResource("path", item?.path)))];
+  if (action === "search_many" && Array.isArray(args.items)) return [...new Set(args.items.map((item: any) => normalizePolicyResource("path", item?.root ?? ".")))];
+  if (action === "search") return [normalizePolicyResource("path", args.path ?? ".")];
+  if (action === "tree") return [normalizePolicyResource("path", args.path ?? ".")];
   if (action === "challenge_tests" && Array.isArray(args.mutations)) {
     return [...new Set(args.mutations.map((item: any) => normalizePolicyResource("path", item?.path)))];
   }
@@ -57,9 +61,11 @@ export function policyResourcesForTool(action: string, args: Record<string, any>
 const WRITE_POLICY_ACTIONS = new Set(["write", "edit", "apply_patch", "apply_change_set"]);
 
 function ruleMatches(rule: PolicyRule, action: string, resource: string): boolean {
-  const actions = WRITE_POLICY_ACTIONS.has(action) && action !== "write" ? [action, "write"] : [action];
+  const actions = WRITE_POLICY_ACTIONS.has(action) && action !== "write" ? [action, "write"] :
+    action === "read_many" ? [action, "read"] : action === "search_many" ? [action, "search"] :
+    action === "start_workspace_process" ? [action, "bash"] : [action];
   return actions.some((candidate) => minimatch(candidate, rule.action, { dot: true, nocase: false }))
-    && minimatch(resource, rule.resource, { dot: true, nocase: false });
+    && ((resource === "." && rule.resource === "*") || minimatch(resource, rule.resource, { dot: true, nocase: false }));
 }
 
 export function evaluatePolicyRules(rules: PolicyRule[], action: string, resources: string[]): PolicyDecision {

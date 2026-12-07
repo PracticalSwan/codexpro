@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Harden bounded static Bash/PowerShell/cmd accident checks for quoting and escapes, nested commands, wrappers, substitutions, heredocs, dynamic evaluation and selected destructive Git operations. Apply the shared guard to Safe Bash as well; retain trusted scripts and normal development commands.
+- Apply blocked directory rules to descendants, recheck existing-file identity and metadata before mutation, preserve literal replacement text, and detect changed scratch-file metadata before owned cleanup.
+- Enforce batch resource policies, check/Goal launch authorization and resume session checks; managed processes use the calling session's effective policy and recheck cwd/limits before spawning.
+- Add local project hook status/init/add/enable/disable commands and Settings shortcuts. Require reviewed fingerprints for noninteractive enablement, retain configuration on revocation, recheck trust between hooks, stop the hook chain on denial, and bound valid JSON input and process cleanup.
+- Add targeted isolated MCP, hook CLI, file-race and policy regression coverage to the normal smoke suite. No new runtime dependencies or MCP tools.
+
 ## 0.36.0 (2026-12-07)
 
 - Improve bounded context budgets, exact multi-read line ranges, explicit incomplete instruction coverage, source-verified cache reuse, and opt-in compact evidence for compatible structured-content clients; legacy responses remain the default.

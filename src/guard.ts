@@ -75,7 +75,9 @@ function maybeRealpath(existingPath: string): string | undefined {
 
 function closestExistingParent(absPath: string): string {
   let current = path.resolve(absPath);
-  while (!fs.existsSync(current)) {
+  for (;;) {
+    try { fs.lstatSync(current); break; }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
     const parent = path.dirname(current);
     if (parent === current) break;
     current = parent;
@@ -195,9 +197,16 @@ export class PathGuard {
       }));
       this.blockedPatternKey = key;
     }
-    return this.blockedPatterns.some(({ full, basename }) =>
-      matchPaths.some(candidate => full.match(candidate) || basename.match(path.basename(candidate)))
-    );
+    // A blocked directory is blocked as a whole, including its descendants.
+    return matchPaths.some(candidate => {
+      const components = candidate.split("/");
+      let prefix = "";
+      for (const component of components) {
+        prefix = prefix ? prefix + "/" + component : component;
+        if (this.blockedPatterns.some(({ full, basename }) => full.match(prefix) || basename.match(component))) return true;
+      }
+      return false;
+    });
   }
 
   assertNotBlocked(relPath: string, workspace?: Workspace): void {

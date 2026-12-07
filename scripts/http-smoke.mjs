@@ -450,7 +450,7 @@ try {
   if (!homeText.includes('Connection profile') || !homeText.includes('data-profile-form')) {
     throw new Error('onboarding page did not include the saved profile editor');
   }
-  for (const expected of ['data-view="overview"', 'data-view="profile"', 'data-view="connect"', 'data-view="diagnostics"', 'Effective capabilities', 'Counterfactual Test Lab', 'Offline Contract Lab', 'data-settings-advanced', 'data-tunnel-field', 'data-profile-reset', 'data-profile-dirty', 'data-profile-exists="false"', 'data-save-profile', 'aria-live="polite"', 'updateVisibleTunnelFields', 'captureProfileDefaults', 'commitProfileDefaults', 'beforeunload', 'Save changes for next start']) {
+  for (const expected of ['data-view="overview"', 'data-view="profile"', 'data-view="connect"', 'data-view="diagnostics"', 'Effective capabilities', 'Counterfactual Test Lab', 'Offline Contract Lab', 'data-settings-advanced', 'data-tunnel-field', 'data-profile-reset', 'data-profile-dirty', 'data-profile-exists="false"', 'data-save-profile', 'aria-live="polite"', 'updateVisibleTunnelFields', 'captureProfileDefaults', 'commitProfileDefaults', 'beforeunload', 'Save changes for next start', 'Create hook configuration', 'Add a project hook', 'Enable reviewed project hooks', 'Disable project hooks']) {
     if (!homeText.includes(expected)) throw new Error(`onboarding page omitted simplified settings behavior: ${expected}`);
   }
   if (!homeText.includes('name="tunnel"') || !homeText.includes('name="write"') || !homeText.includes('name="toolMode"')) {
