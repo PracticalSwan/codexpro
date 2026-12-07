@@ -42,7 +42,7 @@ import type { ActivityKind, ActivityStatus } from "./activity/types.js";
 import { connectionDiagnostics, toolSurfaceDiagnostics } from "./diagnosticsOps.js";
 import { WorkspaceProcessManager } from "./processOps.js";
 import { discoverTrustedChecks, runChecks, verifyChanges } from "./checksOps.js";
-import { readMany, searchMany, gatherContextV2, prepareSubtaskContext } from "./contextOps.js";
+import { readMany, searchMany, gatherContextV2, prepareSubtaskContext, type ContextRequestV2 } from "./contextOps.js";
 import { gatherContextResumable } from "./contextBatch.js";
 import { instructionsForPath } from "./instructionOps.js";
 import { WorkspaceEventTracker } from "./workspaceEvents.js";
@@ -1999,10 +1999,15 @@ export function createCodexProServer(
   const contextInputSchema = { ...contextBaseInputSchema, continuation_token: z.string().regex(/^batch_[A-Za-z0-9-]{1,80}$/).optional() };
   registerCodexTool(config, server, "gather_context", {
     title: "Gather Context", outputSchema: gatherContextOutput, description: "Gather byte-bounded task/symbol/change context with ranked reasons, optional tests/recent Git evidence, token estimate, and bounded runtime caching. May persist bounded internal continuation metadata. Legacy results default; compact requires structured-content support.",
-    inputSchema: contextInputSchema, annotations: HANDOFF_WRITE_ANNOTATIONS
+    inputSchema: config.connectionTest ? contextBaseInputSchema : contextInputSchema, annotations: config.connectionTest ? READ_ONLY_ANNOTATIONS : HANDOFF_WRITE_ANNOTATIONS
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id);
-    const result = await gatherContextResumable({ config: configForWorkspace(workspace), guard, workspace, store: batchStore, cache: runtimeState.contextCacheFor(workspace.id), continuationToken: args.continuation_token, strategy: args.strategy, targetPath: args.target_path, targetSymbol: args.target_symbol, changedPaths: args.changed_paths, includeTests: args.include_tests, includeRecentChanges: args.include_recent_changes, maxBytes: args.max_bytes, targetTokens: args.target_tokens });
+    const request: ContextRequestV2 = { config: configForWorkspace(workspace), guard, workspace, cache: runtimeState.contextCacheFor(workspace.id), policyDocumentSha: policyRegistry.ensure(workspace.root).sha256, strategy: args.strategy, targetPath: args.target_path, targetSymbol: args.target_symbol, changedPaths: args.changed_paths, includeTests: args.include_tests, includeRecentChanges: args.include_recent_changes, maxBytes: args.max_bytes, targetTokens: args.target_tokens };
+    if (config.connectionTest) {
+      const result = await gatherContextV2(request);
+      return contextToolResult("Gather Context", { workspace_id: workspace.id, ...result, complete: true, continuation_token: null }, args.result_format, "# Gather Context" + String.fromCharCode(10, 10) + result.text);
+    }
+    const result = await gatherContextResumable({ ...request, store: batchStore, continuationToken: args.continuation_token });
     const { batch, continuationToken, ...publicResult } = result;
     return contextToolResult("Gather Context", { workspace_id: workspace.id, ...publicResult, continuation_token: continuationToken ?? null, ...(batch ? { batch: publicBatchRecord(batch) } : {}) }, args.result_format, "# Gather Context" + String.fromCharCode(10, 10) + result.text);
   });
@@ -2012,7 +2017,7 @@ export function createCodexProServer(
     inputSchema: contextBaseInputSchema, annotations: READ_ONLY_ANNOTATIONS
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id);
-    const result = await prepareSubtaskContext({ config: configForWorkspace(workspace), guard, workspace, cache: runtimeState.contextCacheFor(workspace.id), strategy: args.strategy, targetPath: args.target_path, targetSymbol: args.target_symbol, changedPaths: args.changed_paths, includeTests: args.include_tests, includeRecentChanges: args.include_recent_changes, maxBytes: args.max_bytes, targetTokens: args.target_tokens });
+    const result = await prepareSubtaskContext({ config: configForWorkspace(workspace), guard, workspace, policyDocumentSha: policyRegistry.ensure(workspace.root).sha256, cache: runtimeState.contextCacheFor(workspace.id), strategy: args.strategy, targetPath: args.target_path, targetSymbol: args.target_symbol, changedPaths: args.changed_paths, includeTests: args.include_tests, includeRecentChanges: args.include_recent_changes, maxBytes: args.max_bytes, targetTokens: args.target_tokens });
     return contextToolResult("Subtask Context", { workspace_id: workspace.id, ...result }, args.result_format, "# Subtask Context" + String.fromCharCode(10, 10) + result.text);
   });
 

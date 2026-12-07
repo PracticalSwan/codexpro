@@ -11,6 +11,7 @@ import { rankContextWithDependencies } from "./analysis/rank.js";
 import { ContextCache } from "./contextCache.js";
 import { rankContextCandidates, type ContextStrategy, type ContextItemKind } from "./contextRanking.js";
 import { contextEvidenceFromProviders } from "./analysis/providers.js";
+import { taskPolicyFingerprint } from "./taskStateOps.js";
 
 function utf8Prefix(value: string, maxBytes: number): string {
   if (Buffer.byteLength(value, "utf8") <= maxBytes) return value;
@@ -146,6 +147,7 @@ export interface ContextRequestV2 {
   config: CodexProConfig; guard: PathGuard; workspace: Workspace; cache?: ContextCache<GatheredContextV2>;
   strategy?: ContextStrategy; targetPath?: string; targetSymbol?: string; changedPaths?: string[];
   includeTests?: boolean; includeRecentChanges?: boolean; maxBytes?: number; targetTokens?: number;
+  policyDocumentSha?: string;
 }
 
 function requestKey(request: ContextRequestV2, targetPath: string, changedPaths: string[]): string {
@@ -171,7 +173,7 @@ export async function gatherContextV2(request: ContextRequestV2): Promise<Gather
   const commits = gitRecentCommits(request.config, request.workspace, request.includeRecentChanges === false ? 1 : 5);
   const providerFingerprint = createHash("sha256").update(providerEvidence.providers.join(",")).update("\0").update(providerEvidence.warnings.join("\0")).update(JSON.stringify(providerEvidence.matches)).digest("hex").slice(0, 16);
   const instructions = await instructionsForPath(request.config, request.guard, request.workspace, targetPath);
-  const fingerprint = createHash("sha256").update(instructions.fingerprint).update("\0").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.sha ?? "no-head").update("\0").update(providerFingerprint).update("\0").update(JSON.stringify([request.workspace.id, request.config.blockedGlobs, request.config.analysisLimits, request.config.maxReadBytes])).digest("hex");
+  const fingerprint = createHash("sha256").update(instructions.fingerprint).update("\0").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.sha ?? "no-head").update("\0").update(providerFingerprint).update("\0").update(JSON.stringify([request.workspace.id, taskPolicyFingerprint(request.config, request.policyDocumentSha)])).digest("hex");
   const key = requestKey(request, targetPath, changedPaths);
   const cached = request.cache?.get(key, fingerprint);
   if (cached && await cachedContextMatches(request.config, request.guard, request.workspace, cached)) return { ...cached, cache: { hit: true, key, fingerprint } };

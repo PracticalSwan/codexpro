@@ -1164,6 +1164,8 @@ try {
 }
 
 const connectionTestPort = await getFreePort();
+const connectionTestHome = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-connection-test-home-'));
+const connectionTestBatchDir = path.join(connectionTestHome, 'batches');
 let connectionTestStderr = '';
 const connectionTestChild = spawn(process.execPath, [
   'scripts/codexpro.mjs',
@@ -1180,7 +1182,8 @@ const connectionTestChild = spawn(process.execPath, [
   cwd: path.resolve('.'),
   env: {
     ...process.env,
-    CODEXPRO_HOME: await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-connection-test-home-'))
+    CODEXPRO_HOME: connectionTestHome,
+    CODEXPRO_BATCH_DIR: connectionTestBatchDir
   },
   stdio: ['ignore', 'pipe', 'pipe']
 });
@@ -1205,6 +1208,9 @@ try {
   }
   await withClient(`http://127.0.0.1:${connectionTestPort}/mcp`, async (client) => {
     const config = await callTool(client, 'server_config');
+    const gathered = await callTool(client, 'gather_context', {target_path:'.',max_bytes:2000});
+    if (gathered.structuredContent.complete !== true || gathered.structuredContent.continuation_token !== null || gathered.structuredContent.batch !== undefined) throw new Error('connection-test context persisted continuation metadata');
+    if (await fs.stat(connectionTestBatchDir).catch(error => { if (error.code === 'ENOENT') return null; throw error; })) throw new Error('connection-test created a batch state directory');
     if (config.structuredContent.connectionTest !== true || config.structuredContent.toolCards !== false) {
       throw new Error(`unexpected connection-test config: ${JSON.stringify(config.structuredContent)}`);
     }

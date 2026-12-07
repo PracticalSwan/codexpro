@@ -9,7 +9,7 @@
 - Distinguish not-run, passed, failed and incomplete verification outcomes; capture source and task identity, and expose bounded recovery references.
 - Protect active MCP sessions during capacity pressure, report sanitized HTTP rejection/interruption reasons, preserve competing new files with no-clobber publication, and reject changing or incomplete images.
 - Require Node.js 22 or newer and recommend maintained Node.js 24 LTS; improve secure onboarding, provenance, uninstall, troubleshooting and issue reporting. No new MCP tools or runtime dependencies.
-- Declare structured success contracts for the four context tools and include resumable-context and asynchronous-verification regressions in the standard release suite. Enforce Node engine compatibility for documented manual installations and direct release navigation to the full release list.
+- Declare structured success contracts for the four context tools, keep connection-test context gathering read-only and non-persisting, bind context cache/batch identity to the full effective policy, and include resumable-context and asynchronous-verification regressions in the standard release suite. Enforce Node engine compatibility for documented manual installations and direct release navigation to the full release list.
 - Keep legacy automatic updates on the compatible release endpoint; enforce package engine requirements before and during newer automatic updates. Bind task fingerprints to complete effective configuration and policy identity, mark Git submodule provenance incomplete, and disambiguate workspace renames using unique content and file identity.
 
 ## 0.35.3 (2026-12-07)

@@ -51,6 +51,8 @@ try {
   assert.equal(contextPart.complete, true, 'context should complete without artificial per-call yielding');
   assert.deepEqual(contextPart.selectedItems.map((item) => ({ path: item.path, kind: item.kind, reasons: item.reasons })), contextFull.selectedItems.map((item) => ({ path: item.path, kind: item.kind, reasons: item.reasons })));
   assert.equal(contextPart.text, contextFull.text);
+  const id = contextPart.batch.id;
+  await assert.rejects(() => gatherContextResumable({ config, guard, workspace, store, policyDocumentSha: 'a'.repeat(64), continuationToken: id, strategy: 'task', targetPath: 'src/a.ts', includeTests: true, maxBytes: 6000 }), /stale|source|changed/i);
   const privateText = await fs.readFile(path.join(batchDir, contextPart.batch.id, 'state.json'), 'utf8');
   assert(!privateText.includes('export function alpha'), 'batch state persisted source text');
 

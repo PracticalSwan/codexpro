@@ -12,6 +12,7 @@ import { BatchStore } from "./batches/store.js";
 import type { BatchRecord } from "./batches/types.js";
 import { contextByteBudget, cachedContextMatches, type GatheredContextSection, type GatheredContextV2, type RankedContextItem } from "./contextOps.js";
 import type { ContextCache } from "./contextCache.js";
+import { taskPolicyFingerprint } from "./taskStateOps.js";
 
 interface StoredUnit {
   kind: GatheredContextSection["kind"];
@@ -90,7 +91,7 @@ export async function gatherContextResumable(input: {
   config: CodexProConfig; guard: PathGuard; workspace: Workspace; store: BatchStore;
   continuationToken?: string; strategy?: ContextStrategy; targetPath?: string;
   targetSymbol?: string; changedPaths?: string[]; includeTests?: boolean; includeRecentChanges?: boolean;
-  maxBytes?: number; targetTokens?: number;
+  maxBytes?: number; targetTokens?: number; policyDocumentSha?: string;
   cache?: ContextCache<GatheredContextV2>;
 }): Promise<GatheredContextV2 & { complete: boolean; continuationToken?: string; batch?: BatchRecord }> {
   const strategy = input.strategy ?? "task";
@@ -106,7 +107,7 @@ export async function gatherContextResumable(input: {
   const commitsText = commits.map((commit) => `${commit.shortSha} ${commit.subject}`).join("\n");
   const providerFingerprint = createHash("sha256").update(providerEvidence.providers.join(",")).update("\0").update(providerEvidence.warnings.join("\0")).update(JSON.stringify(providerEvidence.matches)).digest("hex").slice(0, 16);
   const instructions = await instructionsForPath(input.config, input.guard, input.workspace, targetPath);
-  const sourceFingerprint = createHash("sha256").update(instructions.fingerprint).update("\0").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.sha ?? "no-head").update("\0").update(providerFingerprint).update(JSON.stringify([input.workspace.id, input.config.blockedGlobs, input.config.analysisLimits, input.config.maxReadBytes])).digest("hex");
+  const sourceFingerprint = createHash("sha256").update(instructions.fingerprint).update("\0").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.sha ?? "no-head").update("\0").update(providerFingerprint).update(JSON.stringify([input.workspace.id, taskPolicyFingerprint(input.config, input.policyDocumentSha)])).digest("hex");
   const requestHash = requestFingerprint({ strategy, targetPath, targetSymbol: input.targetSymbol, changedPaths, includeTests: input.includeTests !== false, includeRecentChanges: input.includeRecentChanges !== false, maxBytes, targetTokens: input.targetTokens });
   const cacheKey = requestHash.slice(0, 24);
   if (!input.continuationToken) {
