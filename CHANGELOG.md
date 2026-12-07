@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject native Windows Bash commands over 8,000 UTF-16 code units before launch to prevent MSYS argument truncation and partial execution. Share Bash invocation arguments across synchronous commands and managed processes, including explicit WSL routing.
+
 ## 0.35.1 (2026-12-07)
 
 - Keep Bash data-first even when rich cards are enabled: ordinary MCP text and structured transcripts do not request a fresh iframe for each command. Fix v13 widget delivery when empty tool output masks a valid MCP result; retain v12 and older resource aliases. Legacy terminal cards honor compact/full, termination, truncation and replay/rejection. ChatGPT controls native activity grouping and retention; no cross-chat transcript buffer or automatic rerun.

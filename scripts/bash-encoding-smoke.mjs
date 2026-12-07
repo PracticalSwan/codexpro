@@ -5,7 +5,18 @@ import os from 'node:os';
 import path from 'node:path';
 import iconv from 'iconv-lite';
 import { PathGuard } from '../dist/guard.js';
-import { decodeBashOutput, resolveBashRuntime, runBash } from '../dist/bashOps.js';
+import { bashInvocationArgs, decodeBashOutput, resolveBashRuntime, runBash } from '../dist/bashOps.js';
+
+// Both one-shot and managed host processes use this launcher argument builder.
+const native = { runtime: 'native-bash', executable: 'bash.exe' };
+const wsl = { runtime: 'wsl', executable: 'wsl.exe' };
+const unix = { runtime: 'unix-bash', executable: '/bin/bash' };
+const atLimit = '中'.repeat(8000);
+assert.deepEqual(bashInvocationArgs(native, atLimit), ['-lc', atLimit]);
+assert.throws(() => bashInvocationArgs(native, atLimit + '中'), /8,000 UTF-16/);
+assert.throws(() => bashInvocationArgs(native, '😀'.repeat(4001)), /8,000 UTF-16/);
+assert.deepEqual(bashInvocationArgs(wsl, 'printf ok'), ['--exec', 'bash', '-lc', 'printf ok']);
+assert.deepEqual(bashInvocationArgs(unix, atLimit + '中'), ['-lc', atLimit + '中']);
 
 function mustNotDetect() {
   throw new Error('encoding detection must not run');

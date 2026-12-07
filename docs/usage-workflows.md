@@ -17,6 +17,8 @@ Instruction discovery uses the selected nonempty `AGENTS.override.md` or `AGENTS
 
 The default `auto` returns compact output after normal exit 0 and full output on failure. Request `compact` or `full` explicitly when needed; this only changes presentation. Structured results retain bounded redacted stdout/stderr and termination metadata. Inspect existing output before rerunning a command. Set a saved default with `codexpro settings set --bash-transcript auto` (or `compact`/`full`); it applies on the next launch.
 
+Native Windows Bash can truncate oversized inline commands. Keep them within 8,000 UTF-16 code units; use guarded file tools or an inspected workspace script for larger payloads.
+
 ## Long-running work and recovery
 
 | Need | Mechanism |

@@ -7,6 +7,7 @@ import { CodexProError, type PathGuard, type Workspace } from "./guard.js";
 import {
   assertBashCommandAllowed,
   assertBashSession,
+  bashInvocationArgs,
   decodeBashOutput,
   makeRestrictedBashEnv,
   resolveBashRuntime
@@ -121,10 +122,12 @@ export class WorkspaceProcessManager {
 
     const backend = resolveExecutionBackend(this.options.config);
     let hostExecutable: string | undefined;
+    let hostArgs: string[] | undefined;
     if (backend.kind === "host") {
       const runtime = resolveBashRuntime(this.options.config);
       if (!runtime.available || !runtime.executable) throw new CodexProError(runtime.error || "Bash is unavailable.");
       hostExecutable = runtime.executable;
+      hostArgs = bashInvocationArgs(runtime, command);
     }
     const receipt = await this.options.operationManager.start({ kind: "workspace_process" });
     const id = `proc_${randomUUID()}`;    let resolveClosed!: () => void;
@@ -137,7 +140,7 @@ export class WorkspaceProcessManager {
         command,
         cwdAbs: cwdResolved.absPath,
         cwdRel: relativeCwd(this.options.workspace, cwdResolved.absPath),
-        ...(backend.kind === "host" ? { hostExecutable, hostEnv: makeRestrictedBashEnv(this.options.config) } : {})
+        ...(backend.kind === "host" ? { hostExecutable, hostArgs, hostEnv: makeRestrictedBashEnv(this.options.config) } : {})
       });
     } catch (error) {
       await this.options.operationManager.fail(receipt.id, error).catch(() => {});

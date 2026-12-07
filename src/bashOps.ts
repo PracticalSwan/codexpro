@@ -384,7 +384,12 @@ export function resolveBashRuntime(config: CodexProConfig, env: NodeJS.ProcessEn
   return { available: false, executable: null, runtime: "unavailable", source: "unavailable", error: "No Bash executable was found." };
 }
 
-function bashInvocationArgs(runtime: BashRuntimeInfo, command: string): string[] {
+export function bashInvocationArgs(runtime: BashRuntimeInfo, command: string): string[] {
+  // Native-to-MSYS argv can silently truncate scripts near 8 Ki UTF-16 units.
+  // Fail before launching rather than execute a valid but incomplete prefix.
+  if (runtime.runtime === "native-bash" && command.length > 8_000) {
+    throw new CodexProError("Native Windows Bash command exceeds 8,000 UTF-16 code units. Use guarded file edits or an inspected workspace script instead. No command was started.");
+  }
   if (runtime.runtime === "wsl" && runtime.executable && /(?:^|[\\/])wsl(?:\.exe)?$/i.test(runtime.executable)) return ["--exec", "bash", "-lc", command];
   return ["-lc", command];
 }

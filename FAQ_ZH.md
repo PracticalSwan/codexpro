@@ -30,7 +30,7 @@ ChatGPT 控制工具活动的分组和保留。需要详细的已保留输出时
 
 ## Windows 使用哪种 Bash？
 
-自动模式优先使用 Git for Windows，不会自动切换到 WSL。可使用 `--bash-runtime native-bash` 或显式选择 `--bash-runtime wsl`，也可用 `--bash-executable` 和 `--git-executable` 指定程序路径。通过 `codexpro_self_test` 检查实际工具链。
+自动模式优先使用 Git for Windows，不会自动切换到 WSL。可使用 `--bash-runtime native-bash` 或显式选择 `--bash-runtime wsl`，也可用 `--bash-executable` 和 `--git-executable` 指定程序路径。通过 `codexpro_self_test` 检查实际工具链。较长的内联脚本请参阅 [Bash 命令限制](docs/usage-workflows.md#bash-transcript-selection)。
 
 ## 能否控制正在运行的 Codex 会话？
 

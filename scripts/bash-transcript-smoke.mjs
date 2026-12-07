@@ -40,6 +40,23 @@ async function test(defaultMode, testCases) {
       } else assert.match(text,/structured tool result/);
     }
     if (!defaultMode) {
+      if (process.platform === 'win32' && config.bashRuntime?.runtime === 'native-bash') {
+        // Native-to-MSYS argv can silently discard the tail of a long script.
+        // A syntactically valid truncated prefix can still exit successfully.
+        const prefix = "printf 'fixture-prefix\\n'; #";
+        const suffix = "\nprintf 'fixture-suffix\\n'";
+        const commandOfLength = length => prefix + 'x'.repeat(length - prefix.length - suffix.length) + suffix;
+        const boundary = await client.callTool({name:'bash',arguments:{command:commandOfLength(8000)}});
+        assert.notEqual(boundary.isError,true);
+        assert.equal(boundary.structuredContent.exitCode,0);
+        assert.equal(boundary.structuredContent.stdout.replace(/\r\n/g,'\n'),'fixture-prefix\nfixture-suffix\n');
+        const oversized = await client.callTool({name:'bash',arguments:{command:commandOfLength(9000)}});
+        const managed = await client.callTool({name:'start_workspace_process',arguments:{command:commandOfLength(8001)}});
+        for (const rejected of [oversized, managed]) {
+          assert.equal(rejected.isError,true,'oversized native Windows Bash must be rejected before execution');
+          assert.match(rejected.content[0].text,/8000|8,000/);
+        }
+      }
       const interrupted = await client.callTool({name:'bash',arguments:{command:"printf 'fixture-timeout'; sleep 5",timeout_ms:1000}});
       assert.notEqual(interrupted.isError,true);
       assert.equal(interrupted.structuredContent.terminationReason,'timeout');

@@ -30,7 +30,7 @@ ChatGPT controls activity grouping and retention. Request `transcript: "full"` w
 
 ## Which Bash runs on Windows?
 
-Auto prefers Git for Windows; it never silently selects WSL. Use `--bash-runtime native-bash` or explicitly opt into `--bash-runtime wsl`. `--bash-executable` and `--git-executable` override executable paths. Check `codexpro_self_test` for the actual toolchain.
+Auto prefers Git for Windows; it never silently selects WSL. Use `--bash-runtime native-bash` or explicitly opt into `--bash-runtime wsl`. `--bash-executable` and `--git-executable` override executable paths. Check `codexpro_self_test` for the actual toolchain. For long inline scripts, see [Bash command limits](docs/usage-workflows.md#bash-transcript-selection).
 
 ## Can it attach to a live Codex conversation?
 
