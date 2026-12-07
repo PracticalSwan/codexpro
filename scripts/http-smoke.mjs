@@ -8,6 +8,14 @@ import { Client } from '@modelcontextprotocol/client';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 const pkg = JSON.parse(await fs.readFile('package.json', 'utf8'));
+const { HttpRateWindow } = await import('../dist/httpRateLimit.js');
+const rateWindow = new HttpRateWindow(2, 2, 1000);
+if (rateWindow.consume('a', 0) !== 0 || rateWindow.consume('a', 0) !== 0 ||
+    rateWindow.consume('a', 0) !== 1 || rateWindow.consume('b', 0) !== 0 ||
+    rateWindow.consume('c', 0) !== 1 || rateWindow.consume('c', 1000) !== 0 ||
+    rateWindow.consume('a', 1000) !== 0) {
+  throw new Error('bounded rate window failed allowance, saturation or expiry regression');
+}
 
 async function getFreePort() {
   return new Promise((resolve, reject) => {
@@ -355,6 +363,26 @@ try {
   }
 
   if (!Number.isInteger(initialDiagnosticsJson.operator?.active_structured_jobs) || initialDiagnosticsJson.operator.active_structured_jobs < 0) throw new Error('admin diagnostics omitted active structured job count');
+  // Validate every MCP method before session lookup or body parsing.
+  for (const route of ['/mcp', '/MCP/']) {
+    for (const method of ['POST', 'GET', 'DELETE']) {
+      for (const origin of ['https://attacker.example', 'null', `${baseUrl}.attacker.example`]) {
+        const response = await fetch(`${baseUrl}${route}`, {
+          method,
+          headers: { Authorization: `Bearer ${token}`, Origin: origin }
+        });
+        if (response.status !== 403) {
+          throw new Error(`expected ${method} ${route} to reject invalid Origin ${origin}, got ${response.status}`);
+        }
+        await response.text();
+      }
+    }
+  }
+  const localOriginProbe = await fetch(`${baseUrl}/mcp`, {
+    headers: { Authorization: `Bearer ${token}`, Origin: baseUrl }
+  });
+  if (localOriginProbe.status !== 400) throw new Error(`expected trusted local Origin to reach session validation, got ${localOriginProbe.status}`);
+  await localOriginProbe.text();
   const badAdminJson = await fetch(`${baseUrl}/admin/profile?codexpro_token=${encodeURIComponent(token)}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -392,6 +420,20 @@ try {
 
   const home = await fetch(`${baseUrl}/?codexpro_token=${encodeURIComponent(token)}`);
   const homeText = await home.text();
+  const csp = home.headers.get('content-security-policy') || '';
+  const nonce = csp.match(/script-src 'nonce-([^']+)'/)?.[1];
+  if (!nonce || !csp.includes(`style-src 'nonce-${nonce}'`) ||
+      !csp.includes("default-src 'none'") || !csp.includes("frame-ancestors 'none'") ||
+      csp.includes("'unsafe-inline'") || !homeText.includes(`<script nonce="${nonce}">`) ||
+      !homeText.includes(`<style nonce="${nonce}">`)) {
+    throw new Error('onboarding CSP did not protect both inline script and style');
+  }
+  const setupCsp = await fetch(`${baseUrl}/setup`, {headers:{Authorization:`Bearer ${token}`}});
+  if (setupCsp.status !== 200 || !setupCsp.headers.get('content-security-policy') ||
+      setupCsp.headers.get('content-security-policy') === csp) {
+    throw new Error('setup CSP nonce was missing or reused');
+  }
+  await setupCsp.text();
   if (home.status !== 200 || !home.headers.get('content-type')?.includes('text/html')) {
     throw new Error(`expected authenticated onboarding page to return HTML 200, got ${home.status}`);
   }
@@ -470,6 +512,18 @@ try {
   if (crossOriginProfile.status !== 403 || crossOriginJson.error?.code !== 'origin_denied') {
     throw new Error(`cross-origin admin POST was not rejected: ${crossOriginProfile.status} ${JSON.stringify(crossOriginJson)}`);
   }
+
+  // A form-compatible content type must not be treated as an empty profile patch.
+  const nonJsonProfile = await fetch(`${baseUrl}/admin/profile`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'content-type': 'text/plain', origin: baseUrl },
+    body: '{}'
+  });
+  if (nonJsonProfile.status !== 415) throw new Error(`admin accepted a non-JSON profile request: ${nonJsonProfile.status}`);
+  const profileAfterNonJson = await fetch(`${baseUrl}/admin/profile`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if ((await profileAfterNonJson.json()).exists !== false) throw new Error('non-JSON request created a profile');
 
   const sameOriginProbe = await fetch(`${baseUrl}/admin/profile?codexpro_token=${encodeURIComponent(token)}`, {
     method: 'POST',
@@ -917,6 +971,57 @@ try {
   await waitForExit(child).catch(() => {});
 }
 
+// A separate, owned fixture exercises explicit browser Origins and header-only MCP.
+const { createScratch, removeScratch } = await import('../dist/scratchSafety.js');
+const headerScratch = await createScratch();
+let headerChild;
+try {
+  const headerPort = await getFreePort();
+  headerChild = spawn(process.execPath, ['dist/http.js'], {
+    cwd: path.resolve('.'),
+    env: {
+      ...process.env,
+      CODEXPRO_ROOT: headerScratch.root,
+      CODEXPRO_ALLOWED_ROOTS: headerScratch.root,
+      CODEXPRO_HOME: headerScratch.root,
+      CODEXPRO_HOST: '127.0.0.1',
+      CODEXPRO_PORT: String(headerPort),
+      CODEXPRO_HTTP_TOKEN: token,
+      CODEXPRO_MCP_ALLOW_QUERY_TOKEN: '0',
+      CODEXPRO_MCP_ALLOWED_ORIGINS: 'https://trusted.example'
+    },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  await waitForListening(headerChild);
+  const headerBase = `http://127.0.0.1:${headerPort}`;
+  for (const method of ['POST', 'GET', 'DELETE']) {
+    for (const [route, name] of [['/mcp', 'codexpro_token'], ['/MCP/', 'token']]) {
+      const query = new URLSearchParams([[name, token]]);
+      const response = await fetch(`${headerBase}${route}?${query}`, { method });
+      if (response.status !== 401) throw new Error(`expected header-only rejection for ${method} ${route}, got ${response.status}`);
+    }
+  }
+  for (const origin of ['https://trusted.example', 'https://untrusted.example']) {
+    const response = await fetch(`${headerBase}/mcp`, {
+      headers: { Origin: origin, Authorization: `Bearer ${token}` }
+    });
+    const expected = origin === 'https://trusted.example' ? 400 : 403;
+    if (response.status !== expected) throw new Error(`unexpected Origin decision: ${response.status}`);
+  }
+  const headerTools = await listTools(`${headerBase}/mcp`, token);
+  if (!headerTools.some(tool => tool.name === 'server_config')) throw new Error('header-only MCP discovery failed');
+  const statusQuery = new URLSearchParams([['token', token]]);
+  const statusResponse = await fetch(`${headerBase}/healthz?${statusQuery}`);
+  if (!statusResponse.ok) throw new Error('local status query authentication regressed');
+} finally {
+  if (headerChild && headerChild.exitCode === null && headerChild.signalCode === null) {
+    const exited = waitForExit(headerChild);
+    headerChild.kill('SIGTERM');
+    await exited;
+  }
+  await removeScratch(headerScratch);
+}
+
 const disabledRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-http-disabled-tools-'));
 const disabledPort = await getFreePort();
 const disabledToken = 'codexpro-http-disabled-token';
@@ -1012,6 +1117,18 @@ const cliChild = spawn(process.execPath, [
 });
 try {
   await waitForHealthJson(`http://127.0.0.1:${cliPort}/healthz`);
+  // Tokenless mode must not trust a browser-supplied rebinding Host.
+  const { request } = await import('node:http');
+  for (const route of ['/healthz', '/mcp', '/admin/profile']) {
+    const status = await new Promise((resolve, reject) => {
+      const req = request(`http://127.0.0.1:${cliPort}${route}`, {
+        headers: { Host: 'untrusted.example' }
+      }, res => { res.resume(); resolve(res.statusCode); });
+      req.on('error', reject);
+      req.end();
+    });
+    if (status !== 403) throw new Error(`tokenless HTTP accepted an untrusted Host at ${route}: ${status}`);
+  }
   const expectedCliCodexDir = await fs.realpath(path.join(cliRoot, '.codex'));
   await withClient(`http://127.0.0.1:${cliPort}/mcp`, async (client) => {
     const config = await callTool(client, 'server_config');

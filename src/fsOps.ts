@@ -49,7 +49,7 @@ function normalizeLockKey(absPath: string): string {
   return process.platform === "win32" ? normalized.toLowerCase() : normalized;
 }
 
-async function canonicalWriteKey(absPath: string): Promise<string> {
+export async function canonicalWriteKey(absPath: string): Promise<string> {
   try { return normalizeLockKey(await fsp.realpath(absPath)); } catch {}
   let current = path.dirname(absPath);
   const suffix = [path.basename(absPath)];

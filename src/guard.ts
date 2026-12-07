@@ -41,7 +41,13 @@ export class CodexProError extends Error {
 
 export function isSubpath(child: string, parent: string): boolean {
   const relative = path.relative(parent, child);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
+// Windows device names, streams and trailing-dot/space aliases are not ordinary file paths.
+export function unsafeWindowsPathComponent(name: string): boolean {
+  return /[<>:"|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) ||
+    /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name);
 }
 
 export function normalizeRelPath(relPath: string): string {
@@ -196,8 +202,12 @@ export class PathGuard {
     const expanded = expandHome(inputPath || ".");
     const candidate = path.isAbsolute(expanded) ? expanded : path.join(workspace.root, expanded);
     let absPath = path.resolve(candidate);
-    const realTarget = maybeRealpath(absPath);
     let relPath = displayPath(absPath, workspace.root);
+    if (process.platform === "win32" && relPath.split("/").some(segment =>
+      segment !== "." && segment !== ".." && unsafeWindowsPathComponent(segment))) {
+      throw new CodexProError(`Path is blocked by safety rules (unsafe Windows path component or alias): ${inputPath}`);
+    }
+    const realTarget = maybeRealpath(absPath);
 
     if (!isSubpath(absPath, workspace.root)) {
       if (realTarget && isSubpath(realTarget, workspace.root)) {
@@ -228,15 +238,20 @@ export class PathGuard {
 
     if (options.forWrite) {
       try {
-        if (fs.lstatSync(absPath).isSymbolicLink()) {
+        const info = fs.lstatSync(absPath);
+        if (info.isSymbolicLink()) {
           throw new CodexProError(`Refusing to write through a symlink: ${inputPath}`);
         }
+        if (info.isFile() && info.nlink > 1) {
+          throw new CodexProError(`Refusing to write through a hardlink alias: ${inputPath}`);
+        }
       } catch (error) {
-        if (error instanceof CodexProError) throw error;
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
       const parent = closestExistingParent(path.dirname(absPath));
       const realParent = maybeRealpath(parent);
-      if (realParent && !isSubpath(realParent, workspace.root)) {
+      if (!realParent) throw new CodexProError(`Unable to verify write parent: ${inputPath}`);
+      if (!isSubpath(realParent, workspace.root)) {
         throw new CodexProError(`Write path resolves through a parent outside the workspace: ${inputPath}`);
       }
       if (realParent) {

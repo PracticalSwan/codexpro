@@ -47,6 +47,19 @@ try {
   assert.equal((await runAutoUpdate({...opts,deps:noUpdate})).state,'current');
   let busyChecks=0;const lateBusy={...deps,busy:()=>++busyChecks===3};
   assert.equal((await runAutoUpdate({...opts,deps:lateBusy})).state,'deferred');assert.equal(installs,0);
+  // Same source revision can have a changed package version or build channel.
+  // Revalidate every identity field both after download and before installation.
+  for (const changedAt of [2,3]) {
+    for (const change of [{version:'0.37.0'},{channel:'release'},{packageName:'other-package'}]) {
+      let identityChecks=0;
+      const changed={...deps,identity:()=>{
+        const current=deps.identity();
+        return ++identityChecks>=changedAt?{...current,...change}:current;
+      }};
+      assert.equal((await runAutoUpdate({...opts,deps:changed})).state,'deferred');
+      assert.equal(installs,0);
+    }
+  }
   const failing={...deps,install:()=>{throw Error('npm failed');}};
   assert.equal((await runAutoUpdate({...opts,deps:failing})).state,'failed');
   assert.equal((await runAutoUpdate(opts)).state,'locked');

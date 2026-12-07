@@ -38,6 +38,10 @@ The placeholders are illustrative; use the actual launcher output privately. The
 
 If the personal custom-plugin UI does not support headers, the private query-token URL works with the client's None authentication selection because the server itself validates the query token. This is not an unauthenticated endpoint. Query tokens can leak through browser history, logs, screenshots or clipboard; use headers when possible and rotate if exposed. Do not use this compatibility mechanism for shared production access.
 
+Set `CODEXPRO_MCP_ALLOW_QUERY_TOKEN=0` in the server environment when your MCP client supports bearer headers. The default is `1` (compatibility); only `0` or `1` is accepted. This disables both MCP query-token aliases, not the local setup/status/admin URL flow. Reconnect using the bearer header after the next server start.
+
+MCP requests carrying an Origin header must match an exact allowed HTTP(S) origin. Local HTTP origins (`localhost`, `127.0.0.1`, `[::1]`) on the configured listener port are allowed automatically. For other trusted browser clients, set `CODEXPRO_MCP_ALLOWED_ORIGINS` to comma-separated canonical origins, such as `https://trusted.example`, without paths, credentials, wildcards, queries or fragments. Non-browser clients that omit Origin retain the normal authentication flow.
+
 Keep provider credentials separate from the MCP bearer token. `--token-file` supplies the MCP token; a Cloudflare tunnel token or ngrok agent credential only authorizes that provider's connection. See [Security](SECURITY.md).
 
 ## ngrok

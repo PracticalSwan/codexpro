@@ -17,7 +17,7 @@ Supported platforms are Windows, Linux and macOS (Intel or Apple Silicon). Use a
 Install the stable GitHub Release package:
 
 ```bash
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.2/codexpro-full-0.35.2.tgz
+npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.3/codexpro-full-0.35.3.tgz
 codexpro --version
 ```
 

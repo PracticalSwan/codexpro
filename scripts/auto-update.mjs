@@ -139,6 +139,10 @@ function installedIdentity(packageRoot) {
   return {packageName:manifest.name,version:manifest.version,channel:meta.channel,revision:meta.revision};
 }
 
+function sameBuildIdentity(a,b) {
+  return a.packageName===b.packageName && a.version===b.version && a.channel===b.channel && a.revision===b.revision;
+}
+
 function removeOwnedFile(file,identity) {
   const current=fs.lstatSync(file);
   if (!current.isFile() || current.isSymbolicLink() || current.dev!==identity.dev || current.ino!==identity.ino) throw Error('Update cleanup identity changed; retained evidence.');
@@ -173,7 +177,7 @@ export async function runAutoUpdate({packageRoot,userHome,enabled,deps={}}) {
         const [bytes,sidecar]=await Promise.all([io.read(release.url,32*1024*1024,20000),io.read(release.checksumUrl,4096,10000)]);
         const verifiedSha=verifyReleaseBytes(release,bytes,sidecar);
         // Recheck after downloading; never replace an installation with an active or uncertain runtime.
-        if(io.busy() || io.identity().revision!==current.revision || !autoUpdateEnabled(userHome)) outcome={state:'deferred'};
+        if(io.busy() || !sameBuildIdentity(io.identity(),current) || !autoUpdateEnabled(userHome)) outcome={state:'deferred'};
         else {
           scratch=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'codexpro-auto-update-'));
           scratchIdentity=fs.lstatSync(scratch);
@@ -181,7 +185,7 @@ export async function runAutoUpdate({packageRoot,userHome,enabled,deps={}}) {
           const fd=fs.openSync(archive,'wx',0o600);
           try {archiveIdentity=fs.fstatSync(fd);fs.writeFileSync(fd,bytes);}finally{fs.closeSync(fd);}
           // Revalidate immediately before invoking npm and refuse changed preference or ownership.
-          if (io.busy() || !samePath(path.dirname(packageRoot),io.globalRoot()) || io.identity().revision!==current.revision || !autoUpdateEnabled(userHome)) {
+          if (io.busy() || !samePath(path.dirname(packageRoot),io.globalRoot()) || !sameBuildIdentity(io.identity(),current) || !autoUpdateEnabled(userHome)) {
             outcome={state:'deferred'};
           } else {
             // Check the file identity and bytes again immediately before package replacement.

@@ -25,13 +25,13 @@ async function inspect(absolute: string): Promise<Identity> {
 async function assertIdentity(absolute: string, expected: Identity) {
   if (!same(await inspect(absolute), expected)) fail("filesystem identity changed");
 }
-async function assertReceipt(receipt: ScratchReceipt) {
+export async function assertReceipt(receipt: ScratchReceipt) {
   if (!path.isAbsolute(receipt.root) || !equalPath(path.dirname(receipt.root), receipt.parent) || !path.basename(receipt.root).startsWith("codexpro-scratch-")) fail("invalid scratch containment");
   await assertIdentity(receipt.parent, receipt.parentIdentity);
   await assertIdentity(receipt.root, receipt.identity);
 }
-export async function createScratch(): Promise<ScratchReceipt> {
-  const parent = await fs.realpath(os.tmpdir());
+export async function createScratch(parentPath = os.tmpdir()): Promise<ScratchReceipt> {
+  const parent = await fs.realpath(parentPath);
   const parentIdentity = await inspect(parent);
   if (!parentIdentity.directory) fail("temporary parent is not a directory");
   const root = await fs.mkdtemp(path.join(parent, "codexpro-scratch-"));

@@ -152,6 +152,51 @@ const reverted = await revertOperation(revertApplied.id);
 assert(reverted.state === 'completed' && reverted.kind === 'revert', 'revert did not produce a completed receipt');
 assert(await fs.readFile(path.join(root, 'a.txt'), 'utf8') === 'revert-base\n', 'revert did not restore prior file text');
 
+// A redirected parent with matching bytes is not the target that was applied.
+const redirectParent = path.join(root, 'revert-parent');
+const savedParent = path.join(root, 'revert-parent-original');
+const otherParent = path.join(root, 'revert-parent-other');
+await fs.mkdir(redirectParent);
+await fs.mkdir(otherParent);
+await fs.writeFile(path.join(redirectParent, 'same.txt'), 'original\n');
+await fs.writeFile(path.join(otherParent, 'same.txt'), 'applied\n');
+const redirectPrepared = await prepareChangeSet({
+  operationManager: manager, config, guard, workspace,
+  changes: [{ path: 'revert-parent/same.txt', content: 'applied\n', expectedSha256: sha256('original\n') }]
+});
+const redirectApplied = await applyChangeSet(redirectPrepared.id);
+await fs.rename(redirectParent, savedParent);
+let redirectLinked = false;
+try {
+  await fs.symlink(otherParent, redirectParent, process.platform === 'win32' ? 'junction' : 'dir');
+  redirectLinked = true;
+  await rejects(() => revertOperation(redirectApplied.id), /stale|changed|identity|target|symlink/i, 'revert through redirected parent');
+  assert(await fs.readFile(path.join(otherParent, 'same.txt'), 'utf8') === 'applied\n', 'revert modified a different file with matching bytes');
+} finally {
+  if (redirectLinked) {
+    assert((await fs.lstat(redirectParent)).isSymbolicLink(), 'redirect fixture identity changed');
+    await fs.unlink(redirectParent);
+  }
+  await fs.rename(savedParent, redirectParent);
+}
+assert(await fs.readFile(path.join(redirectParent, 'same.txt'), 'utf8') === 'applied\n', 'revert unexpectedly modified original target');
+
+// Reject aliases of one canonical destination rather than preparing conflicting edits.
+const duplicateAlias = path.join(root, 'duplicate-alias');
+await fs.symlink(redirectParent, duplicateAlias, process.platform === 'win32' ? 'junction' : 'dir');
+try {
+  await rejects(() => prepareChangeSet({
+    operationManager: manager, config, guard, workspace,
+    changes: [
+      { path: 'revert-parent/same.txt', content: 'one\n', expectedSha256: sha256('applied\n') },
+      { path: 'duplicate-alias/same.txt', content: 'two\n', expectedSha256: sha256('applied\n') }
+    ]
+  }), /duplicate|alias|symlink/i, 'duplicate canonical target');
+} finally {
+  assert((await fs.lstat(duplicateAlias)).isSymbolicLink(), 'duplicate alias fixture identity changed');
+  await fs.unlink(duplicateAlias);
+}
+
 const sourceMarker = 'UNIQUE_SOURCE_CONTENT_MUST_NOT_PERSIST_93842';
 await fs.writeFile(path.join(root, 'c.txt'), 'c-before\n');
 const privacyPrepared = await prepareChangeSet({

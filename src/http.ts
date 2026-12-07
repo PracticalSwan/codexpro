@@ -24,6 +24,7 @@ import { redactSensitiveText, redactStructured } from "./redact.js";
 import { createCodexProServer, registeredToolNames, toolNamesForMode } from "./server.js";
 import { CodexProRuntimeState } from "./runtimeState.js";
 import { TelemetryRegistry } from "./telemetry.js";
+import { HttpRateWindow } from "./httpRateLimit.js";
 import { ActivityStore } from "./activity/store.js";
 import { ActivityRegistry } from "./activity/registry.js";
 import { JobStore } from "./jobs/store.js";
@@ -609,7 +610,7 @@ For trusted local-only testing, set CODEXPRO_ALLOW_NO_HTTP_TOKEN=1.
 Most users should run: codexpro start`);
 }
 
-function onboardingPage(config: CodexProConfig): string {
+function onboardingPage(config: CodexProConfig, nonce: string): string {
   const localMcp = `http://${config.host}:${config.port}/mcp`;
   const localMcpDisplay = config.authToken ? `${localMcp}?codexpro_token=<redacted>` : localMcp;
   const allowedRoots = config.allowedRoots.map((root) => `<li>${escapeHtml(root)}</li>`).join("");
@@ -655,7 +656,7 @@ function onboardingPage(config: CodexProConfig): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/favicon.ico">
   <title>CodexPro Local Control - ChatGPT Workspace Agent</title>
-  <style>
+  <style nonce="${nonce}">
     /* Hallmark Ã‚Â· pre-emit critique: P5 H5 E5 S5 R5 V5 */
     /* Hallmark Ã‚Â· macrostructure: Workbench Ã‚Â· genre: modern-minimal Ã‚Â· theme: CC Switch-inspired light manager Ã‚Â· tone: technical admin Ã‚Â· nav: section switcher Ã‚Â· footer: Ft2 Ã‚Â· contrast: pass (40-41) Ã‚Â· mobile: pass (34, 49, 50-57) */
     :root {
@@ -1674,7 +1675,7 @@ function onboardingPage(config: CodexProConfig): string {
     </details>
     <footer class="foot">Token-protected local control for this workspace. Public sharing happens only through your chosen tunnel. <a href="${githubUrl}" target="_blank" rel="noreferrer"><u>GitHub</u></a> · <a href="${releasesUrl}" target="_blank" rel="noreferrer"><u>Releases</u></a></footer>
   </main>
-  <script>
+  <script nonce="${nonce}">
     const initialUrl = new URL(window.location.href);
     const connectorToken = initialUrl.searchParams.get("codexpro_token") || initialUrl.searchParams.get("token") || "";
     if (connectorToken) {
@@ -1964,8 +1965,27 @@ async function main(): Promise<void> {
   const telemetry = new TelemetryRegistry({ maxEvents: 128 });
   let latestRegisteredTools: string[] = [];
   const logRequests = process.env.CODEXPRO_LOG_REQUESTS === "1";
-  const authFailureWindow = new Map<string, { count: number; resetAt: number }>();
-  const authFailureLimit = 10;
+  const authFailureWindow = new HttpRateWindow(10);
+  // Browser Origins must be explicitly trusted, not derived from request Host or
+  // forwarded headers. Non-browser MCP clients and tunnel clients can omit Origin.
+  const localHttpOrigins = new Set(
+    ["localhost", "127.0.0.1", "[::1]"].map(host => new URL(`http://${host}:${config.port}`).origin)
+  );
+  const allowedMcpOrigins = new Set(localHttpOrigins);
+  const queryTokenOption = process.env.CODEXPRO_MCP_ALLOW_QUERY_TOKEN ?? "1";
+  if (queryTokenOption !== "0" && queryTokenOption !== "1") {
+    throw new Error("CODEXPRO_MCP_ALLOW_QUERY_TOKEN must be 0 or 1.");
+  }
+  const allowMcpQueryToken = queryTokenOption === "1";
+  for (const entry of (process.env.CODEXPRO_MCP_ALLOWED_ORIGINS ?? "").split(",")) {
+    const origin = entry.trim();
+    if (!origin) continue;
+    const parsed = new URL(origin);
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.origin !== origin) {
+      throw new Error("CODEXPRO_MCP_ALLOWED_ORIGINS must contain exact HTTP(S) origins without paths, credentials, queries or fragments.");
+    }
+    allowedMcpOrigins.add(origin);
+  }
 
   function tokenMatches(value: unknown): boolean {
     if (!config.authToken || typeof value !== "string") return false;
@@ -1974,19 +1994,12 @@ async function main(): Promise<void> {
     return expected.length === actual.length && timingSafeEqual(expected, actual);
   }
 
-  const adminRateWindow = new Map<string, { count: number; resetAt: number }>();
+  const adminRateWindow = new HttpRateWindow(30);
 
   function adminRateLimit(req: Request, res: Response, next: NextFunction): void {
-    const now = Date.now();
-    const key = req.ip || req.socket.remoteAddress || "local";
-    const current = adminRateWindow.get(key);
-    if (!current || current.resetAt <= now) {
-      adminRateWindow.set(key, { count: 1, resetAt: now + 60_000 });
-      next();
-      return;
-    }
-    current.count += 1;
-    if (current.count > 30) {
+    const retryAfter = adminRateWindow.consume(req.ip || req.socket.remoteAddress || "local");
+    if (retryAfter) {
+      res.setHeader("Retry-After", String(retryAfter));
       jsonError(res, 429, "rate_limited", "Too many profile save attempts. Try again in a minute.");
       return;
     }
@@ -2008,14 +2021,16 @@ async function main(): Promise<void> {
   // forge a JSON body through a simple form post, so those cannot reach the JSON parser.
   function sameOriginAdminRequest(req: Request, res: Response, next: NextFunction): void {
     const origin = req.headers.origin;
-    if (!origin) {
+    if (origin === undefined) {
       next();
       return;
     }
     const host = req.get("host");
     let originHost: string;
     try {
-      originHost = new URL(origin).host;
+      const parsed = new URL(origin);
+      if (!["http:", "https:"].includes(parsed.protocol) || parsed.origin !== origin) throw new Error("Invalid Origin");
+      originHost = parsed.host;
     } catch {
       jsonError(res, 403, "origin_denied", "Cross-origin admin requests are not allowed.");
       return;
@@ -2065,8 +2080,30 @@ async function main(): Promise<void> {
     res.setHeader("X-Frame-Options", "DENY");
     next();
   });
+  app.use("/mcp", (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin !== undefined && !allowedMcpOrigins.has(origin)) {
+      res.status(403).json({
+        jsonrpc: "2.0",
+        error: { code: -32000, message: "Forbidden: untrusted Origin" }
+      });
+      return;
+    }
+    next();
+  });
+
   app.use((req, res, next) => {
     if (!config.authToken) {
+      // Tokenless mode is restricted to local listeners; reject DNS-rebinding
+      // Host values even when a non-CORS browser request omits Origin.
+      const host = req.get("host");
+      const canonicalHost = host?.toLowerCase();
+      const localHost = canonicalHost && (localHttpOrigins.has(`http://${canonicalHost}`) ||
+        (config.port === 80 && canonicalHost.endsWith(":80") && localHttpOrigins.has(`http://${canonicalHost.slice(0, -3)}`)));
+      if (!localHost) {
+        res.status(403).send("Forbidden: untrusted Host");
+        return;
+      }
       next();
       return;
     }
@@ -2076,7 +2113,10 @@ async function main(): Promise<void> {
       : typeof req.query.token === "string"
         ? req.query.token
         : undefined;
-    if (tokenMatches(bearer) || tokenMatches(queryToken)) {
+    // The local setup/status browser flow still uses query authentication.
+    // Header-only mode applies to the MCP endpoint (including Express route aliases).
+    const mcpRequest = /^\/mcp\/?$/i.test(req.path);
+    if (tokenMatches(bearer) || ((!mcpRequest || allowMcpQueryToken) && tokenMatches(queryToken))) {
       next();
       return;
     }
@@ -2086,22 +2126,9 @@ async function main(): Promise<void> {
       stage: "backend", status: "degraded", backend: "http", event: "auth_failure",
       ...(authRequestId ? { entityId: authRequestId } : {})
     });
-    const now = Date.now();
-    const key = req.ip || req.socket.remoteAddress || "local";
-    const current = authFailureWindow.get(key);
-    if (!current || current.resetAt <= now) {
-      authFailureWindow.set(key, { count: 1, resetAt: now + 60_000 });
-      res.status(401).send("Unauthorized");
-      return;
-    }
-    current.count += 1;
-    if (authFailureWindow.size > 4096) {
-      for (const [candidate, record] of authFailureWindow) {
-        if (record.resetAt <= now) authFailureWindow.delete(candidate);
-      }
-    }
-    if (current.count > authFailureLimit) {
-      res.setHeader("Retry-After", String(Math.max(1, Math.ceil((current.resetAt - now) / 1000))));
+    const retryAfter = authFailureWindow.consume(req.ip || req.socket.remoteAddress || "local");
+    if (retryAfter) {
+      res.setHeader("Retry-After", String(retryAfter));
       res.status(429).send("Too Many Authentication Attempts");
       return;
     }
@@ -2192,13 +2219,13 @@ async function main(): Promise<void> {
   const pruneTimer = setInterval(pruneTransports, Math.min(config.httpSessionTtlMs, 60_000));
   pruneTimer.unref();
 
-  app.get("/", (_req, res) => {
-    res.type("html").send(onboardingPage(config));
-  });
-
-  app.get("/setup", (_req, res) => {
-    res.type("html").send(onboardingPage(config));
-  });
+  function serveOnboarding(_req: Request, res: Response): void {
+    const nonce = randomUUID();
+    res.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'`);
+    res.type("html").send(onboardingPage(config, nonce));
+  }
+  app.get("/", serveOnboarding);
+  app.get("/setup", serveOnboarding);
 
   app.get("/healthz", (_req, res) => {
     res.json({
@@ -2242,7 +2269,11 @@ async function main(): Promise<void> {
   });
 
   app.post("/admin/profile", sameOriginAdminRequest, adminRateLimit, adminBodyLimit, express.json({ limit: "32kb" }), (req, res) => {
-    const parsed = AdminProfilePatch.safeParse(req.body ?? {});
+    if (!req.is("application/json")) {
+      jsonError(res, 415, "unsupported_media_type", "Profile settings require application/json.");
+      return;
+    }
+    const parsed = AdminProfilePatch.safeParse(req.body);
     if (!parsed.success) {
       jsonError(res, 400, "invalid_profile", "Invalid profile settings.", parsed.error.flatten());
       return;

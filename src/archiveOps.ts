@@ -1,13 +1,12 @@
 import fsp from "node:fs/promises";
 import fs from "node:fs";
 import path from "node:path";
-import os from "node:os";
-import { randomBytes } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import type { CodexProConfig } from "./config.js";
 import type { Workspace } from "./guard.js";
-import { CodexProError, PathGuard } from "./guard.js";
-import { withFileWriteLocks } from "./fsOps.js";
+import { CodexProError, PathGuard, unsafeWindowsPathComponent } from "./guard.js";
+import { canonicalWriteKey, withFileWriteLocks } from "./fsOps.js";
+import { assertReceipt, createScratch, removeScratch } from "./scratchSafety.js";
 
 export interface ArchiveEntry { name:string; compressedBytes:number; expandedBytes:number; method:number; directory:boolean; localOffset:number; flags:number; externalAttributes:number; }
 export interface ArchiveManifest { path:string; format:"zip"; entries:ArchiveEntry[]; compressedBytes:number; expandedBytes:number; }
@@ -16,7 +15,7 @@ function unsafeName(raw:string):boolean{
   const name=raw.replaceAll("\\","/");
   if(!name||name.includes("\0")||name.startsWith("/")||/^[A-Za-z]:/.test(name)) return true;
   const parts=name.split("/").filter(Boolean);
-  if(parts.some(part=>part===".."||part==="."||part.includes(":"))) return true;
+  if(parts.some(part=>part===".."||part==="."||part.includes(":")||(process.platform==="win32"&&unsafeWindowsPathComponent(part)))) return true;
   const normalized=path.posix.normalize(name);
   return normalized===".."||normalized.startsWith("../")||path.posix.isAbsolute(normalized);
 }
@@ -68,22 +67,26 @@ export async function extractArchive(config:CodexProConfig,guard:PathGuard,works
   const {buffer,entries}=await readArchive(config,guard,workspace,options.archivePath);
   const destination=guard.resolve(workspace,options.destination,{forWrite:true});
   for(const entry of entries) guard.resolve(workspace,path.posix.join(destination.relPath,entry.name),{forWrite:true});
+  const canonicalDestination=await canonicalWriteKey(destination.absPath);
   return withFileWriteLocks([destination.absPath], async()=>{
     if(fs.existsSync(destination.absPath)) throw new CodexProError(`Archive destination already exists: ${destination.relPath}`);
     const parent=path.dirname(destination.absPath);
     let parentStat; try{parentStat=await fsp.stat(parent);}catch{throw new CodexProError("Archive destination parent must already exist for transactional extraction.");}
     if(!parentStat.isDirectory()) throw new CodexProError("Archive destination parent is not a directory.");
-    const temp=path.join(parent,`.codexpro-archive-${process.pid}-${randomBytes(8).toString("hex")}`);
-    await fsp.mkdir(temp,{recursive:false}); let renamed=false;
+    const scratch=await createScratch(parent);
+    let renamed=false;
     try{
       for(const entry of entries){
-        const target=path.join(temp,...entry.name.split("/").filter(Boolean));
+        const target=path.join(scratch.root,...entry.name.split("/").filter(Boolean));
         if(entry.directory){await fsp.mkdir(target,{recursive:true});continue;}
         await fsp.mkdir(path.dirname(target),{recursive:true});
         await fsp.writeFile(target,extractZipEntry(buffer,entry,config),{flag:"wx"});
       }
-      await fsp.rename(temp,destination.absPath); renamed=true;
+      await assertReceipt(scratch);
+      const checked=guard.resolve(workspace,options.destination,{forWrite:true});
+      if(await canonicalWriteKey(checked.absPath)!==canonicalDestination||fs.existsSync(checked.absPath)) throw new CodexProError(`Archive destination changed during extraction: ${destination.relPath}`);
+      await fsp.rename(scratch.root,checked.absPath); renamed=true;
       return {path:destination.relPath,entries:entries.length,expandedBytes:entries.reduce((n,e)=>n+e.expandedBytes,0)};
-    }finally{if(!renamed)await fsp.rm(temp,{recursive:true,force:true}).catch(()=>undefined);}
+    }finally{if(!renamed)await removeScratch(scratch);}
   });
 }

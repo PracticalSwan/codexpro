@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.35.3 (2026-12-07)
+
+- Bound authentication and profile-save rate-limit storage, reject non-JSON profile updates, validate admin Origins, and protect local control pages with per-response CSP nonces.
+- Recheck canonical target and file identity during change-set apply and rollback, reject duplicate canonical targets and guarded hardlink writes, and block unsafe Windows path components.
+- Use ownership-validated archive staging and cleanup; reject ambiguous Windows archive names and recheck destination before publication.
+
+- Reject untrusted MCP Origin headers before authentication or session processing; allow explicit trusted browser origins. Add opt-in header-only MCP authentication while preserving legacy query-token clients and local status authentication.
+- Reject untrusted Host values in explicitly tokenless local HTTP mode, including requests that omit Origin.
+- Defer startup auto-update when any installed build identity field changes during download or before package replacement, even when the source revision is unchanged.
+- Pin GitHub Actions to verified commit SHAs, disable checkout credential persistence, and separate read-only release verification from checksum-checked artifact attestation and publication.
+
 ## 0.35.2 (2026-12-07)
 
 - Clarify regex search support: ripgrep syntax with ripgrep, JavaScript regex syntax with the Node fallback.

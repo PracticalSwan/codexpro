@@ -1,16 +1,25 @@
-import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { CodexProError } from "../guard.js";
 import { introducedSecretFindings } from "../redact.js";
-import { sha256, withFileWriteLocks, writeTextFile } from "../fsOps.js";
+import { canonicalWriteKey, sha256, withFileWriteLocks, writeTextFile } from "../fsOps.js";
+import type { BigIntStats } from "node:fs";
 import { ResourceBudget } from "./budget.js";
 import type { ChangeSetRequest, PreparedChangeSet, OperationReceipt } from "./types.js";
+
+type FileIdentity = Pick<BigIntStats, "dev" | "ino" | "birthtimeNs">;
+
+function sameIdentity(a: FileIdentity | undefined, b: FileIdentity | undefined): boolean {
+  return !!a && !!b && a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs;
+}
 
 interface InternalChange {
   path: string;
   absPath: string;
+  canonicalPath: string;
+  beforeIdentity?: FileIdentity;
+  appliedIdentity?: FileIdentity;
   content: string;
   beforeExists: boolean;
   beforeText: string;
@@ -58,47 +67,67 @@ async function readBefore(request: ChangeSetRequest, filePath: string): Promise<
   exists: boolean;
   text: string;
   sha?: string;
+  identity?: FileIdentity;
 }> {
   const resolved = request.guard.resolve(request.workspace, filePath, { forWrite: true });
   try {
     await request.guard.assertTextFile(resolved.absPath, Math.max(request.config.maxReadBytes, request.config.maxWriteBytes));
+    const info = await fsp.lstat(resolved.absPath, { bigint: true });
+    if (!info.isFile() || info.nlink !== 1n) throw new CodexProError(`Unsafe change set target: ${resolved.relPath}`);
     const text = await fsp.readFile(resolved.absPath, "utf8");
-    return { absPath: resolved.absPath, relPath: resolved.relPath, exists: true, text, sha: sha256(text) };
+    const after = await fsp.lstat(resolved.absPath, { bigint: true });
+    if (!sameIdentity(info, after) || !after.isFile() || after.nlink !== 1n) throw new CodexProError(`Change set target identity changed: ${resolved.relPath}`);
+    return { absPath: resolved.absPath, relPath: resolved.relPath, exists: true, text, sha: sha256(text), identity: info };
   } catch (error) {
-    if (fs.existsSync(resolved.absPath)) throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     return { absPath: resolved.absPath, relPath: resolved.relPath, exists: false, text: "" };
   }
 }
 
-async function currentState(change: InternalChange): Promise<{ exists: boolean; text: string; sha?: string }> {
+async function currentState(request: ChangeSetRequest, change: InternalChange): Promise<{ exists: boolean; text: string; sha?: string; identity?: FileIdentity }> {
+  const resolved = request.guard.resolve(request.workspace, change.path, { forWrite: true });
+  if (await canonicalWriteKey(resolved.absPath) !== change.canonicalPath) {
+    throw new CodexProError(`Change set target identity changed: ${change.path}`);
+  }
   try {
-    const text = await fsp.readFile(change.absPath, "utf8");
-    return { exists: true, text, sha: sha256(text) };
+    const info = await fsp.lstat(resolved.absPath, { bigint: true });
+    if (!info.isFile() || info.nlink !== 1n || info.size > BigInt(Math.max(request.config.maxReadBytes, request.config.maxWriteBytes))) {
+      throw new CodexProError(`Unsafe change set target: ${change.path}`);
+    }
+    const text = await fsp.readFile(resolved.absPath, "utf8");
+    const after = await fsp.lstat(resolved.absPath, { bigint: true });
+    if (!sameIdentity(info, after) || !after.isFile() || after.nlink !== 1n) {
+      throw new CodexProError(`Change set target identity changed: ${change.path}`);
+    }
+    return { exists: true, text, sha: sha256(text), identity: info };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { exists: false, text: "" };
     throw error;
   }
 }
 
-function assertMatchesBefore(change: InternalChange, current: { exists: boolean; sha?: string }): void {
+function assertMatchesBefore(change: InternalChange, current: { exists: boolean; sha?: string; identity?: FileIdentity }): void {
   if (change.beforeExists !== current.exists) throw new CodexProError(`Change set is stale: ${change.path} existence changed after prepare.`);
-  if (change.beforeExists && current.sha !== change.beforeSha) {
+  if (change.beforeExists && (current.sha !== change.beforeSha || !sameIdentity(change.beforeIdentity, current.identity))) {
     throw new CodexProError(`Change set is stale: ${change.path} changed after prepare.`);
   }
 }
 
-function assertMatchesAfter(change: InternalChange, current: { exists: boolean; sha?: string }): void {
-  if (!current.exists || current.sha !== change.afterSha) {
+function assertMatchesAfter(change: InternalChange, current: { exists: boolean; sha?: string; identity?: FileIdentity }): void {
+  if (!current.exists || current.sha !== change.afterSha || !sameIdentity(change.appliedIdentity, current.identity)) {
     throw new CodexProError(`Revert refused: ${change.path} changed after the operation completed.`);
   }
 }
-async function restoreRaw(change: InternalChange): Promise<void> {
+async function restoreRaw(request: ChangeSetRequest, change: InternalChange): Promise<void> {
+  assertMatchesAfter(change, await currentState(request, change));
   if (!change.beforeExists) {
-    await fsp.rm(change.absPath, { force: true });
+    await fsp.unlink(change.absPath);
     return;
   }
   const handle = await fsp.open(change.absPath, "r+");
   try {
+    const info = await handle.stat({ bigint: true });
+    if (!info.isFile() || info.nlink !== 1n || !sameIdentity(change.appliedIdentity, info)) throw new CodexProError(`Rollback refused: ${change.path} identity changed.`);
     const currentText = await handle.readFile("utf8");
     if (sha256(currentText) !== change.afterSha) {
       throw new CodexProError(`Rollback refused: ${change.path} no longer matches the applied hash.`);
@@ -133,8 +162,9 @@ export async function prepareChangeSet(request: ChangeSetRequest): Promise<Prepa
     const before = await readBefore(request, requested.path);
     const newSecret = introducedSecretFindings(before.text, requested.content)[0];
     if (newSecret) throw new CodexProError(`Secret-looking content is blocked: ${newSecret.category} introduced at ${before.relPath}:${newSecret.line}; change set blocked.`);
-    if (seen.has(before.relPath)) throw new CodexProError(`Duplicate change set path: ${before.relPath}`);
-    seen.add(before.relPath);
+    const canonicalPath = await canonicalWriteKey(before.absPath);
+    if (seen.has(canonicalPath)) throw new CodexProError(`Duplicate change set path: ${before.relPath}`);
+    seen.add(canonicalPath);
     if (before.exists && !requested.expectedSha256) throw new CodexProError(`expected_sha256 is required for existing file: ${before.relPath}`);
     if (requested.expectedSha256 && (!before.exists || requested.expectedSha256.toLowerCase() !== before.sha?.toLowerCase())) {
       throw new CodexProError(`Change set precondition is stale for ${before.relPath}.`);
@@ -143,6 +173,8 @@ export async function prepareChangeSet(request: ChangeSetRequest): Promise<Prepa
     changes.push({
       path: before.relPath,
       absPath: before.absPath,
+      canonicalPath,
+      beforeIdentity: before.identity,
       content: requested.content,
       beforeExists: before.exists,
       beforeText: before.text,
@@ -194,10 +226,11 @@ export async function applyChangeSet(id: string): Promise<OperationReceipt> {
       for (const change of changeSet.changes) {
         budget.consumeItems(1);
         budget.consumeBytes(Buffer.byteLength(change.content, "utf8"));
-        assertMatchesBefore(change, await currentState(change));
+        assertMatchesBefore(change, await currentState(changeSet.request, change));
       }
       for (const change of changeSet.changes) {
         budget.checkTime();
+        assertMatchesBefore(change, await currentState(changeSet.request, change));
         await writeTextFile(
           changeSet.request.config,
           changeSet.request.guard,
@@ -206,11 +239,16 @@ export async function applyChangeSet(id: string): Promise<OperationReceipt> {
           change.content,
           {
             createDirs: true,
-            overwrite: true,
+            overwrite: change.beforeExists,
             expectedSha256: change.beforeExists ? change.beforeSha : undefined
           }
         );
         applied.push(change);
+        const state = await currentState(changeSet.request, change);
+        if (!state.exists || state.sha !== change.afterSha || !state.identity || (change.beforeExists && !sameIdentity(change.beforeIdentity, state.identity))) {
+          throw new CodexProError(`Change set target changed during apply: ${change.path}`);
+        }
+        change.appliedIdentity = state.identity;
       }
     });
     const beforeHashes: Record<string, string> = {};
@@ -234,9 +272,9 @@ export async function applyChangeSet(id: string): Promise<OperationReceipt> {
     try {
       await withFileWriteLocks(applied.map((change) => change.absPath), async () => {
         for (const change of [...applied].reverse()) {
-          const current = await currentState(change);
+          const current = await currentState(changeSet.request, change);
           assertMatchesAfter(change, current);
-          await restoreRaw(change);
+          await restoreRaw(changeSet.request, change);
         }
       });
     } catch (rollbackFailure) {
@@ -265,8 +303,8 @@ export async function revertOperation(operationId: string): Promise<OperationRec
   if (started.reused) return started;
   try {
     await withFileWriteLocks(changeSet.changes.map((change) => change.absPath), async () => {
-      for (const change of changeSet.changes) assertMatchesAfter(change, await currentState(change));
-      for (const change of [...changeSet.changes].reverse()) await restoreRaw(change);
+      for (const change of changeSet.changes) assertMatchesAfter(change, await currentState(changeSet.request, change));
+      for (const change of [...changeSet.changes].reverse()) await restoreRaw(changeSet.request, change);
     });
     const receipt = await manager.complete(started.id, {
       paths: changeSet.changes.map((change) => change.path),

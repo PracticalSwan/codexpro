@@ -11,6 +11,9 @@ Security fixes target the latest published version until 1.0.0. Report suspected
 - Keep local bearer authentication enabled; use OpenAI Secure MCP Tunnel with the authorized workspace and a restricted runtime key.
 - Save the OpenAI key with `codexpro openai-key save` (protected per-user storage), or supply `CONTROL_PLANE_API_KEY` for the session. Never place keys in profiles, commands, screenshots, chat or Git.
 - Public/non-loopback HTTP endpoints require authentication. Use a cryptographically random token of at least 24 bytes; failed authentication is rate-limited. A query-token URL is a compatibility option, not a URL to share. Use header authentication or OAuth for shared production integrations.
+- Prefer `CODEXPRO_MCP_ALLOW_QUERY_TOKEN=0` when the MCP client supports bearer headers. Legacy query tokens remain enabled by default for existing clients. The setting applies only to MCP; setup/status/admin URL authentication is unchanged.
+- MCP rejects untrusted supplied Origins before processing requests. Loopback HTTP origins on the listener port are trusted; add exact trusted browser origins using `CODEXPRO_MCP_ALLOWED_ORIGINS`. Clients without an Origin header still require the configured authentication. Origin validation is not authorization.
+- Explicitly tokenless loopback HTTP rejects Host values outside the local listener's loopback names and port, even without Origin. Do not expose tokenless HTTP through a proxy or tunnel.
 - Use protected token files for alternative tunnels. Keep the host's CSP and authorization controls enabled.
 - CodexPro verifies the pinned Cloudflare binary against its checksum when installing it. See [HTTP transport setup](DOMAIN_SETUP.md).
 
@@ -58,7 +61,7 @@ Local-service probing is opt-in, bounded, loopback-only HTTP GET/HEAD on ports 1
 
 If a runtime key or HTTP token is exposed, stop relying on the exposed credential, revoke/rotate it through the issuing service or local configuration, update the affected profile/file privately, and reconnect deliberately. Inspect the actual running runtime: editing saved settings does not rotate the credential of an already-running instance. Investigate activity and Git history when relevant, but do not publish raw logs or assume heuristic redaction makes them safe. A tunnel ID alone is an identifier, not the runtime secret.
 
-Local admin and MCP traffic can share the same authenticated listener. Do not publish token-bearing status or setup URLs. The HTTP server rate-limits repeated failed authentication, and the local admin profile update requires same-origin validation; these are defense-in-depth measures, not substitutes for restricted access.
+Local admin and MCP traffic can share the same authenticated listener. Do not publish token-bearing status or setup URLs. Authentication failures and admin saves use bounded rate-limit windows. Admin updates require JSON and validate supplied Origins; local control pages use per-response CSP nonces. These are defense-in-depth measures, not substitutes for restricted access.
 
 ## Recommended configuration
 
