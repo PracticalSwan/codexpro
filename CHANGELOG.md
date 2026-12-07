@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.35.2 (2026-12-07)
+
 - Clarify regex search support: ripgrep syntax with ripgrep, JavaScript regex syntax with the Node fallback.
 - Include linked public reference guides in release archives while continuing to exclude internal planning documents.
 

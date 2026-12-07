@@ -19,7 +19,7 @@ On 2026-12-07, [v0.35.1](https://github.com/PracticalSwan/codexpro/releases/tag/
 
 ## Maintenance
 
-Pending patch: native Windows Bash length guard, shared WSL invocation, accurate regex fallback guidance and packaged public reference guides. Local release checks passed for the 0.35.2 candidate; release metadata was restored to the available stable version after GitHub rejected CI dispatch (HTTP 422: Actions disabled, despite enabled repository permissions). Do not tag until hosted checks pass for the exact candidate. The running 0.35.1 main build at `00ef6da` passed live Bash boundary tests and isolated WSL execution; inspect actual runtime on resume.
+Patch 0.35.2 covers native Windows Bash truncation, shared WSL invocation, accurate regex fallback guidance and packaged public guides. GitHub accepted CI dispatch again after the temporary HTTP 422 rejection; require exact-candidate hosted checks before tagging. The 0.35.1 main build at `00ef6da` passed live Bash boundary and isolated WSL tests.
 
 Plans through 57 are delivered, frozen, retired or superseded as recorded in [Plan index](PLAN_INDEX.md). Future work is evidence-led, not automatic feature expansion. See [Architecture roadmap](ARCHITECTURE_ROADMAP.md).
 
