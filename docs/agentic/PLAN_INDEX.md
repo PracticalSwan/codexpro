@@ -54,7 +54,7 @@ Verified/released = delivered; frozen = retained scope; retired = removed; super
 | 55 | P0 | macOS compatibility and hosted validation | [plan](../superpowers/plans/2026-12-07-macos-compatibility.md) | Released v0.35.0 |
 | 56 | P1 | Per-command Bash transcript override | Auto/compact/full in existing Bash schema, CLI and saved settings; focused MCP and settings regressions | Released v0.35.0 |
 | 57 | P1 | Terminal transcript and tool-card reliability | v13 data-first Bash, complete-envelope delivery, legacy rendering regressions; no cross-chat transcript state | Released v0.35.1 |
-| 58 | P0 | Evaluation before optimization | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Deterministic fixtures measured; host context contracts verified, host timing study open |
+| 58 | P0 | Evaluation before optimization | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Deterministic fixtures and bounded live sample measured; comparative host performance remains open |
 | 59 | P0/P1 | Context and workspace truth | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Source/SDK and live context contracts verified |
 | 60 | P0/P1 | Verification truth and continuation | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Source/SDK verified |
 | 61 | P1 (P0 gate) | Reproduction-driven safety/reliability and operator evidence | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Source/SDK and operator live image/reconnection checks verified |

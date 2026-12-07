@@ -4,7 +4,7 @@
 
 CodexPro Full is a local development bridge for trusted workspaces and authorized users. It is not an OS sandbox, credential proxy, account pool or means of bypassing service limits.
 
-Security fixes target the latest published version until 1.0.0. Report suspected vulnerabilities privately to the repository maintainer via GitHub security reporting where available. Do not include credentials, private files or exploit details in public issues.
+Security fixes target the maintained release line until 1.0.0. GitHub's legacy latest endpoint is intentionally pinned for updater compatibility and does not identify the highest published version. Report suspected vulnerabilities privately to the maintainer through GitHub private vulnerability reporting where enabled. If that channel is unavailable, request a private reporting channel without disclosing the vulnerability publicly. Do not include credentials, private files or exploit details in public issues.
 
 ## Connection and credentials
 

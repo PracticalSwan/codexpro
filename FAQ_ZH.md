@@ -12,6 +12,10 @@
 
 HTTP 回退模式可使用 `codexpro connection-test --root /path/to/repo`，该测试关闭修改及 Shell 工具。终端没有 MCP 请求表示连接未到达；HTTP 401 表示认证失败；2xx 表示端点已响应。Cloudflare 快速隧道的地址会在重启后变化。如果请求到达前 ChatGPT 界面报错，应在 ChatGPT 中处理。
 
+## 为什么有权限的图片未显示？
+
+使用明确的工作区 ID，检查实际权限、文件格式和大小，并等待截图写入完成。默认图片大小上限不超过 2 MB；显式指定上限时，原始图片数据最多为 6 MB，仍受连接器限制。仅返回元数据不能证明图片可见。不要绕过合法的访问拒绝；使用非敏感测试图片和经过脱敏的错误信息区分文件、传输与客户端显示问题。
+
 ## 能否复用连接或同时使用多个项目？
 
 可以。保存相同的 OpenAI Tunnel ID 和项目配置，每次运行 `codexpro start`。优先使用一个实例及多个授权目录。独立并行实例必须使用不同的隧道标识及端口。见[多项目配置](GETTING_STARTED.md#multiple-projects)。
@@ -26,7 +30,7 @@ HTTP 回退模式可使用 `codexpro connection-test --root /path/to/repo`，该
 
 ## 为什么旧版自动更新器不提供较新的发行版？
 
-旧版更新器无法强制检查新的 Node.js 版本要求，因此 GitHub 的 latest 接口保留 v0.35.3；较新版本应从完整发行列表选择。请先升级至仍维护的 Node.js 22 或 24，然后使用 npm 的 engine-strict 选项手动安装已验证的发行包。详见 [Node.js 兼容性迁移](GETTING_STARTED.md#nodejs-compatibility-migration)。
+旧版更新器无法强制检查新的 Node.js 版本要求，因此 GitHub 的 latest 接口保留 v0.35.3；较新版本应从完整发行列表选择。请先升级至仍维护的 Node.js 22 或 24，然后使用 npm 的 engine-strict 选项手动安装已验证的发行包。当前 [v0.36.0 公开预览版](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) 已通过软件包检查和 Windows Full Tunnel 实际连接验证，但在独立用户验证完成前不参与自动更新。详见 [Node.js 兼容性迁移](GETTING_STARTED.md#nodejs-compatibility-migration)。
 
 ## 为什么更新安装包后，运行中的服务版本没有改变？
 

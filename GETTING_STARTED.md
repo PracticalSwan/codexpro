@@ -21,7 +21,16 @@ npm install -g --engine-strict=true --force=false https://github.com/PracticalSw
 codexpro --version
 ```
 
-For newer releases, use the matching tarball and SHA-256 sidecar from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases). The upstream npm package `codexpro@latest` is not CodexPro Full.
+### Deliberate preview installation
+
+The current public preview is v0.36.0. Its package passed hosted Windows x64, Ubuntu x64, Intel macOS and Apple Silicon macOS checks on Node 22/24; live ChatGPT Full Tunnel qualification was performed on Windows x64. Other real-world onboarding environments and alternative public transports remain unqualified. For a controlled installation, verify the downloaded archive as described below. For a deliberate preview install from the public URL:
+
+```bash
+npm install -g --engine-strict=true --force=false https://github.com/PracticalSwan/codexpro/releases/download/v0.36.0/codexpro-full-0.36.0.tgz
+codexpro --version
+```
+
+Stop only the intended owned runtime before replacing an existing installation, and manually start it afterward. Preview builds are not offered by the automatic updater. Do not treat the legacy GitHub latest endpoint as the highest available version. For newer releases, use the matching tarball and SHA-256 sidecar from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases). The upstream npm package `codexpro@latest` is not CodexPro Full.
 
 ### Verify a downloaded package
 
