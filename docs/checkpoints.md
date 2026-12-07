@@ -17,6 +17,12 @@ Use the `restore_checkpoint` MCP tool with the checkpoint id returned by the ori
 
 If any file was edited, created, deleted, or otherwise changed afterward, restore fails closed and leaves every file untouched.
 
+### Recovery example
+
+After an authorized file mutation, retain its `operation_id` and returned `checkpoint_id`. If the operation was applied but the user requests rollback, inspect current status/diff and the receipt, then call `restore_checkpoint` with `{"checkpoint_id":"chk_ID_FROM_MUTATION"}` and the correct workspace ID. The ID is a placeholder; use the actual returned ID.
+
+If the file has been modified since the checkpoint, do not force restoration. Inspect the intervening changes and use a new, reviewed guarded edit that preserves them. An applied transactional change set also has `revert_operation`, which accepts its `operation_id` and enforces post-operation preconditions. Neither operation reverses arbitrary Bash commands, remote publication or deployment.
+
 ## Scope and security boundary
 
 Checkpoints are intentionally not repository snapshots. They never snapshot or restore the Git index, refs, ignored dependency trees, blocked paths, credentials, or unrelated files, and they never run `git reset` or `git checkout`.

@@ -14,6 +14,18 @@ Security fixes target the latest published version until 1.0.0. Report suspected
 - Use protected token files for alternative tunnels. Keep the host's CSP and authorization controls enabled.
 - CodexPro verifies the pinned Cloudflare binary against its checksum when installing it. See [HTTP transport setup](DOMAIN_SETUP.md).
 
+### Threat model and layers
+
+| Boundary | Protection | Residual risk |
+| --- | --- | --- |
+| Remote connection | OpenAI tunnel identity/association or HTTPS fallback plus local bearer token | An authorized client still has the granted MCP capabilities |
+| Local listener | Loopback by default; authenticated MCP and admin routes | Local software running with equivalent OS authority can access local state |
+| Workspace | Canonical roots, blocked paths, policy and guarded mutations | Full host Bash is not confined to those paths by an OS sandbox |
+| Credentials | Protected local storage, bounded redaction, secret-like write scanning | Project-specific secrets and encoded values may not be recognized |
+| Publication | Explicit Git gates and expected state | Authorized project scripts or external agents can have independent side effects |
+
+Keep all layers enabled. The [MCP transport security guidance](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) explains why HTTP endpoints need authentication and carefully scoped networking; CodexPro's bearer token is a local application-level access control, not a general OAuth authorization service.
+
 ## Workspace and execution boundaries
 
 Allowed roots, canonical path containment, workspace policy and tool permissions constrain the exposed MCP operations. Sensitive paths (including `.env`, `.git`, dependency/build/cache directories) and symlink escapes are blocked by default. Explicit dependency inspection is a narrow, read-only exception; it does not grant unrestricted dependency-tree access.
@@ -41,6 +53,12 @@ Secret detection is heuristic. It rejects newly introduced or duplicated detecte
 Diagnostics and activity records are bounded and sanitized; the activity ledger is not a raw transcript archive. Absolute diagnostic paths require explicit opt-in (`CODEXPRO_EXPOSE_ABSOLUTE_PATHS=1`) where supported. Review output before sharing it.
 
 Local-service probing is opt-in, bounded, loopback-only HTTP GET/HEAD on ports 1024–65535, without credentials, custom headers, proxies or redirects. Service ownership is not inferred. A GET may still have application-side effects.
+
+### Credential or connection exposure
+
+If a runtime key or HTTP token is exposed, stop relying on the exposed credential, revoke/rotate it through the issuing service or local configuration, update the affected profile/file privately, and reconnect deliberately. Inspect the actual running runtime: editing saved settings does not rotate the credential of an already-running instance. Investigate activity and Git history when relevant, but do not publish raw logs or assume heuristic redaction makes them safe. A tunnel ID alone is an identifier, not the runtime secret.
+
+Local admin and MCP traffic can share the same authenticated listener. Do not publish token-bearing status or setup URLs. The HTTP server rate-limits repeated failed authentication, and the local admin profile update requires same-origin validation; these are defense-in-depth measures, not substitutes for restricted access.
 
 ## Recommended configuration
 

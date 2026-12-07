@@ -29,6 +29,12 @@ A missing policy preserves previous behavior. A malformed, oversized (> 65,536 b
 
 Use the read-only `effective_policy` MCP tool to inspect the configured/effective modes, limits, additional blocked globs, important files, and recommended verification. It intentionally omits absolute workspace paths, tokens, and secret-bearing configuration.
 
+### Evaluate a policy change
+
+Before changing a policy, compare the current `effective_policy` against the intended profile and scope. For example, if a launcher enables Full Bash and workspace writes, the sample version 1 policy reduces them to Safe Bash and handoff-only writes for that workspace. A broader profile or a differently ordered rule cannot restore a capability denied by a higher-level guard. A project policy is configuration, not instructions that grant authority.
+
+After an operator-authorized manual relaunch, reopen the workspace, inspect `effective_policy` and verify the intended capability with a harmless read-only operation. Do not edit the policy solely to make an existing denial disappear.
+
 ## Version 2 action/resource rules
 
 Version 2 may add `toolRules` entries with `action`, `resource`, and `effect` (`allow` or `deny`). Rules are evaluated in declaration order and the last matching rule wins for each resource. No matching rule preserves the already-authorized global/profile behavior; an `allow` rule therefore never enables a tool or capability that is otherwise disabled.

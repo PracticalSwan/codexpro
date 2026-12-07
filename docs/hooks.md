@@ -21,7 +21,7 @@ CodexPro also has one narrowly scoped user-global hook: the staged-commit safety
 
 ```bash
 codexpro hooks staged-commit enable
-codexpro hooks status
+codexpro hooks staged-commit status
 ```
 
 When enabled, it runs before `git_commit` in every CodexPro workspace for that OS user, including workspaces added later. It invokes the packaged `scripts/check-staged-commit.mjs` with the selected workspace as `cwd`, so the checks are identical everywhere without copying scripts into repositories. It blocks commits with no staged changes, blocked/sensitive paths, oversized staged files, `git diff --cached --check` failures, or supported secret-looking additions. Any execution/settings failure blocks `git_commit` rather than bypassing the gate.

@@ -24,6 +24,14 @@ HTTP 回退模式可使用 `codexpro connection-test --root /path/to/repo`，该
 
 启动器可在隧道客户端退出或持续异常时恢复该子进程，不重启本地 MCP 服务。通过就绪检查后才恢复连接状态。若恢复失败，检查 `codexpro status` 和 `connection_diagnostics`。
 
+## 为什么更新安装包后，运行中的服务版本没有改变？
+
+已安装 CLI 的版本、已保存的项目配置和正在运行的实例是不同的状态。使用 `codexpro --version`、`codexpro status` 及已连接的 `server_config` 中的构建信息分别确认。修改设置或安装包不代表现有进程已经更新。获得授权后停止指定实例，再手动启动正确的安装版本。见[运行实例生命周期](GETTING_STARTED.md#runtime-and-profile-lifecycle)。
+
+## 如果工具调用超时或客户端断开连接，应该怎么办？
+
+不要假设操作失败，也不要自动重新执行。重新打开正确的工作区，查看操作回执、任务或进程状态及实际文件和远端副作用，再按支持的方式恢复。长时间的验证使用持久任务，单个长时间命令使用受管理进程。见[长时间运行工作流](docs/usage-workflows.md#long-running-work-and-recovery)。
+
 ## 为什么之前的 Bash 输出不可见？
 
 ChatGPT 控制工具活动的分组和保留。需要详细的已保留输出时可指定 `transcript: "full"`。该参数只改变展示方式，不重新执行命令；应先查看已有结构化结果。见 [Bash 输出](docs/usage-workflows.md#bash-transcript-selection)。
@@ -31,6 +39,10 @@ ChatGPT 控制工具活动的分组和保留。需要详细的已保留输出时
 ## Windows 使用哪种 Bash？
 
 自动模式优先使用 Git for Windows，不会自动切换到 WSL。可使用 `--bash-runtime native-bash` 或显式选择 `--bash-runtime wsl`，也可用 `--bash-executable` 和 `--git-executable` 指定程序路径。通过 `codexpro_self_test` 检查实际工具链。较长的内联脚本请参阅 [Bash 命令限制](docs/usage-workflows.md#bash-transcript-selection)。
+
+## 为什么未安装 Ripgrep 仍能搜索？
+
+服务可使用有资源上限的 JavaScript 回退实现，支持普通文本及 JavaScript 正则表达式。部分 Ripgrep 特有的语法可能有不同结果。如需 Ripgrep，请在实际启动器环境中安装或配置其路径，再验证所选搜索后端。可选索引不可用时仍可直接读取文件。见[文件访问与搜索](FEATURES.md#file-access-and-search)。
 
 ## 能否控制正在运行的 Codex 会话？
 

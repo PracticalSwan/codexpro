@@ -33,6 +33,26 @@ Use a Durable Goal for substantial multi-stage engineering with dependencies plu
 
 Pause, resume, and cancel update durable scheduler control state. Recovery never repeats a task left indeterminately `running`; it fails closed instead.
 
+### Example proposal and approval
+
+For an authorized, trusted Git project with existing test scripts, propose a bounded DAG such as the following. These arguments create a durable proposal only; they do not start any commands:
+
+```json
+{
+  "title":"Verify project changes",
+  "summary":"Run the existing type and unit checks in isolation",
+  "max_workers":1,
+  "tasks":[
+    {"id":"types","title":"Type check","kind":"command","command":"npm run typecheck"},
+    {"id":"tests","title":"Unit tests","kind":"command","command":"npm test","depends_on":["types"]}
+  ]
+}
+```
+
+Inspect the manifest first; use only commands that actually exist and are authorized under the workspace policy. A `check` task instead references a discovered `check_id`. Task identifiers and dependencies must be valid and acyclic.
+
+Retain the returned Goal ID and proposal fingerprint. `approve_goal` accepts `goal_id` and the exact `fingerprint`; `start_goal` accepts the approved Goal ID and any configured session label. Inspect `goal_status` rather than waiting on the initiating client call. For a goal with reviewed source changes, `project_goal` requires `goal_id`, `expected_source_head`, `expected_source_fingerprint`, `review_fingerprint` and explicit `authorize:true`. Use values returned by the actual run/review, never invented hashes. If source changes during the Goal, reconcile the work and review again instead of bypassing the projection gate. A successful verification-only Goal need not project any patch.
+
 ## Safety boundaries
 
 Goal execution never commits, pushes, merges, publishes, deploys, or uploads automatically. Projection applies only the reviewed patch to an unchanged source working state and refuses overlap with files that were already dirty when execution began.

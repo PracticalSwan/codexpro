@@ -24,6 +24,14 @@ For a root outside the allowed roots, add the specific root in settings and manu
 
 The launcher may recover an exited or persistently unhealthy tunnel-client child without restarting the local MCP runtime. Transport remains unavailable until readiness succeeds. Check `codexpro status` and `connection_diagnostics` if recovery fails.
 
+## Why does a package update not change the running server?
+
+The installed CLI version, saved profile and active runtime are separate. Inspect `codexpro --version`, `codexpro status` and the connected `server_config` build identity. Updating settings or replacing a package does not prove the current process changed. Stop the intended runtime only when authorized, then manually start the correct installation. See [runtime lifecycle](GETTING_STARTED.md#runtime-and-profile-lifecycle).
+
+## What if a tool call times out or the client disconnects?
+
+Do not assume the operation failed or automatically rerun it. Reopen the correct workspace, inspect the recorded operation/job/process state and actual files or remote side effects, then resume only where supported. For long checks use a durable job; for a long single command use a managed process. See [long-running workflows](docs/usage-workflows.md#long-running-work-and-recovery).
+
 ## Why are previous Bash outputs not visible?
 
 ChatGPT controls activity grouping and retention. Request `transcript: "full"` when detailed retained output matters. The override changes presentation, not execution; inspect existing structured output before rerunning. See [Bash transcripts](docs/usage-workflows.md#bash-transcript-selection).
@@ -31,6 +39,10 @@ ChatGPT controls activity grouping and retention. Request `transcript: "full"` w
 ## Which Bash runs on Windows?
 
 Auto prefers Git for Windows; it never silently selects WSL. Use `--bash-runtime native-bash` or explicitly opt into `--bash-runtime wsl`. `--bash-executable` and `--git-executable` override executable paths. Check `codexpro_self_test` for the actual toolchain. For long inline scripts, see [Bash command limits](docs/usage-workflows.md#bash-transcript-selection).
+
+## Why does search still work without Ripgrep?
+
+The server uses a bounded JavaScript fallback. It supports literal and JavaScript regular-expression queries; some Ripgrep-specific patterns behave differently. Install or expose Ripgrep in the actual launcher environment if needed, then verify the selected backend. An unavailable optional index does not prevent direct reads. See [file access and search](FEATURES.md#file-access-and-search).
 
 ## Can it attach to a live Codex conversation?
 

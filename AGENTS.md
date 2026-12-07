@@ -12,7 +12,7 @@ Applies throughout this repository.
 
 ## Documentation
 
-Keep each document focused on its audience. README files are evergreen product overviews: purpose, quick start, essential capabilities and navigation. No release-specific headings, feature introduction versions, widget revisions, pinned release asset URLs or changes solely for version bumps. Keep English/Chinese counterparts and affected website content aligned. Release history belongs in CHANGELOG.md; never publish private local paths, credentials or runtime data.
+Keep each document focused on its audience. Concision means removing duplication, not required technical detail: reference and setup guides should include applicable prerequisites, defaults, argument semantics, examples, limitations, and recovery steps backed by current code or official sources. README files are evergreen product overviews: purpose, quick start, essential capabilities and navigation. No release-specific headings, feature introduction versions, widget revisions, pinned release asset URLs or changes solely for version bumps. Keep English/Chinese counterparts and affected website content aligned. Release history belongs in CHANGELOG.md; never publish private local paths, credentials or runtime data.
 
 ## Integration and lifecycle
 
