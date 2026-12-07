@@ -68,6 +68,21 @@ const transport = new StdioClientTransport({
 });
 const client = new Client({ name: 'context-v2-smoke', version: '0.1.0' });
 await client.connect(transport);
+const contextTools = (await client.listTools()).tools;
+for (const name of ['read_many','search_many','gather_context','prepare_subtask_context']) {
+  const descriptor = contextTools.find(tool=>tool.name===name);
+  assert.equal(descriptor.outputSchema?.type,'object', name+' must declare a structured success schema');
+  assert.equal(descriptor.outputSchema.properties.codexpro_tool.type,'string');
+}
+assert.equal(contextTools.find(tool=>tool.name==='gather_context').annotations.readOnlyHint,false);
+const rejected = await client.callTool({name:'gather_context',arguments:{target_path:'../outside.txt'}});
+assert.equal(rejected.isError,true);
+assert.equal(typeof rejected.structuredContent.error,'string');
+const mixed = await client.callTool({name:'read_many',arguments:{items:[{path:'src/a.ts'},{path:'absent.txt'}]}});
+assert.equal(mixed.structuredContent.items[0].ok,true);
+assert.equal(mixed.structuredContent.items[1].ok,false);
+assert.equal(mixed.structuredContent.complete,false);
+
 const publicFirst = await client.callTool({ name: 'gather_context', arguments: { target_path: 'src/a.ts', strategy: 'task', max_bytes: 6000 } });
 assert.equal(publicFirst.structuredContent.cache.hit, false);
 assert.equal(publicFirst.structuredContent.complete, true);

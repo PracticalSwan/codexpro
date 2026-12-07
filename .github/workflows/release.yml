@@ -104,7 +104,12 @@ jobs:
           set -euo pipefail
           # Keep the immutable legacy updater on its compatible release.
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')" = v0.35.3
-          gh release create "$GITHUB_REF_NAME" \
+          # v0.36.0 must remain a testable pre-release until the user-started connector is qualified.
+          release_flags=()
+          if [[ "$GITHUB_REF_NAME" == v0.36.0 ]]; then
+            release_flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${release_flags[@]}" \
             "$RELEASE_FILE" \
             "$RELEASE_FILE.sha256" \
             --repo "$GITHUB_REPOSITORY" \

@@ -14,10 +14,10 @@ Supported platforms are Windows, Linux and macOS (Intel or Apple Silicon). Use a
 
 ## Install
 
-Install the stable GitHub Release package:
+Install a published package from the release list. The current published legacy release is v0.35.3; the v0.36.0 source candidate requires Node.js 22+ and is pending live qualification. Do not assume a versioned source build has been published. A v0.36.0 pre-release, if listed, is for deliberate qualification only and is excluded from automatic updates until live qualification permits promotion.
 
 ```bash
-npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35.3/codexpro-full-0.35.3.tgz
+npm install -g --engine-strict=true --force=false https://github.com/PracticalSwan/codexpro/releases/download/v0.35.3/codexpro-full-0.35.3.tgz
 codexpro --version
 ```
 
@@ -32,7 +32,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\codexpro-full-VERSION.tgz
 Get-Content -LiteralPath .\codexpro-full-VERSION.tgz.sha256
 ```
 
-On Linux use `sha256sum codexpro-full-VERSION.tgz`; on macOS use `shasum -a 256 codexpro-full-VERSION.tgz`. Do not install if the digests differ. After matching them, run `npm install -g ./codexpro-full-VERSION.tgz`.
+On Linux use `sha256sum codexpro-full-VERSION.tgz`; on macOS use `shasum -a 256 codexpro-full-VERSION.tgz`. Do not install if the digests differ. After matching them, run `npm install -g --engine-strict=true --force=false ./codexpro-full-VERSION.tgz`.
 
 For independent provenance verification, if GitHub CLI is available, run the following against the downloaded archive. Replace VERSION and RELEASE_COMMIT with the actual release tag version and exact verified source revision:
 
@@ -197,7 +197,7 @@ npm pack
 # Install the tarball filename printed by npm pack.
 ```
 
-Run `npm install -g ./codexpro-full-<version>.tgz` with the actual filename, then `codexpro --version`. Stop any user-owned runtime before replacing its installation. Profiles are stored separately under `~/.codexpro` by default.
+Run `npm install -g --engine-strict=true --force=false ./codexpro-full-<version>.tgz` with the actual filename, then `codexpro --version`. Stop any user-owned runtime before replacing its installation. Profiles are stored separately under `~/.codexpro` by default.
 
 ### Uninstall or reinstall
 

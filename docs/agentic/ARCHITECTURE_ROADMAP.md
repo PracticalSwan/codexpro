@@ -2,7 +2,7 @@
 
 ## Direction
 
-The foundation and consolidation plans are complete or dispositioned in [Plan index](PLAN_INDEX.md). The next planned scope is [v0.36.0 Public Adoption Baseline](../superpowers/plans/2026-12-07-public-adoption-baseline.md) (Plans 58–63), with initial candidate implementation and local release checks completed; [qualification remains open](../superpowers/plans/2026-12-07-public-adoption-implementation-evidence.md). Measure the verified v0.35.3 baseline, improve existing context/verification/continuity contracts, reproduce targeted reliability risks, qualify installation and supported client onboarding, and gate the public recommendation on measured evidence. Preserve the existing tool surface and architecture. Feature expansion freezes after qualification; unresolved optional opportunities require fresh evidence.
+The foundation and consolidation plans are complete or dispositioned in [Plan index](PLAN_INDEX.md). The current release-qualification scope is [v0.36.0 Public Adoption Baseline](../superpowers/plans/2026-12-07-public-adoption-baseline.md) (Plans 58–63), with source implementation, local checks and four-platform source CI completed; [qualification remains open](../superpowers/plans/2026-12-07-public-adoption-implementation-evidence.md). Measure the verified v0.35.3 baseline, improve existing context/verification/continuity contracts, reproduce targeted reliability risks, qualify installation and supported client onboarding, and gate the public recommendation on measured evidence. Preserve the existing tool surface and architecture. Feature expansion freezes after qualification; unresolved optional opportunities require fresh evidence.
 
 ## Design constraints
 

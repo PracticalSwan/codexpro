@@ -637,7 +637,7 @@ function onboardingPage(config: CodexProConfig, nonce: string): string {
   const rootArg = shellQuote(config.defaultRoot);
   const sessionArg = shellQuote(config.bashSessionId || "main");
   const githubUrl = "https://github.com/PracticalSwan/codexpro";
-  const releasesUrl = "https://github.com/PracticalSwan/codexpro/releases/latest";
+  const releasesUrl = "https://github.com/PracticalSwan/codexpro/releases";
   const docsUrl = "https://practicalswan.github.io/codexpro/";
   const chatgptUrl = "https://chatgpt.com/#settings/Connectors";
   const controls = [

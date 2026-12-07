@@ -60,10 +60,10 @@ function usage() {
   const isRelease = buildIdentity().channel === "release";
   console.log(`CodexPro Full launcher
 
-${isRelease ? "Install this verified public release:" : "Install this candidate only after its matching GitHub Release is published:"}
-  npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v${version}/codexpro-full-${version}.tgz
+${isRelease ? "Install this tagged build after its matching GitHub Release is published:" : "Install this candidate only after its matching GitHub Release is published:"}
+  npm install -g --engine-strict=true --force=false https://github.com/PracticalSwan/codexpro/releases/download/v${version}/codexpro-full-${version}.tgz
 
-Current stable releases: https://github.com/PracticalSwan/codexpro/releases/latest
+Release list: https://github.com/PracticalSwan/codexpro/releases
 
 Usage:
   codexpro setup

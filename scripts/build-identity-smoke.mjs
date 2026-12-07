@@ -14,12 +14,12 @@ assert.doesNotMatch(result.stdout, /(?:token|secret|password)=/i);
 const help = spawnSync(process.execPath, ['scripts/codexpro.mjs', '--help'], { encoding: 'utf8' });
 assert.equal(help.status, 0, help.stderr);
 const releaseUrl = `https://github.com/PracticalSwan/codexpro/releases/download/v${identity.version}/codexpro-full-${identity.version}.tgz`;
-assert(help.stdout.includes(`npm install -g ${releaseUrl}`), 'CLI help must name the canonical CodexPro Full GitHub Release artifact');
+assert(help.stdout.includes(`npm install -g --engine-strict=true --force=false ${releaseUrl}`), 'CLI help must name the canonical CodexPro Full GitHub Release artifact');
 assert.doesNotMatch(help.stdout, /^  npm install -g codexpro(?:@[^\s]+)?\s*$/m, 'CLI help must not direct users to the upstream codexpro npm package');
 if (identity.channel !== 'release') {
   assert(help.stdout.includes('Install this candidate only after its matching GitHub Release is published:'));
 } else {
-  assert(help.stdout.includes('Install this verified public release:'));
+  assert(help.stdout.includes('Install this tagged build after its matching GitHub Release is published:'));
 }
-assert(help.stdout.includes('https://github.com/PracticalSwan/codexpro/releases/latest'));
+assert(help.stdout.includes('Release list: https://github.com/PracticalSwan/codexpro/releases'));
 console.log('build identity smoke passed');

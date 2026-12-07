@@ -1,6 +1,6 @@
 # CodexPro Full v0.36.0 — Public Adoption Baseline Implementation Plan
 
-**Status:** Planned; implementation has not begun. Planning record: 2026-12-07. This is the canonical entry point for the future instruction "Implement v0.36.0".
+**Status:** Implemented source candidate passed local and four-platform CI; versioned candidate qualification in progress. Original planning record: 2026-12-07. The acceptance checklists below retain the original design and are reconciled in the linked implementation evidence. User-controlled live transition and public recommendation remain pending.
 
 **Goal:** Make the existing local-development bridge independently adoptable by eligible users, with evidence-backed workflow quality, safe defaults, reproducible setup and bounded maintenance cost.
 
@@ -218,4 +218,4 @@ When explicitly asked "Implement v0.36.0", read AGENTS and this plan, the qualif
 
 Additional acceptance requirements (2026-12-07): protect immutable legacy auto-updaters from the Node22 engine transition via non-latest publication and engine-aware updates (P0); fingerprint all effective policy including tool rules (P1); mark submodule provenance incomplete unless attested (P1); infer renames only from unambiguous content and file identity (P2).
 
-See [2026-12-07 working candidate evidence](2026-12-07-public-adoption-implementation-evidence.md) for measured results, completed local fixes, successful local release gate and open qualification requirements. The release remains v0.35.3; do not treat partial implementation as full acceptance.
+See [2026-12-07 working candidate evidence](2026-12-07-public-adoption-implementation-evidence.md) for measured results, completed local fixes, successful local release gate and open qualification requirements. The installed and legacy stable release remains v0.35.3 until an authorized user-controlled transition. The v0.36.0 artifact is a qualification candidate, not an independently recommended baseline.

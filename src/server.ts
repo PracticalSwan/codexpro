@@ -91,6 +91,42 @@ function textResult(text: string, structuredContent: Record<string, unknown> = {
   };
 }
 
+// Declare the four changed success contracts explicitly. Protocol-level errors use
+// the existing isError envelope; per-item errors are part of the success schema.
+const evidenceCount = z.number().int().nonnegative();
+const evidenceKind = z.enum(["instructions", "target", "related", "test", "git"]);
+const evidenceTags = { codexpro_tool: z.string(), codexpro_title: z.string(), workspace_id: z.string(), result_format: z.literal("compact").optional() };
+const readManyOutput = z.object({
+  ...evidenceTags,
+  items: z.array(z.discriminatedUnion("ok", [
+    z.object({ ok: z.literal(true), path: z.string(), text: z.string(), startLine: evidenceCount, endLine: evidenceCount, totalLines: evidenceCount, bytes: evidenceCount, sha256: z.string(), truncated: z.boolean(), requestedRangeComplete: z.boolean() }).strict(),
+    z.object({ ok: z.literal(false), path: z.string(), error: z.string() }).strict()
+  ])),
+  totalBytes: evidenceCount, truncated: z.boolean(), complete: z.boolean()
+}).strict();
+const searchManyOutput = z.object({
+  ...evidenceTags,
+  items: z.array(z.discriminatedUnion("ok", [
+    z.object({ ok: z.literal(true), query: z.string(), text: z.string().optional(), matches: z.array(z.object({path: z.string(), line: evidenceCount, text: z.string()}).strict()), truncated: z.boolean(), used: z.enum(["ripgrep", "node"]) }).strict(),
+    z.object({ ok: z.literal(false), query: z.string(), error: z.string() }).strict()
+  ])),
+  totalBytes: evidenceCount, totalResults: evidenceCount, truncated: z.boolean(), complete: z.boolean()
+}).strict();
+const contextOutput = {
+  ...evidenceTags, targetPath: z.string(), strategy: z.enum(["task", "symbol", "change"]),
+  sections: z.array(z.object({ kind: z.union([evidenceKind, z.literal("commits")]), source: z.string(), text: z.string() }).strict()),
+  selectedItems: z.array(z.object({ path: z.string(), kind: evidenceKind, score: z.number(), reasons: z.array(z.string()), bytes: evidenceCount, sha256: z.string().optional() }).strict()),
+  text: z.string().optional(), bytes: evidenceCount, truncated: z.boolean(), omittedCandidates: evidenceCount,
+  effectiveMaxBytes: evidenceCount, deliveredTextBytes: evidenceCount, instructionsComplete: z.boolean(),
+  requiredInstructionSources: z.array(z.string()), partialSections: z.array(z.string()), estimatedTokens: evidenceCount, targetTokens: z.number().int().nonnegative().optional(),
+  cache: z.object({ hit: z.boolean(), key: z.string(), fingerprint: z.string() }).strict(), warnings: z.array(z.string()).optional()
+};
+const gatherContextOutput = z.object({
+  ...contextOutput, complete: z.boolean(), continuation_token: z.string().nullable(),
+  batch: z.object({ schemaVersion: z.literal(1), id: z.string(), workspaceId: z.string(), kind: z.literal("gather_context"), requestFingerprint: z.string(), sourceFingerprint: z.string(), cursor: evidenceCount, completedUnits: evidenceCount, state: z.enum(["active", "completed", "stale", "canceled"]), createdAt: z.string(), updatedAt: z.string() }).strict().optional()
+}).strict();
+const subtaskContextOutput = z.object({ ...contextOutput, bundleType: z.literal("subtask_context") }).strict();
+
 // Opt-in compact evidence. Legacy clients retain complete text and structured bodies.
 function contextToolResult(title: string, result: Record<string, any>, format: "legacy" | "compact" | undefined, legacyText: string): any {
   if (format !== "compact") return textResult(legacyText, result);
@@ -1926,7 +1962,7 @@ export function createCodexProServer(
   });
 
   registerCodexTool(config, server, "read_many", {
-    title: "Read Many", description: "Read multiple guarded text files with isolated per-item failures and one aggregate byte budget.",
+    title: "Read Many", outputSchema: readManyOutput, description: "Read multiple guarded text files with isolated per-item failures and one aggregate byte budget.",
     inputSchema: { workspace_id: z.string().optional(), items: z.array(z.object({ path: z.string(), start_line: z.number().int().min(1).optional(), end_line: z.number().int().min(1).optional() })).min(1).max(64), max_total_bytes: z.number().int().min(1).optional(), result_format: z.enum(["legacy", "compact"]).optional() },
     annotations: READ_ONLY_ANNOTATIONS
   }, async (args) => {
@@ -1936,7 +1972,7 @@ export function createCodexProServer(
   });
 
   registerCodexTool(config, server, "search_many", {
-    title: "Search Many", description: "Run multiple guarded lexical searches with isolated failures and aggregate result/byte budgets.",
+    title: "Search Many", outputSchema: searchManyOutput, description: "Run multiple guarded lexical searches with isolated failures and aggregate result/byte budgets.",
     inputSchema: { workspace_id: z.string().optional(), items: z.array(z.object({ query: z.string().min(1), root: z.string().optional(), regex: z.boolean().optional(), glob: z.string().optional() })).min(1).max(32), max_total_results: z.number().int().min(1).optional(), max_total_bytes: z.number().int().min(1).optional(), result_format: z.enum(["legacy", "compact"]).optional() },
     annotations: READ_ONLY_ANNOTATIONS
   }, async (args) => {
@@ -1962,8 +1998,8 @@ export function createCodexProServer(
   };
   const contextInputSchema = { ...contextBaseInputSchema, continuation_token: z.string().regex(/^batch_[A-Za-z0-9-]{1,80}$/).optional() };
   registerCodexTool(config, server, "gather_context", {
-    title: "Gather Context", description: "Gather byte-bounded task/symbol/change context with ranked reasons, optional tests/recent Git evidence, token estimate, and bounded runtime caching. May persist bounded internal continuation metadata. Legacy results default; compact requires structured-content support.",
-    inputSchema: contextInputSchema, annotations: READ_ONLY_ANNOTATIONS
+    title: "Gather Context", outputSchema: gatherContextOutput, description: "Gather byte-bounded task/symbol/change context with ranked reasons, optional tests/recent Git evidence, token estimate, and bounded runtime caching. May persist bounded internal continuation metadata. Legacy results default; compact requires structured-content support.",
+    inputSchema: contextInputSchema, annotations: HANDOFF_WRITE_ANNOTATIONS
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id);
     const result = await gatherContextResumable({ config: configForWorkspace(workspace), guard, workspace, store: batchStore, cache: runtimeState.contextCacheFor(workspace.id), continuationToken: args.continuation_token, strategy: args.strategy, targetPath: args.target_path, targetSymbol: args.target_symbol, changedPaths: args.changed_paths, includeTests: args.include_tests, includeRecentChanges: args.include_recent_changes, maxBytes: args.max_bytes, targetTokens: args.target_tokens });
@@ -1972,7 +2008,7 @@ export function createCodexProServer(
   });
 
   registerCodexTool(config, server, "prepare_subtask_context", {
-    title: "Prepare Subtask Context", description: "Return the same bounded ranked context as a read-only data bundle for a host-created subtask. Does not launch a model, process, or remote request.",
+    title: "Prepare Subtask Context", outputSchema: subtaskContextOutput, description: "Return the same bounded ranked context as a read-only data bundle for a host-created subtask. Does not launch a model, process, or remote request.",
     inputSchema: contextBaseInputSchema, annotations: READ_ONLY_ANNOTATIONS
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id);

@@ -24,6 +24,7 @@ const old=makeRelease('0.35.3'),next=makeRelease('0.36.0');
 assert.equal(legacy.selectRelease(old,'0.35.3'),null);
 assert.equal(legacy.selectRelease(next,'0.35.3').version,'0.36.0','old updater cannot enforce the new engine floor');
 assert.equal(selectNewestRelease([old,next],'0.35.3').version,'0.36.0','new updater discovers non-latest stable releases');
+assert.equal(selectNewestRelease([old,{...next,prerelease:true}],'0.35.3'),null,'qualification preview is not auto-installed');
 const root=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'codexpro-legacy-upgrade-'));
 const identity=fs.lstatSync(root);
 const prefix=path.join(root,'prefix'),home=path.join(root,'home'),fixture=path.join(root,'package');
@@ -66,6 +67,7 @@ try{
   assert.equal(fs.existsSync(path.join(globalRoot,'.codexpro-full-update.lock')),false);
   const workflow=fs.readFileSync('.github/workflows/release.yml','utf8');
   assert.match(workflow,/--latest=false/);
+  assert.match(workflow,/release_flags\+=\(--prerelease\)/);
   assert.equal((workflow.match(/releases\/latest.*v0\.35\.3/g)||[]).length,2);
   console.log('Legacy upgrade protection passed; actual Node '+process.versions.node+', incompatible fixture '+targetEngine);
 }finally{

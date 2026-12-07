@@ -54,11 +54,11 @@ Verified/released = delivered; frozen = retained scope; retired = removed; super
 | 55 | P0 | macOS compatibility and hosted validation | [plan](../superpowers/plans/2026-12-07-macos-compatibility.md) | Released v0.35.0 |
 | 56 | P1 | Per-command Bash transcript override | Auto/compact/full in existing Bash schema, CLI and saved settings; focused MCP and settings regressions | Released v0.35.0 |
 | 57 | P1 | Terminal transcript and tool-card reliability | v13 data-first Bash, complete-envelope delivery, legacy rendering regressions; no cross-chat transcript state | Released v0.35.1 |
-| 58 | P0 | Evaluation before optimization | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Partial; initial measurements |
-| 59 | P0/P1 | Context and workspace truth | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Partial; local checks passed |
-| 60 | P0/P1 | Verification truth and continuation | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Partial; local checks passed |
-| 61 | P1 (P0 gate) | Reproduction-driven safety/reliability and operator evidence | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Partial; local regressions passed, live gate open |
-| 62 | P0 | Public installation, onboarding and support | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Partial; support/onboarding candidate |
-| 63 | P0 | Release qualification and adoption gate | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Local gate passed; qualification incomplete |
+| 58 | P0 | Evaluation before optimization | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Measured deterministic fixtures; host evaluation pending |
+| 59 | P0/P1 | Context and workspace truth | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Source/SDK verified; host gate pending |
+| 60 | P0/P1 | Verification truth and continuation | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Source/SDK verified |
+| 61 | P1 (P0 gate) | Reproduction-driven safety/reliability and operator evidence | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Source/SDK verified; live gate pending |
+| 62 | P0 | Public installation, onboarding and support | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Migration verified; independent onboarding pending |
+| 63 | P0 | Release qualification and adoption gate | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Versioned candidate qualification; live gate pending |
 
 Plan 48 supersedes deadline-specific Plans 22/23/26/28; jobs and batches from 24/25/27 remain supported. For future direction see [Architecture roadmap](ARCHITECTURE_ROADMAP.md).

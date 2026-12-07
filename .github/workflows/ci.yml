@@ -60,8 +60,7 @@ jobs:
       - name: Smoke tests
         run: npm run smoke
 
-      - name: Package and isolated installation (macOS)
-        if: runner.os == 'macOS'
+      - name: Package and isolated installation
         run: |
           npm run release:pack
           npm run package:smoke
