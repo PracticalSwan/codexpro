@@ -31,7 +31,7 @@ function run(config:CodexProConfig, root:string, args:string[]): {stdout:string;
   const executable=resolveCodeGraphExecutable(config);
   if(!executable) throw new Error("CodeGraph executable is unavailable.");
   const invocation=codeGraphInvocation(executable,[...config.codeGraphArgs,...args]);
-  const result=spawnSync(invocation.command,invocation.args,{cwd:root,encoding:"utf8",maxBuffer:Math.max(config.maxOutputBytes,1_000_000),windowsHide:true,env:makeRestrictedBashEnv(config)});
+  const result=spawnSync(invocation.command,invocation.args,{cwd:root,encoding:"utf8",maxBuffer:Math.max(config.maxOutputBytes,1_000_000),windowsHide:true,timeout:args[0]==="sync"?120_000:5_000,env:makeRestrictedBashEnv(config)});
   if(result.error||result.status!==0) throw new Error(redactSensitiveText(result.error?.message||String(result.stderr??"").trim()||`CodeGraph exited with status ${result.status}`));
   return {stdout:String(result.stdout??""),stderr:redactSensitiveText(String(result.stderr??""))};
 }

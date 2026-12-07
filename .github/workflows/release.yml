@@ -102,10 +102,14 @@ jobs:
           RELEASE_FILE: ${{ steps.package.outputs.file }}
         run: |
           set -euo pipefail
+          # Keep the immutable legacy updater on its compatible release.
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')" = v0.35.3
           gh release create "$GITHUB_REF_NAME" \
             "$RELEASE_FILE" \
             "$RELEASE_FILE.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
+            --latest=false \
             --generate-notes \
             --title "CodexPro Full ${GITHUB_REF_NAME#v}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')" = v0.35.3

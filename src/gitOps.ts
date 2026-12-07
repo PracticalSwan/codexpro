@@ -37,7 +37,7 @@ function resolveGitExecutable(config?: CodexProConfig): string | null {
   // different login shell can reorder PATH (notably Apple Git vs Homebrew Git).
   const unixBash = process.platform !== "win32" && config ? resolveBashRuntime(config) : undefined;
   const lookup = process.platform === "win32"
-    ? spawnSync("where.exe", ["git"], { encoding: "utf8", windowsHide: true })
+    ? spawnSync("where.exe", ["git"], { encoding: "utf8", windowsHide: true, timeout: 2000 })
     : spawnSync(unixBash?.executable ?? "/bin/bash", ["-lc", "command -v git"], {
         encoding: "utf8", timeout: 2_000,
         env: config ? makeRestrictedBashEnv(config) : process.env
@@ -70,7 +70,7 @@ function runGit(config: CodexProConfig, cwd: string, args: string[], maxOutputBy
   const result = spawnSync(resolveGitExecutable(config) ?? "git", args, {
     cwd,
     encoding: "utf8",
-    maxBuffer: maxOutputBytes,
+    maxBuffer: maxOutputBytes, timeout: 10_000, windowsHide: true,
     env: { ...process.env, NO_COLOR: "1" }
   });
   if (result.error) {
@@ -217,7 +217,7 @@ export function gitRecentCommits(config: CodexProConfig, workspace: Workspace, m
   ], {
     cwd: workspace.root,
     encoding: "utf8",
-    maxBuffer: config.maxOutputBytes,
+    maxBuffer: config.maxOutputBytes, timeout: 10_000, windowsHide: true,
     env: { ...process.env, NO_COLOR: "1" }
   });
   if (result.error || result.status !== 0) return [];

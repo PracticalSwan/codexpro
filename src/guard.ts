@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { minimatch } from "minimatch";
+import { Minimatch } from "minimatch";
 import type { CodexProConfig } from "./config.js";
 import { expandHome } from "./config.js";
 
@@ -168,6 +168,8 @@ export class WorkspaceManager {
 }
 
 export class PathGuard {
+  private blockedPatternKey = "";
+  private blockedPatterns: Array<{ full: Minimatch; basename: Minimatch }> = [];
   constructor(
     private readonly config: CodexProConfig,
     private readonly configForWorkspace?: (workspace: Workspace) => CodexProConfig
@@ -184,11 +186,17 @@ export class PathGuard {
     const matchPaths = nocase
       ? [...new Set([rel, rel.split("/").map((segment) => segment.split(":", 1)[0]).join("/")])]
       : [rel];
-    return this.effectiveConfig(workspace).blockedGlobs.some((glob) =>
-      matchPaths.some((candidate) =>
-        minimatch(candidate, glob, { dot: true, nocase, matchBase: false }) ||
-        minimatch(path.basename(candidate), glob, { dot: true, nocase, matchBase: true })
-      )
+    const globs = this.effectiveConfig(workspace).blockedGlobs;
+    const key = JSON.stringify(globs);
+    if (key !== this.blockedPatternKey) {
+      this.blockedPatterns = globs.map(glob => ({
+        full: new Minimatch(glob, { dot: true, nocase, matchBase: false }),
+        basename: new Minimatch(glob, { dot: true, nocase, matchBase: true })
+      }));
+      this.blockedPatternKey = key;
+    }
+    return this.blockedPatterns.some(({ full, basename }) =>
+      matchPaths.some(candidate => full.match(candidate) || basename.match(path.basename(candidate)))
     );
   }
 

@@ -131,7 +131,7 @@ export async function runChecks(request: {
   const discovered = await discoverTrustedChecks(request.config, request.guard, request.workspace);
   const selectedChecks = selectTrustedChecks(discovered, request.checkIds);
   const results: CheckExecutionResult[] = [];
-  const sourceBefore = captureSourceIdentity(request.workspace.root);
+  const sourceBefore = captureSourceIdentity(request.workspace.root, request.config.gitExecutable);
   const requestedTimeoutMs = Math.max(1_000, Math.min(request.timeoutMs ?? 30_000, request.config.maxBashTimeoutMs));
   for (const check of selectedChecks) {
     const result = await runBash(request.config, request.guard, request.workspace, check.command, { timeoutMs: requestedTimeoutMs, sessionId: request.sessionId });
@@ -142,7 +142,7 @@ export async function runChecks(request: {
     });
   }
   const routing = verificationRoutingHint(request.config, selectedChecks, request.timeoutMs, "start_checks");
-  return { ok: results.every((result) => result.ok), complete: true, remainingCheckIds: [], selectedChecks, results, routing, execution_hint: routing.executionHint, source_evidence: compareSourceIdentity(sourceBefore, captureSourceIdentity(request.workspace.root)) };
+  return { ok: results.every((result) => result.ok), complete: true, remainingCheckIds: [], selectedChecks, results, routing, execution_hint: routing.executionHint, source_evidence: compareSourceIdentity(sourceBefore, captureSourceIdentity(request.workspace.root, request.config.gitExecutable)) };
 }
 export function selectVerificationChecks(analysis: ChangeAnalysis, discovered: TrustedCheck[]): TrustedCheck[] {
   const byCommand = new Map(discovered.map((check) => [check.command, check]));
@@ -175,6 +175,7 @@ export interface VerificationPlanResult {
   selectedChecks: TrustedCheck[];
   results: CheckExecutionResult[];
   ok: boolean | null;
+  status: "passed" | "failed" | "not_run" | "incomplete";
   complete: boolean;
   remainingCheckIds: string[];
   repair: VerificationRepairContract;
@@ -185,8 +186,14 @@ export interface VerificationPlanResult {
 
 export function finalizeVerificationResult(analysis: ChangeAnalysis, selectedChecks: TrustedCheck[], results: CheckExecutionResult[], state: { complete: boolean; remainingCheckIds?: string[] }, routing: VerificationRoutingHint, sourceEvidence?: VerificationSourceEvidence): VerificationPlanResult {
   const repair = buildVerificationRepairContract(analysis, results);
-  const effectiveRepair = !state.complete && repair.status === "passed" ? buildVerificationRepairContract(analysis, []) : repair;
-  return { ...(sourceEvidence ? { source_evidence: sourceEvidence } : {}), analysis, selectedChecks, results, ok: state.complete ? results.every((result) => result.ok) : null, complete: state.complete, remainingCheckIds: state.remainingCheckIds ?? [], repair: effectiveRepair, routing, execution_hint: routing.executionHint, failure_context: composeVerificationFailureContext(analysis, results) };
+  const selectedIds = new Set(selectedChecks.map(check => check.id));
+  const resultIds = new Set(results.map(result => result.check.id));
+  const remainingCheckIds = [...new Set([...(state.remainingCheckIds ?? []), ...[...selectedIds].filter(id => !resultIds.has(id))])];
+  const exactResults = selectedIds.size === selectedChecks.length && resultIds.size === results.length && [...resultIds].every(id => selectedIds.has(id));
+  const complete = state.complete && exactResults && !remainingCheckIds.length;
+  const status = !complete ? "incomplete" : !results.length ? "not_run" : results.every(result => result.ok) ? "passed" : "failed";
+  const effectiveRepair = !complete && repair.status === "passed" ? buildVerificationRepairContract(analysis, []) : repair;
+  return { ...(sourceEvidence ? { source_evidence: sourceEvidence } : {}), analysis, selectedChecks, results, ok: status === "passed" ? true : status === "failed" ? false : null, status, complete, remainingCheckIds, repair: effectiveRepair, routing, execution_hint: routing.executionHint, failure_context: composeVerificationFailureContext(analysis, results) };
 }
 
 export async function verifyChanges(request: {
@@ -201,7 +208,7 @@ export async function verifyChanges(request: {
   const { analysis, selectedChecks } = await prepareVerification({ config: request.config, guard: request.guard, workspace: request.workspace, changedPaths: request.changedPaths });
   if (request.run === false || !selectedChecks.length) {
     const routing = verificationRoutingHint(request.config, selectedChecks, request.timeoutMs, "start_verification");
-    return { analysis, selectedChecks, results: [], ok: selectedChecks.length ? null : true, complete: selectedChecks.length === 0, remainingCheckIds: selectedChecks.map((check) => check.id), repair: buildVerificationRepairContract(analysis, []), routing, execution_hint: routing.executionHint };
+    return { analysis, selectedChecks, results: [], ok: null, status: "not_run", complete: selectedChecks.length === 0, remainingCheckIds: selectedChecks.map((check) => check.id), repair: buildVerificationRepairContract(analysis, []), routing, execution_hint: routing.executionHint };
   }
   const executed = await runChecks({
     config: request.config,

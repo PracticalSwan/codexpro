@@ -26,3 +26,22 @@ Use for release and connector launch readiness, not routine documentation edits.
 - [ ] Confirm public site navigation and links.
 
 Do not describe CodexPro as an approved public ChatGPT app unless the applicable app review has actually succeeded.
+
+## v0.36.0 public adoption qualification (planned; not yet satisfied)
+
+Follow the [master plan](docs/superpowers/plans/2026-12-07-public-adoption-baseline.md) and [qualification specification](docs/superpowers/specs/2026-12-07-public-adoption-qualification.md). Check each applicable gate against the exact candidate; retain evidence and explain unverified paths. Release authorization remains separate.
+
+- [ ] Reconcile the released, installed and running baseline, effective permissions, expected tools and concurrent work before implementation.
+- [ ] Capture reproducible small/large workspace and workflow baseline/candidate measurements; report medians, tail latency, output bytes, scenario correctness, environment and limitations. No reduction in required evidence, containment or authorization checks.
+- [ ] Verify context coverage, identity, truncation, optional-provider fallback, no-check/stale/partial verification truth, snapshot continuity and lost-response recovery; preserve existing tool and consumer compatibility.
+- [ ] Reproduce and address justified transport-capacity and concurrent-write risks; run affected safety regressions and preserve blocked paths, process ownership and exact mutation boundaries.
+- [ ] Plan 61(e): verify accurate HTTP rejection reasons, active-request protection, session expiry/capacity/disconnect and supported reinitialization; verify the actual connector and distinguish incident hypotheses from reproduced causes.
+- [ ] Plan 61(d): investigate the reported failure-image denial and fix confirmed CodexPro delivery faults. Verify actual native image visibility of authorized recognizable failure screenshots in eligible ChatGPT Full Tunnel, not metadata alone; preserve legitimate access denials and bounded image limits. Unresolved authorized image delivery failure blocks public adoption qualification.
+- [ ] Protect pre-engine-check v0.35.3 updaters from the Node22-only release: preserve the compatible legacy latest endpoint, verify non-latest publication before and after release, and test actual Node20 migration refusal in isolation. Node20 remains unsupported for new installations.
+- [ ] Qualify maintained Node LTS versions and clean package install on Windows x64, Linux x64, Intel macOS and Apple Silicon macOS. Record actual OS/arch, runtime, shell, Git and optional-provider evidence, not CI alone.
+- [ ] Independently follow the documented first-use sequence with narrow allowed roots, safe default modes, credential separation and explicit authority for a bounded edit/check; verify the live ChatGPT connection on eligible supported accounts and each advertised fallback.
+- [ ] Verify controlled failures, troubleshooting, port/runtime conflicts, update opt-out and integrity, manual lifecycle, uninstall/reinstall, and preservation of profiles, preferences, trust and credentials.
+- [ ] Review accurate prerequisites, eligibility, known limitations, English/Chinese docs, site navigation, privacy, support/issue templates and no-secret reporting instructions.
+- [ ] Record independent human onboarding outcomes (target 3–5 eligible testers if available), consent and assistance level without private data. If independent validation is unavailable, use only the qualified preview label; do not claim independent readiness.
+- [ ] Verify exact-candidate cross-platform CI, Pages, release workflow, checksum, signed provenance, isolated public-URL install and CLI/build identity under separately authorized publication.
+- [ ] Resolve critical correctness, security and compatibility failures before readiness; clearly distinguish untested/unavailable paths, provisional preview and independently qualified public recommendation.

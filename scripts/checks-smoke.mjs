@@ -102,6 +102,14 @@ try {
   assert.equal(verification.complete, false);
   assert.deepEqual(verification.remainingCheckIds, verification.selectedChecks.map((check) => check.id));
 
+  assert.equal(verification.ok, null);
+  assert.equal(verification.status, 'not_run');
+  await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: {} }));
+  const noChecks = await verifyChanges({ config, guard, workspace, changedPaths: ['src.ts'] });
+  assert.equal(noChecks.selectedChecks.length, 0);
+  assert.equal(noChecks.results.length, 0);
+  assert.equal(noChecks.ok, null);
+  assert.equal(noChecks.status, 'not_run');
   console.log('checks smoke passed');
 } finally {
   for (const key of envKeys) {

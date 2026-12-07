@@ -1,0 +1,70 @@
+# v0.36.0 implementation checkpoint — 2026-12-07
+
+Companion to [master plan](2026-12-07-public-adoption-baseline.md) and [qualification specification](../specs/2026-12-07-public-adoption-qualification.md). This is partial implementation evidence, not a release or public-adoption claim.
+
+## Source and runtime
+
+Local branch v0.36.0-public-adoption, based on abfa8ad68fdd8ea13e3de3910cda5cd7c9c528d3 (origin/main at start). Prior 11 planning changes retained. Installed and running v0.35.3 unchanged. No version bump, commit, push, tag, public release, global installation, runtime restart, npm publication or directory submission. No new MCP tools or dependencies.
+
+## Plan 58: measured initial baseline
+
+Developer-only runner: scripts/workflow-evaluation.mjs. Installed v0.35.3 dist versus working candidate; Windows x64, Node 22.19.0, Git 2.51.0, optional providers disabled. Fresh-cache sample counts 5/2; warm 30/5; read-many 30 each. Fresh cache means new in-process cache, not a cold OS/process.
+
+| Metric (ms except bytes) | 50 baseline | 50 candidate | 5,000 baseline | 5,000 candidate |
+|---|---:|---:|---:|---:|
+| Fresh median | 278.91 | 230.49 | 5141.61 | 3119.49 |
+| Fresh p95 | 307.22 | 259.79 | 6712.29 | 3936.69 |
+| Warm median | 286.34 | 239.07 | 3515.73 | 2095.10 |
+| Warm p95 | 319.06 | 260.37 | 3571.62 | 2231.87 |
+| Read-many median | 1.72 | 1.98 | 1.81 | 0.68 |
+| Serialized context bytes | 2572 | 2855 | 2554 | 2836 |
+
+Large warm median decreased 40.4%; serialized context increased ~11%. Not an actual tokenizer or ChatGPT end-to-end benchmark. Sample sizes, OS cache and workload limitations apply. Measurements preceded later HTTP/image/snapshot changes. Broader transport/host latency, provider-enabled scan/subprocess counts, tool-call efficiency and complete workflow rubric remain open. Baseline both fixtures incorrectly reported zero-check success and capped event completeness; candidate reports null and truncated.
+
+## Plans 59–60: implementation and limits
+
+Approximate evidence-byte ceiling from target tokens, explicit mandatory instruction coverage and partial sections, selected source hash revalidation, stronger context/provider/workspace/policy fingerprint, resumable parity, bounded multi-read/search coverage, compiled blocked glob reuse, single NUL-delimited Git inventory respecting configured executable, bounded CodeGraph calls, capped/metadata-only event coverage. Guarded inventory still precedes cache reuse. Legacy envelope retained. Size regression means deduplication remains open; compact contract conditional on measured benefit and actual client compatibility. Whole-envelope budgeting, exact boundary/range semantics, provider-call counts/fallback and wider event race review remain open.
+
+Verification distinguishes passed/failed/not_run/incomplete, detects missing/duplicate results, avoids zero-check success. Partial jobs report incomplete; resumed provenance conservative. Source identity uses configured Git. Task snapshots include server-captured workspace/branch/source/policy and selected guarded file hashes. Legacy/incomplete source unknown; changed file/policy/workspace stale. Restricted-path tests passed. Fresh Git/branch and broader stale/resumed-job/recovery evidence remain open.
+
+## Plan 61: reproduced failures and visual evidence
+
+Installed v0.35.3 capacity=1 fixture admitted second initialization (200) during active call; candidate rejected 503, retained active call, allowed later idle eviction, classified reason codes and reinitialized after real 60s expiry. HTTP smoke now measures normal closure against prior deliberate rejection count. Normal GET stream closure is not a failure. Original 21:04 ICT incident remains unattributed; candidate live recovery, interrupted requests/concurrent initialization qualification remain open.
+
+External creator fixture reproduced overwrite of competing new destination in v0.35.3. Candidate same-directory hardlink publication fails closed on collision, preserves competing content and foreign staging files, validates owned stage and destination identity. No-clobber, safety and operation tests passed on Windows NTFS. Unsupported hardlink filesystems and wider external same-user race analysis remain open; no sandbox guarantee.
+
+Actual refreshed v0.35.3 native connector images visually inspected:
+- Synthetic 800x450, 9709 bytes, SHA-256 c9135142a5d2d3ed85b84538c594a127f02d242234eba06d91d754eb5056654c, red square and green circle, marker CP36-VISUAL-7241.
+- Authorized representative 1920x991 screenshot, 2383190 bytes, SHA-256 dd268ddb72aeb16c3fbaf2196e58a51b85f735aec83c514131a42981691fddd7, visible environment/obstructing object, using supported size override.
+
+Original denial source and root cause not established. No private image retained. Candidate bounded reads detect changes and basic incomplete format structure; PNG/JPEG/GIF/WebP, size override, missing/blocked/truncated fixtures passed. Corrected malformed legacy PNG test fixture. Stdio smoke native PNG passed. This is not full image decoding proof. Actual v0.36 candidate connector image visibility remains a critical gate.
+
+## Plans 62–63: verification and qualification
+
+Node release policy rechecked 2026-12-07: Node20 EOL, Node22/24 maintained LTS (https://nodejs.org/en/about/previous-releases). Candidate engines, lock root, doctor and Linux CI minimum >=22; recommend patched Node24 LTS. No installed Node change. Existing pinned workflows retained. EN/ZH prerequisites and site, first read-only workflow, image/connection troubleshooting and two privacy-conscious issue templates updated. Working connector proves eligibility only in observed configuration. See https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt for current plan/workspace caveats.
+
+2026-12-07 14:51:31–14:57:45 UTC: npm ci && npm run release:check && git diff --check exit 0, 6m14s. Full smoke (including new no-clobber and expiry), stress, npm audit (0 vulnerabilities), pack dry-run and isolated package installation passed on Windows Node22.19.0. Candidate version metadata intentionally still 0.35.3; pack reported 2850393 bytes and unpacked 5615597 bytes, not a published checksum or signed artifact. Safety preflight 48 files, 0 new issues, 7 unchanged secret-like notices. LF/CRLF notices non-fatal. Task-owned scratch and synthetic image fixture removed after identity/containment validation; historical uncertain artifact untouched.
+
+Remaining: broader requirements identified above; final reviewed exact candidate, full lifecycle/uninstall/provenance/support documentation and links, hosted Windows/Linux/macOS ARM and Intel + Pages, independent 3–5 eligible testers if available and separately authorized, actual candidate ChatGPT connection/recovery/native images after user-controlled startup, signed release checksum/provenance/public URL consumer, protected global installation. Independent validation unavailable in this session; no fabricated tester results. Do not bypass critical gates or describe this as a released or recommended baseline. Preserve stable v0.35.3 and links; no agent restart. Conditional compact format and other optional improvements remain evidence-gated.
+
+## Continuation — migration and policy review (2026-12-07)
+
+Additional local fixes: exact delivered multi-read ranges, bounded related-source excerpts, failed Git-inventory coverage, bounded Git execution, staged/unstaged and branch identity, recovery references, policy-aware event rebaselining, disconnect recovery, and HTTP native PNG delivery. SDK compact result format is explicit opt-in. Legacy responses remain the default. Same synthetic fixture serialized envelopes:
+
+| Tool | Legacy bytes | Compact bytes | Reduction |
+|---|---:|---:|---:|
+| read_many | 27067 | 13507 | 50.1% |
+| search_many | 66852 | 16508 | 75.3% |
+| gather_context | 42389 | 14903 | 64.8% |
+| prepare_subtask_context | 41948 | 14911 | 64.5% |
+
+Canonical evidence equivalence passed; these are serialized bytes, not actual host tokens or end-to-end latency. HTTP native PNG byte equality and compact read_many passed. Actual candidate ChatGPT client consumption remains unverified. The 15:27:08–15:33:42 UTC local release gate passed (6m34s); subsequent changes invalidate it as exact final-candidate proof.
+
+### Additional operator requirements
+
+- P0 Node20 migration: exact immutable v0.35.3 source (release commit 3a7d5c4087f7120a85b6bf92e6e29704a2d7ff7c) consults GitHub latest and installs with ignore-scripts, without engine-strict. New releases must use latest=false and verify the legacy latest endpoint remains v0.35.3 before and after publication. New updater discovers a bounded stable release list and enforces engine-strict/force=false at dry-run and install. Real isolated incompatible-package refusal preserved installation and left no replacement lock. Exact legacy selector test passed on Node22 with impossible engine fixture; hosted Node20-only migration test exercises actual >=22 boundary. Manual one-time upgrade after moving to maintained Node. Do not promote incompatible releases to GitHub latest while old updaters may reach it. No Node20 production support. Current public latest is still v0.35.3; post-publication check outstanding.
+- P1 task snapshot: versioned canonical effective configuration and policy-document identity including tool rules; credential presence rather than values; legacy partial fingerprint unknown. Changed Git push, transcript/Goal/service permissions, nested limits, policy document and ordering tested. Tightened policy across actual isolated HTTP sessions returned stale.
+- P1 submodule freshness: Gitlinks detected; superproject cannot attest nested working-tree contents. Completeness false and unchanged/current-match unknown, including repeated edits in already-dirty submodule fixture. No recursive verifier introduced.
+- P2 rename inference: require unique content in both snapshots and matching single-link file identity. Ambiguous duplicates and independently created identical content produce separate create/delete. Incomplete inventory rebaselines. Signature grouping linear. Shared tracker uses calling session guard and policy digest. Actual isolated HTTP policy-change test rebaselined without disclosing earlier visible paths.
+
+Focused build, context, source, async verification, HTTP lifecycle, auto-update and legacy tag regressions passed. Remaining gates: exact local/hosted candidate, actual user-started candidate tunnel and image visibility, qualified artifact/public release, protected global install and independent onboarding.

@@ -12,7 +12,7 @@ import { searchOptionalAnalysisProviders } from "./providers.js";
 import type { AnalysisSearchIntent, StructuredSearchMatch, StructuredSearchResult, WorkspaceAnalysis } from "./types.js";
 
 function cacheKey(workspace: Workspace, fingerprint: string, config: CodexProConfig): string {
-  return `${workspace.id}:${fingerprint}:${JSON.stringify(config.analysisLimits)}`;
+  return `${workspace.id}:${fingerprint}:${JSON.stringify([config.analysisLimits, config.blockedGlobs, config.maxReadBytes])}`;
 }
 
 function areasFor(files: WorkspaceAnalysis["files"]): WorkspaceAnalysis["areas"] {

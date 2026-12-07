@@ -24,6 +24,10 @@ HTTP 回退模式可使用 `codexpro connection-test --root /path/to/repo`，该
 
 启动器可在隧道客户端退出或持续异常时恢复该子进程，不重启本地 MCP 服务。通过就绪检查后才恢复连接状态。若恢复失败，检查 `codexpro status` 和 `connection_diagnostics`。
 
+## 为什么旧版自动更新器不提供较新的发行版？
+
+旧版更新器无法强制检查新的 Node.js 版本要求，因此 GitHub 的 latest 接口保留 v0.35.3；较新版本应从完整发行列表选择。请先升级至仍维护的 Node.js 22 或 24，然后使用 npm 的 engine-strict 选项手动安装已验证的发行包。详见 [Node.js 兼容性迁移](GETTING_STARTED.md#nodejs-compatibility-migration)。
+
 ## 为什么更新安装包后，运行中的服务版本没有改变？
 
 已安装 CLI 的版本、已保存的项目配置和正在运行的实例是不同的状态。使用 `codexpro --version`、`codexpro status` 及已连接的 `server_config` 中的构建信息分别确认。修改设置或安装包不代表现有进程已经更新。获得授权后停止指定实例，再手动启动正确的安装版本。见[运行实例生命周期](GETTING_STARTED.md#runtime-and-profile-lifecycle)。
@@ -68,8 +72,17 @@ ChatGPT 控制工具活动的分组和保留。需要详细的已保留输出时
 
 使用 `codexpro stop` 停止已验证归属的工作区实例。见[更新指南](GETTING_STARTED.md#update-or-build-from-source)和[交接工作流](docs/usage-workflows.md#handoff-workflows)。外部操作结果不明确时不可盲目重试。
 
+## 如何卸载或重新安装？
+
+确认全局 Node 环境、已保存的配置及运行实例的归属。仅停止目标实例，然后使用 npm uninstall -g codexpro-full。默认保留配置、信任记录和凭据，不要删除无关软件包。详见[卸载与重装](GETTING_STARTED.md#uninstall-or-reinstall)。下载发行包后校验 SHA-256；如可用，可通过 GitHub CLI 独立验证签名来源证明，启动时自动更新仅校验摘要。
+
 ## 能否安全地用于生产环境？
 
 CodexPro 是本地开发桥，不是操作系统沙箱或共享生产授权系统。启用 Full Bash 或公开 HTTP 回退之前，请阅读[安全说明](SECURITY.md)。
 
 发行变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+
+
+## 为什么已授权的图片无法显示？
+
+确认明确的工作区 ID、有效策略、文件格式和大小，并等待截图写入完成。默认图片限制最多为 2 MB；显式 max_bytes 参数最多允许 6 MB 的原始图片数据，但仍受连接器限制。仅返回元数据不能证明图片已显示。不得绕过合法拒绝；使用不含敏感信息的测试图片和脱敏错误信息排查文件、传输或客户端渲染问题。

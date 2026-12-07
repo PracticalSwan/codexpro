@@ -3855,7 +3855,7 @@ async function runDoctor(argv) {
     ...(profile.profilePath ? [labelValue('Profile', profile.profilePath)] : [])
   ]);
 
-  record(compareMajorVersion(process.versions.node, 20) ? 'ok' : 'fail', 'Node', `v${process.versions.node} (requires >=20)`);
+  record(compareMajorVersion(process.versions.node, 22) ? 'ok' : 'fail', 'Node', `v${process.versions.node} (requires >=22)`);
   record(fs.existsSync(httpPath) && fs.existsSync(serverPath) ? 'ok' : 'fail', 'Build artifacts', fs.existsSync(httpPath) ? 'dist ready' : 'missing dist/http.js; run npm install && npm run build');
   record(fs.existsSync(path.join(projectRoot, 'package.json')) ? 'ok' : 'fail', 'Package root', projectRoot);
   record(identity.version !== 'unknown' ? 'ok' : 'warn', 'Build provenance', `${identity.revision || 'revision unknown'} (${identity.channel})`);

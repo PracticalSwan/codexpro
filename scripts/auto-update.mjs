@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 const REPO = 'https://github.com/PracticalSwan/codexpro';
-const LATEST = 'https://api.github.com/repos/PracticalSwan/codexpro/releases/latest';
+// The legacy /latest endpoint stays on the Node20-compatible release.
+const RELEASES = 'https://api.github.com/repos/PracticalSwan/codexpro/releases?per_page=30';
 const HOSTS = new Set(['github.com','api.github.com','release-assets.githubusercontent.com','objects.githubusercontent.com']);
 const PACKAGE = 'codexpro-full';
 const LOCK = '.codexpro-full-update.lock';
@@ -41,6 +42,17 @@ export function selectRelease(release,current) {
   const digest=release.assets.find(a=>a.name===file).digest;
   if (digest!=null && !/^sha256:[a-f0-9]{64}$/i.test(digest)) throw Error('Unsupported release asset digest.');
   return {version,file,url,checksumUrl:url+'.sha256',digest:digest?.slice(7).toLowerCase()};
+}
+
+export function selectNewestRelease(releases,current) {
+  if (!Array.isArray(releases) || releases.length > 30) throw Error('Invalid release list.');
+  const eligible=releases.filter(item=>item?.draft===false && item?.prerelease===false && typeof item.tag_name==='string' && item.tag_name.startsWith('v') && semver(item.tag_name.slice(1)));
+  eligible.sort((a,b)=>{
+    const av=semver(a.tag_name.slice(1)),bv=semver(b.tag_name.slice(1));
+    for(let i=0;i<3;i++) if(av[i]!==bv[i]) return bv[i]-av[i];
+    return 0;
+  });
+  return eligible.length ? selectRelease(eligible[0],current) : null;
 }
 
 export function verifyReleaseBytes(release,bytes,sidecar) {
@@ -150,7 +162,7 @@ function removeOwnedFile(file,identity) {
 }
 
 export async function runAutoUpdate({packageRoot,userHome,enabled,deps={}}) {
-  const io={globalRoot:()=>npm(['root','-g'],5000),busy:()=>runtimeBusy(userHome),read:readRemote,install:file=>npm(['install','-g','--ignore-scripts','--no-audit','--no-fund',file],120000),identity:()=>installedIdentity(packageRoot),...deps};
+  const io={globalRoot:()=>npm(['root','-g'],5000),busy:()=>runtimeBusy(userHome),read:readRemote,preflight:file=>npm(['install','-g','--dry-run','--engine-strict=true','--force=false','--ignore-scripts','--no-audit','--no-fund',file],120000),install:file=>npm(['install','-g','--engine-strict=true','--force=false','--ignore-scripts','--no-audit','--no-fund',file],120000),identity:()=>installedIdentity(packageRoot),...deps};
   // Avoid invoking npm or networking for source trees and ordinary workspace launches.
   if (path.basename(packageRoot)!==PACKAGE || path.basename(path.dirname(packageRoot))!=='node_modules') return {state:'not_global'};
   const lock=path.join(path.dirname(packageRoot),LOCK);
@@ -170,8 +182,8 @@ export async function runAutoUpdate({packageRoot,userHome,enabled,deps={}}) {
     else {
       const current=io.identity();
       if(current.packageName!==PACKAGE || !semver(current.version) || !['release','main'].includes(current.channel) || !/^[a-f0-9]{40,64}$/i.test(current.revision||'')) throw Error('Unverified installed build identity.');
-      const latest=JSON.parse((await io.read(LATEST,1024*1024,5000)).toString('utf8'));
-      const release=selectRelease(latest,current.version);
+      const releases=JSON.parse((await io.read(RELEASES,2*1024*1024,5000)).toString('utf8'));
+      const release=selectNewestRelease(releases,current.version);
       if(!release) outcome={state:'current'};
       else {
         const [bytes,sidecar]=await Promise.all([io.read(release.url,32*1024*1024,20000),io.read(release.checksumUrl,4096,10000)]);
@@ -184,6 +196,8 @@ export async function runAutoUpdate({packageRoot,userHome,enabled,deps={}}) {
           archive=path.join(scratch,release.file);
           const fd=fs.openSync(archive,'wx',0o600);
           try {archiveIdentity=fs.fstatSync(fd);fs.writeFileSync(fd,bytes);}finally{fs.closeSync(fd);}
+          // Reject unsupported engines and failed dependency resolution before package replacement.
+          io.preflight(archive);
           // Revalidate immediately before invoking npm and refuse changed preference or ownership.
           if (io.busy() || !samePath(path.dirname(packageRoot),io.globalRoot()) || !sameBuildIdentity(io.identity(),current) || !autoUpdateEnabled(userHome)) {
             outcome={state:'deferred'};

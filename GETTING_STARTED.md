@@ -4,7 +4,7 @@
 
 | Requirement | Check |
 | --- | --- |
-| Node.js 20+ and npm | `node --version`, `npm --version` |
+| Node.js 22+ (latest patched Node.js 24 LTS recommended) and npm | `node --version`, `npm --version` |
 | Git for repository intelligence, checks and Goals | `git --version` |
 | Bash for shell-backed operations | On Windows install Git for Windows, or explicitly configure WSL |
 | Official OpenAI tunnel-client for default transport | Download the matching OS/architecture asset from [tunnel-client releases](https://github.com/openai/tunnel-client/releases/latest) |
@@ -21,7 +21,7 @@ npm install -g https://github.com/PracticalSwan/codexpro/releases/download/v0.35
 codexpro --version
 ```
 
-For newer releases, use the matching tarball and SHA-256 sidecar from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases/latest). The upstream npm package `codexpro@latest` is not CodexPro Full.
+For newer releases, use the matching tarball and SHA-256 sidecar from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases). The upstream npm package `codexpro@latest` is not CodexPro Full.
 
 ### Verify a downloaded package
 
@@ -33,6 +33,12 @@ Get-Content -LiteralPath .\codexpro-full-VERSION.tgz.sha256
 ```
 
 On Linux use `sha256sum codexpro-full-VERSION.tgz`; on macOS use `shasum -a 256 codexpro-full-VERSION.tgz`. Do not install if the digests differ. After matching them, run `npm install -g ./codexpro-full-VERSION.tgz`.
+
+For independent provenance verification, if GitHub CLI is available, run the following against the downloaded archive. Replace VERSION and RELEASE_COMMIT with the actual release tag version and exact verified source revision:
+
+    gh attestation verify codexpro-full-VERSION.tgz --repo PracticalSwan/codexpro --signer-workflow PracticalSwan/codexpro/.github/workflows/release.yml --source-ref refs/tags/vVERSION --source-digest RELEASE_COMMIT --deny-self-hosted-runners
+
+The startup updater verifies the checksum, not the signed attestation. The optional manual verification above establishes artifact provenance, not absence of defects.
 
 If the installed command is not found, inspect `npm prefix -g` and the PATH used by the current shell. On Windows, `Get-Command codexpro` helps identify the selected installation; on POSIX, use `command -v codexpro`. The CLI, MCP server and active runtime can be different versions until the current instance is stopped and manually relaunched.
 
@@ -77,6 +83,14 @@ Use read-only calls first, with the desired plugin selected in ChatGPT.
 5. `codexpro_self_test`: diagnose missing executables or optional integrations when relevant.
 
 If a tool is missing, first check mode and optional flags rather than increasing permissions immediately. An installed package does not guarantee that ChatGPT refreshed its tool schema. Reconnect or refresh the plugin through the current UI after a deliberate profile change and manual launch.
+
+### Read-only onboarding and first authorized edit
+
+Use a small disposable repository first, not a home directory or a repository containing sensitive data. Start with the exact root and \`--write off --bash off\` (the standard profile otherwise permits workspace writes and Safe Bash). Inspect the effective policy and confirm the expected workspace. After a read-only call succeeds, manually stop and relaunch with only the permissions needed for your fixture edit and trusted check. Never disable authentication or broaden roots as a troubleshooting shortcut.
+
+For an image failure, confirm the explicit workspace ID, effective policy, format and file size. The default image limit is at most 2 MB, and an explicit \`max_bytes\` can request up to 6 MB of image bytes (base64 increases the envelope by roughly one third). Wait for the producer to finish writing. A denied path must remain denied. An image metadata response alone does not demonstrate that ChatGPT rendered the image. If an authorized file fails, record sanitized error details and retry through the supported connection, not an alternate access route.
+
+For HTTP failures, inspect \`connection_diagnostics\` and distinguish session errors, authorization, capacity and transport interruption. A missing or expired session requires a fresh supported initialization, not weakening the safety policy. Reconcile operations and file/Git state before repeating mutations.
 
 ## Configuration reference
 
@@ -166,7 +180,11 @@ Replace the placeholder IDs. Two live launchers cannot share one OpenAI tunnel I
 
 ## Update or build from source
 
-Global npm installations check for strictly newer stable GitHub releases at manual startup and verify the archive checksum. Updates defer if runtime ownership is active or uncertain. After a successful update, run `codexpro start` again. Disable with `codexpro settings user-default --auto-update off`, restore with `on`, or use `codexpro start --auto-update off` for one launch. A failed replacement may retain a lock requiring operator review.
+### Node.js compatibility migration
+
+Before upgrading from v0.35.3 or earlier, upgrade Node.js to a maintained version (22 minimum, patched 24 LTS recommended), verify the intended npm prefix and stop only the owned runtime when authorized. Install the exact verified newer release manually using npm install -g --engine-strict=true --force=false with its archive. The pre-engine-check updater consults GitHub's /releases/latest endpoint and cannot safely enforce the new Node floor. That endpoint deliberately remains on v0.35.3; newer stable releases must not be marked latest while legacy updaters can reach it. This legacy routing is not a recommendation to continue using Node 20. Use the release list rather than the latest shortcut. The new updater checks a bounded release list, performs an engine-strict dry-run and enforces engines during installation. Unsupported engines leave the existing installation untouched.
+
+Global npm installations using the engine-aware updater check for strictly newer stable GitHub releases at manual startup and verify the archive checksum. Updates defer if runtime ownership is active or uncertain. After a successful update, run `codexpro start` again. Disable with `codexpro settings user-default --auto-update off`, restore with `on`, or use `codexpro start --auto-update off` for one launch. A failed replacement may retain a lock requiring operator review.
 
 For unreleased source changes:
 
@@ -180,6 +198,10 @@ npm pack
 ```
 
 Run `npm install -g ./codexpro-full-<version>.tgz` with the actual filename, then `codexpro --version`. Stop any user-owned runtime before replacing its installation. Profiles are stored separately under `~/.codexpro` by default.
+
+### Uninstall or reinstall
+
+Confirm the global Node environment using npm prefix -g and inspect all saved profiles and active CodexPro instances. Stop only the intended owned runtime with codexpro stop --root <project>, then verify its status. Run npm uninstall -g codexpro-full in the verified Node environment. Check package absence and executable resolution; do not remove an unrelated upstream package or its CLI. Saved profiles, preferences, trust and credentials remain separate under the configured CodexPro home. Preserve them by default; revoke unused keys through the provider and review any user-state deletion separately. To reinstall, use the verified release archive and start manually after checking configuration.
 
 ## Troubleshooting startup
 

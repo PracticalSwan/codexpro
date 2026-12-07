@@ -34,8 +34,21 @@ assert.ok(first.selectedItems.some((item) => item.kind === 'target' && item.path
 assert.ok(first.selectedItems.some((item) => item.kind === 'test' && item.path === 'test/a.test.ts'));
 assert.ok(first.selectedItems.every((item) => item.reasons.length > 0 && Number.isFinite(item.score)));
 
+const missingGit = { ...config, gitExecutable: path.join(root, 'missing-git-executable') };
+const { inventoryWorkspace } = await import('../dist/analysis/inventory.js');
+const unavailable = await inventoryWorkspace(missingGit, new PathGuard(missingGit), workspace);
+assert.equal(unavailable.coverage.truncated, true);
+assert.equal(unavailable.files.length, 0);
+assert(unavailable.coverage.warnings.some(warning => warning.includes('known Git worktree')));
 const cached = await gatherContextV2({ config, guard, workspace, cache, strategy: 'task', targetPath: 'src/a.ts', includeTests: true, maxBytes: 6000, targetTokens: 1200 });
 assert.equal(cached.cache.hit, true);
+const tiny = await gatherContextV2({ config, guard, workspace, cache, targetPath: 'src/a.ts', maxBytes: 6000, targetTokens: 8 });
+assert.ok(tiny.bytes <= 32);
+assert.equal(tiny.effectiveMaxBytes, 32);
+assert.equal(tiny.instructionsComplete, false);
+assert.equal(tiny.truncated, true);
+assert.ok(tiny.requiredInstructionSources.includes('AGENTS.md'));
+assert.equal(tiny.deliveredTextBytes, Buffer.byteLength(tiny.text));
 const symbol = await gatherContextV2({ config, guard, workspace, cache, strategy: 'symbol', targetSymbol: 'alpha', targetPath: 'src/a.ts', maxBytes: 6000 });
 assert.equal(symbol.strategy, 'symbol');
 assert.ok(symbol.selectedItems.some((item) => item.path === 'src/a.ts' && item.reasons.some((reason) => /symbol/i.test(reason))));
@@ -63,6 +76,11 @@ const publicCached = await client.callTool({ name: 'gather_context', arguments: 
 assert.equal(publicCached.structuredContent.cache.hit, true);
 assert.equal(publicCached.structuredContent.complete, true);
 assert.equal(publicCached.structuredContent.continuation_token, null);
+const publicTiny = await client.callTool({ name: 'gather_context', arguments: { target_path: 'src/a.ts', target_tokens: 8 } });
+assert.equal(publicTiny.structuredContent.effectiveMaxBytes, 32);
+assert.equal(publicTiny.structuredContent.instructionsComplete, false);
+assert.ok(publicTiny.structuredContent.bytes <= 32);
+assert.equal(publicTiny.structuredContent.truncated, true);
 const write = await client.callTool({ name: 'write', arguments: { path: 'src/new.ts', content: 'export const fresh = true;\n' } });
 assert.equal(write.isError, undefined);
 const afterWrite = await client.callTool({ name: 'gather_context', arguments: { target_path: 'src/a.ts', strategy: 'task', max_bytes: 6000 } });
@@ -73,5 +91,39 @@ assert.ok(publicSubtask.structuredContent.bytes <= 3000);
 const publicInspect = await client.callTool({ name: 'inspect_workspace', arguments: { max_files: 10 } });
 assert.equal(publicInspect.structuredContent.complete, true);
 assert.equal(publicInspect.structuredContent.continuation_token, null);
+// Same evidence in both formats; only explicit compact calls omit duplicates.
+const fixtureText = Array.from({length: 80}, (_, i) => 'export const marker' + i + ' = "synthetic-context-marker ' + 'x'.repeat(100) + '";').join(String.fromCharCode(10));
+await fs.writeFile(path.join(root, 'src', 'payload.ts'), fixtureText);
+const comparisons = [
+  ['read_many', {items:[{path:'src/payload.ts'}],max_total_bytes:30000}],
+  ['search_many', {items:[{query:'synthetic-context-marker',root:'src'}],max_total_bytes:60000,max_total_results:100}],
+  ['gather_context', {target_path:'src/payload.ts',max_bytes:30000}],
+  ['prepare_subtask_context', {target_path:'src/payload.ts',max_bytes:30000}]
+];
+for (const [name,args] of comparisons) {
+  const legacy = await client.callTool({name,arguments:args});
+  const compact = await client.callTool({name,arguments:{...args,result_format:'compact'}});
+  assert(!legacy.isError && !compact.isError, name);
+  const l = legacy.structuredContent, c = compact.structuredContent;
+  assert.equal(c.result_format,'compact');
+  assert.equal(c.truncated,l.truncated);
+  if (l.sections) {
+    assert.deepEqual(c.sections,l.sections);
+    assert.deepEqual(c.selectedItems,l.selectedItems);
+    assert.equal(c.instructionsComplete,l.instructionsComplete);
+    assert.equal(c.text,undefined);
+  } else if (name==='search_many') {
+    assert.deepEqual(c.items.map(item=>item.matches),l.items.map(item=>item.matches));
+    assert(c.items.every(item=>item.text===undefined));
+  } else assert.deepEqual(c.items,l.items);
+  assert.match(compact.content[0].text,/structuredContent/);
+  const legacyBytes=Buffer.byteLength(JSON.stringify(legacy));
+  const compactBytes=Buffer.byteLength(JSON.stringify(compact));
+  assert(compactBytes < legacyBytes * 0.75, name + ' must reduce result envelope by >=25%');
+  console.log(JSON.stringify({tool:name,legacyBytes,compactBytes,reductionPercent:+((1-compactBytes/legacyBytes)*100).toFixed(1)}));
+}
+const compactTiny = await client.callTool({name:'gather_context',arguments:{target_path:'src/a.ts',target_tokens:8,result_format:'compact'}});
+assert.equal(compactTiny.structuredContent.instructionsComplete,false);
+assert.match(compactTiny.content[0].text,/instructions_for_path/);
 await client.close();
 console.log('context v2 smoke passed');

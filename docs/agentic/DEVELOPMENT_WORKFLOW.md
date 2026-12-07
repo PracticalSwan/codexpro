@@ -8,6 +8,7 @@
 4. Verify proportionally; review the final diff and update affected docs. Clean validated task-owned artifacts.
 5. For authorized maintenance integrate into main, push origin/main and verify hosted results. Reinstall only if applicable and authorized under the runtime rule. Planning-only work changes no runtime, dependencies or external services.
 6. Record durable decisions/evidence in the relevant files, not transient logs. Report exact results, omissions and blockers.
+7. For explicit v0.36.0 implementation, reconcile the release/live baseline and follow the [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md). Capture reproducible baseline measurements before optimization. The [adoption qualification specification](../superpowers/specs/2026-12-07-public-adoption-qualification.md) and [public launch checklist](../../PUBLIC_LAUNCH_CHECKLIST.md) gate recommendations separately from software release. Document unsupported/unverified paths and incomplete human validation; do not infer readiness from CI alone. Planning-only work requires document/link/diff checks, not runtime suites or benchmarks.
 
 ## Verification policy
 - Documentation-only changes: inspect generated Markdown, links/paths, feature coverage, and Git diff; do not run runtime test suites.

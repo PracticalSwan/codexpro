@@ -175,6 +175,21 @@ try {
     const finalStatus = await callTool(client, "workspace_process_status", { workspace_id: workspaceId, process_id: processId });
     assert.notEqual(finalStatus.process.state, "running");
   });
+  let taskId, policyCursor;
+  await withFreshClient(url, token, async client => {
+    const snapshot = await callTool(client,"save_task_snapshot",{workspace_id:workspaceId,goal:"Synthetic policy continuity",files_inspected:["seed.txt"],verification:[],decisions:[],remaining_work:[]});
+    taskId = snapshot.snapshot?.id ?? snapshot.task_id;
+    assert(taskId);
+    policyCursor = (await callTool(client,"workspace_events",{workspace_id:workspaceId})).cursor;
+  });
+  await fs.writeFile(path.join(root,".codexpro-policy.json"),JSON.stringify({version:2,blockedGlobs:["seed.txt"],toolRules:[{action:"git_push",resource:"*",effect:"deny"}]}));
+  await withFreshClient(url, token, async client => {
+    const snapshot = await callTool(client,"load_task_snapshot",{workspace_id:workspaceId,task_id:taskId});
+    assert.equal(snapshot.source_freshness,"stale");
+    const events = await callTool(client,"workspace_events",{workspace_id:workspaceId,cursor:policyCursor});
+    assert.equal(events.rebaselineRequired,true);
+    assert.equal(events.events.length,0);
+  });
   console.log("http state continuity smoke passed");
 } finally {
   child.kill("SIGTERM");

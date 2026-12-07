@@ -4,7 +4,7 @@
 
 Connect ChatGPT to your local development projects through MCP.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/PracticalSwan/codexpro/ci.yml?branch=main)](https://github.com/PracticalSwan/codexpro/actions) [![Release](https://img.shields.io/github/v/release/PracticalSwan/codexpro)](https://github.com/PracticalSwan/codexpro/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/PracticalSwan/codexpro/ci.yml?branch=main)](https://github.com/PracticalSwan/codexpro/actions) [![Release](https://img.shields.io/github/v/release/PracticalSwan/codexpro)](https://github.com/PracticalSwan/codexpro/releases)
 
 [中文](README_ZH.md) · [Website](https://practicalswan.github.io/codexpro/) · [MIT License](LICENSE)
 
@@ -17,9 +17,9 @@ CodexPro runs on your computer and connects a compatible ChatGPT session to expl
 
 ## Quick start
 
-Requires Node.js 20+, Git for repository workflows, Windows/Linux/macOS (Intel or Apple Silicon), and a ChatGPT account with appropriate custom MCP access.
+Requires Node.js 22+ (latest patched Node.js 24 LTS recommended), Git for repository workflows, Windows/Linux/macOS (Intel or Apple Silicon), and a ChatGPT account with appropriate custom MCP access.
 
-1. Install `codexpro-full` from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases/latest) and complete the one-time tunnel setup in [Getting started](GETTING_STARTED.md).
+1. Install `codexpro-full` from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases) and complete the one-time tunnel setup in [Getting started](GETTING_STARTED.md).
 2. Run these commands in your project:
 
    ```bash

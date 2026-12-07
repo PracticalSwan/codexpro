@@ -14,6 +14,10 @@ For example, to inspect a TypeScript module:
 
 These are MCP tool argument objects, not shell commands. Paths are examples; use the real workspace-relative paths. A context batch that returns a continuation token must be continued with the same query, not treated as a completed inventory.
 
+Context target_tokens is an approximate evidence byte budget (four bytes per estimated token), not an exact tokenizer or total MCP-envelope limit. Inspect instructionsComplete, requiredInstructionSources, partialSections and truncated before editing. If instructions are incomplete, call instructions_for_path separately. Multi-read requestedRangeComplete describes delivery of the requested range; truncated may still indicate an intentional partial-file range. The delivered endLine never includes omitted lines.
+
+Legacy result format remains the default. The candidate supports explicit result_format: compact on read_many, search_many, gather_context and prepare_subtask_context for clients that expose structuredContent. Compact retains canonical structured evidence and replaces duplicated text with a summary. Use legacy if a client cannot expose structured content. Actual ChatGPT compatibility must be verified after refreshing the candidate connector; do not assume client support from a local SDK test.
+
 ## Inspect, edit and verify
 
 1. Call `server_config` and open the intended workspace. Retain its workspace ID.
@@ -88,6 +92,8 @@ Call `run_checks` with no `check_ids` to discover existing checks. Review the re
 ```
 
 Then use `start_verification` with the same reviewed changed paths if the checks will outlive the request. Do not supply arbitrary shell commands to these check tools. Retain the returned `job_id`, inspect `job_status`, and read bounded pages with `read_job_output`. Use the producer's supported `resume_job` only after an interrupted/paused job is reconciled. `cancel_job` checks worker ownership before signalling. Avoid duplicate work when a client disconnects or a job is still running.
+
+Verification status is passed, failed, not_run or incomplete; a completed request that selected no checks is not a successful verification. A passing build is evidence of that build, not necessarily a test run. Inspect source_evidence and job_status freshness independently of the execution result. Untracked files and assume-unchanged or skip-worktree entries can make Git provenance unknown. Resumed results are conservative when their earlier source state cannot be established.
 
 ### Resume after a connection or chat interruption
 

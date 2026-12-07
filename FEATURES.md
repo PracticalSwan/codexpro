@@ -119,6 +119,8 @@ Inspect `operation_status` after a lost or uncertain response. `revert_operation
 
 Calling `run_checks` without IDs discovers eligible checks; it does not accept arbitrary shell text as a check. `verify_changes` selects relevant checks from changed paths and can be called with `run:false` to inspect the selection first. A passed tool call does not imply its test command passed; inspect the actual exit and verification outcomes. See [task workflows](docs/usage-workflows.md#long-running-work-and-recovery).
 
+Verification result status and source freshness are distinct. No selected checks yields not_run and ok:null; it never implies a successful test. Changed or incomplete source evidence requires revalidation. Task snapshots include server-captured identity when available and remain advisory; a stale or unknown snapshot cannot grant authorization. Workspace event cursors require rebaselining after coverage or policy changes.
+
 ## Git and repository intelligence
 
 Use `git_status`, `git_diff` and `show_changes` to distinguish working tree and staged content; `git_history`, `git_show` and `git_blame` provide revision evidence. `package_graph` and `change_impact` help scope review and verification. Their results remain bounded and should be checked against project manifests and affected source.

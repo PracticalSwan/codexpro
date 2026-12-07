@@ -2044,6 +2044,10 @@ async function main(): Promise<void> {
     next();
   }
 
+  type HttpFailureReason = "auth_failure" | "auth_rate_limited" | "origin_denied" | "host_denied" | "missing_session" | "invalid_session" | "unknown_session" | "session_expired" | "session_evicted" | "capacity_rejected" | "malformed_request" | "payload_too_large" | "transport_interrupted" | "protocol_rejected" | "internal_error";
+  const responseReasons = new WeakMap<Response, HttpFailureReason>();
+  function failure(res: Response, reason: HttpFailureReason): void { responseReasons.set(res, reason); }
+
   function requestCorrelationId(req: Request): string | undefined {
     const value = (req as Request & { codexproRequestId?: string }).codexproRequestId;
     return typeof value === "string" ? value : undefined;
@@ -2058,7 +2062,19 @@ async function main(): Promise<void> {
       : randomUUID();
     (req as Request & { codexproRequestId?: string }).codexproRequestId = requestId;
     res.setHeader("X-CodexPro-Request-Id", requestId);
-    if (req.path === "/mcp") telemetry.record({ stage: "request_arrival", status: "ok", backend: "http", entityId: requestId });
+    if (/^\/mcp\/?$/i.test(req.path)) {
+      telemetry.record({ stage: "request_arrival", status: "ok", backend: "http", entityId: requestId });
+      let finished = false;
+      const recordResponse = (interrupted: boolean) => {
+        if (finished) return;
+        finished = true;
+        const reason = responseReasons.get(res) ?? (res.statusCode >= 500 ? "internal_error" : res.statusCode >= 400 ? "protocol_rejected" : interrupted ? "transport_interrupted" : undefined);
+        telemetry.record({ stage: "response", status: reason ? "error" : "ok", backend: "http", entityId: requestId,
+          ...(reason ? { event: "http_" + reason, reason } : req.method === "GET" && !res.writableFinished ? { sessionState: "stream_closed" } : {}) });
+      };
+      res.once("finish", () => recordResponse(false));
+      res.once("close", () => recordResponse(!res.writableFinished && !(req.method === "GET" && res.headersSent && res.statusCode < 400)));
+    }
     if (!logRequests) { next(); return; }
     const started = Date.now();
     console.error(`[CodexPro] ${req.method} ${req.path} received request_id=${requestId}`);
@@ -2083,6 +2099,7 @@ async function main(): Promise<void> {
   app.use("/mcp", (req, res, next) => {
     const origin = req.headers.origin;
     if (origin !== undefined && !allowedMcpOrigins.has(origin)) {
+      failure(res, "origin_denied");
       res.status(403).json({
         jsonrpc: "2.0",
         error: { code: -32000, message: "Forbidden: untrusted Origin" }
@@ -2101,6 +2118,7 @@ async function main(): Promise<void> {
       const localHost = canonicalHost && (localHttpOrigins.has(`http://${canonicalHost}`) ||
         (config.port === 80 && canonicalHost.endsWith(":80") && localHttpOrigins.has(`http://${canonicalHost.slice(0, -3)}`)));
       if (!localHost) {
+        failure(res, "host_denied");
         res.status(403).send("Forbidden: untrusted Host");
         return;
       }
@@ -2129,38 +2147,25 @@ async function main(): Promise<void> {
     const retryAfter = authFailureWindow.consume(req.ip || req.socket.remoteAddress || "local");
     if (retryAfter) {
       res.setHeader("Retry-After", String(retryAfter));
+      failure(res, "auth_rate_limited");
       res.status(429).send("Too Many Authentication Attempts");
       return;
     }
+    failure(res, "auth_failure");
     res.status(401).send("Unauthorized");
-  });
-
-  app.use((req, res, next) => {
-    if (req.path !== "/mcp") { next(); return; }
-    const requestId = requestCorrelationId(req);
-    let finished = false;
-    res.on("finish", () => {
-      finished = true;
-      telemetry.record({ stage: "response", status: res.statusCode >= 500 ? "error" : "ok", backend: "http", ...(requestId ? { entityId: requestId } : {}) });
-    });
-    res.on("close", () => {
-      if (finished) return;
-      if (req.method === "GET") {
-        telemetry.record({ stage: "response", status: res.statusCode >= 500 ? "error" : "ok", backend: "http", sessionState: "stream_closed", ...(requestId ? { entityId: requestId } : {}) });
-        return;
-      }
-      telemetry.record({ stage: "response", status: "error", backend: "http", errorBoundary: "response closed before finish", ...(requestId ? { entityId: requestId } : {}) });
-    });
-    next();
   });
 
   type TransportRecord = {
     transport: NodeStreamableHTTPServerTransport;
     createdAt: number;
     lastSeenAt: number;
+    activeRequests: number;
   };
 
   const transports = new Map<string, TransportRecord>();
+  // Keep only bounded recent removal reasons; never expose session IDs in diagnostics.
+  const removedSessions = new Map<string, { reason: "session_expired" | "session_evicted"; at: number }>();
+  let pendingInitializations = 0;
   const workspaceRegistry = new WorkspaceRegistry();
   const runtimeState = new CodexProRuntimeState();
   const activityRegistry = new ActivityRegistry(new ActivityStore({
@@ -2176,6 +2181,7 @@ async function main(): Promise<void> {
   function sendSessionError(res: Response, sessionId: string | undefined): void {
     const missing = !sessionId;
     const malformed = Boolean(sessionId && !sessionIdPattern.test(sessionId));
+    failure(res, missing ? "missing_session" : malformed ? "invalid_session" : removedSessions.get(sessionId!)?.reason ?? "unknown_session");
     res.status(missing || malformed ? 400 : 404).json({
       jsonrpc: "2.0",
       error: missing
@@ -2191,29 +2197,56 @@ async function main(): Promise<void> {
     void record.transport.close?.();
   }
 
+  function removeIdle(sessionId: string, record: TransportRecord, reason: "session_expired" | "session_evicted"): void {
+    transports.delete(sessionId);
+    removedSessions.set(sessionId, { reason, at: Date.now() });
+    while (removedSessions.size > config.maxHttpSessions * 2) removedSessions.delete(removedSessions.keys().next().value!);
+    closeTransport(record);
+  }
+
   function pruneTransports(): void {
     const now = Date.now();
+    for (const [id, removed] of removedSessions) if (now - removed.at > config.httpSessionTtlMs) removedSessions.delete(id);
     for (const [sessionId, record] of transports) {
-      if (now - record.lastSeenAt > config.httpSessionTtlMs) {
-        transports.delete(sessionId);
-        closeTransport(record);
-      }
-    }
-    while (transports.size > config.maxHttpSessions) {
-      const oldest = [...transports.entries()].sort((a, b) => a[1].lastSeenAt - b[1].lastSeenAt)[0];
-      if (!oldest) break;
-      transports.delete(oldest[0]);
-      closeTransport(oldest[1]);
+      if (!record.activeRequests && now - record.lastSeenAt > config.httpSessionTtlMs) removeIdle(sessionId, record, "session_expired");
     }
   }
 
-  function getTransport(sessionId: string | undefined): NodeStreamableHTTPServerTransport | undefined {
+  function reserveInitialization(): boolean {
+    pruneTransports();
+    if (transports.size + pendingInitializations >= config.maxHttpSessions) {
+      const oldest = [...transports.entries()].filter(([, record]) => !record.activeRequests).sort((a,b) => a[1].lastSeenAt - b[1].lastSeenAt)[0];
+      if (!oldest) return false;
+      removeIdle(oldest[0], oldest[1], "session_evicted");
+    }
+    pendingInitializations++;
+    return true;
+  }
+
+  function getTransport(sessionId: string | undefined): TransportRecord | undefined {
     if (!sessionId || !sessionIdPattern.test(sessionId)) return undefined;
     pruneTransports();
     const record = transports.get(sessionId);
-    if (!record) return undefined;
-    record.lastSeenAt = Date.now();
-    return record.transport;
+    if (record) record.lastSeenAt = Date.now();
+    return record;
+  }
+
+  // Active POSTs stay protected until handler settlement AND response closure.
+  // Idle GET streams do not pin session capacity indefinitely.
+  function protectRequest(record: TransportRecord, res: Response): () => void {
+    record.activeRequests++;
+    let settled = false, closed = res.destroyed || res.writableFinished, released = false;
+    const release = () => {
+      if (!released && settled && closed) {
+        released = true;
+        record.activeRequests--;
+        record.lastSeenAt = Date.now();
+      }
+    };
+    const onClose = () => { closed = true; release(); };
+    res.once("finish", onClose);
+    res.once("close", onClose);
+    return () => { settled = true; release(); };
   }
 
   const pruneTimer = setInterval(pruneTransports, Math.min(config.httpSessionTtlMs, 60_000));
@@ -2299,27 +2332,36 @@ async function main(): Promise<void> {
 
   app.post("/mcp", express.json({ limit: "20mb" }), async (req, res) => {
     const requestId = requestCorrelationId(req);
+    let settleRequest: (() => void) | undefined;
+    let reserved = false, initialized = false;
+    let newRecord: TransportRecord | undefined;
     try {
       const sessionId = requestSessionId(req);
       let transport: NodeStreamableHTTPServerTransport;
 
       const existingTransport = getTransport(sessionId);
       if (existingTransport) {
-        transport = existingTransport;
+        transport = existingTransport.transport;
+        settleRequest = protectRequest(existingTransport, res);
       } else if (!sessionId && isInitializeRequestCompat(req.body)) {
+        if (!reserveInitialization()) {
+          failure(res, "capacity_rejected");
+          res.setHeader("Retry-After", "1");
+          res.status(503).json({ jsonrpc: "2.0", error: { code: -32000, message: "MCP session capacity is busy. Retry initialization." }, id: null });
+          return;
+        }
+        reserved = true;
         transport = createHttpTransportCompat({
           sessionIdGenerator: () => randomUUID(),
           onsessioninitialized: (newSessionId: string) => {
-            pruneTransports();
-            transports.set(newSessionId, {
-              transport,
-              createdAt: Date.now(),
-              lastSeenAt: Date.now()
-            });
-            pruneTransports();
+            initialized = true;
+            if (reserved) { pendingInitializations--; reserved = false; }
+            transports.set(newSessionId, newRecord!);
           }
         } as any);
 
+        newRecord = { transport, createdAt: Date.now(), lastSeenAt: Date.now(), activeRequests: 0 };
+        settleRequest = protectRequest(newRecord, res);
         (transport as any).onclose = () => {
           const closedSessionId = (transport as any).sessionId;
           if (closedSessionId) transports.delete(closedSessionId);
@@ -2344,7 +2386,8 @@ async function main(): Promise<void> {
       await transport.handleRequest(req, res, req.body);
       telemetry.record({ stage: "completion", status: "ok", backend: "http", durationMs: Date.now() - dispatchStarted, ...(requestId ? { entityId: requestId } : {}) });
     } catch (error) {
-      telemetry.record({ stage: "completion", status: "error", backend: "http", errorBoundary: error instanceof Error ? error.message : String(error), ...(requestId ? { entityId: requestId } : {}) });
+      failure(res, "internal_error");
+      telemetry.record({ stage: "completion", status: "error", backend: "http", errorBoundary: "MCP request handler failed", ...(requestId ? { entityId: requestId } : {}) });
       console.error(error instanceof Error ? error.stack ?? error.message : String(error));
       if (!res.headersSent) {
         res.status(500).json({
@@ -2353,27 +2396,33 @@ async function main(): Promise<void> {
           id: null
         });
       }
+    } finally {
+      settleRequest?.();
+      if (reserved) pendingInitializations--;
+      if (newRecord && !initialized) closeTransport(newRecord);
     }
   });
 
   const handleSessionRequest = async (req: express.Request, res: express.Response) => {
     const requestId = requestCorrelationId(req);
     const sessionId = requestSessionId(req);
-    const transport = getTransport(sessionId);
-    if (!transport) {
+    const record = getTransport(sessionId);
+    if (!record) {
       sendSessionError(res, sessionId);
       return;
     }
     const dispatchStarted = Date.now();
     telemetry.record({ stage: "dispatch", status: "ok", backend: "http", ...(requestId ? { entityId: requestId } : {}) });
+    const settleRequest = req.method === "DELETE" ? protectRequest(record, res) : undefined;
     try {
-      await transport.handleRequest(req, res);
-      if (req.method === "DELETE" && sessionId) transports.delete(sessionId);
+      await record.transport.handleRequest(req, res);
+      if (req.method === "DELETE" && sessionId && res.statusCode < 400) transports.delete(sessionId);
       telemetry.record({ stage: "completion", status: "ok", backend: "http", durationMs: Date.now() - dispatchStarted, ...(requestId ? { entityId: requestId } : {}) });
     } catch (error) {
-      telemetry.record({ stage: "completion", status: "error", backend: "http", errorBoundary: error instanceof Error ? error.message : String(error), ...(requestId ? { entityId: requestId } : {}) });
+      failure(res, "internal_error");
+      telemetry.record({ stage: "completion", status: "error", backend: "http", errorBoundary: "MCP session handler failed", ...(requestId ? { entityId: requestId } : {}) });
       throw error;
-    }
+    } finally { settleRequest?.(); }
   };
 
   app.get("/mcp", handleSessionRequest);
@@ -2390,7 +2439,8 @@ async function main(): Promise<void> {
       return;
     }
     const status = type === "entity.too.large" ? 413 : 400;
-    if (req.path === "/mcp") {
+    if (/^\/mcp\/?$/i.test(req.path)) {
+      failure(res, status === 413 ? "payload_too_large" : "malformed_request");
       res.status(status).json({
         jsonrpc: "2.0",
         error: {

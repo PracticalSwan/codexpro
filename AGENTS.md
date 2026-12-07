@@ -5,6 +5,7 @@ Applies throughout this repository.
 ## Work
 
 - Read [project memory](docs/agentic/PROJECT_MEMORY.md), [development workflow](docs/agentic/DEVELOPMENT_WORKFLOW.md), [plan index](docs/agentic/PLAN_INDEX.md) and the relevant plan. Confirm the canonical workspace, Git state, concurrent work and runtime ownership before changes.
+- For an explicit request to implement v0.36.0, read the [canonical master plan](docs/superpowers/plans/2026-12-07-public-adoption-baseline.md) and its linked adoption qualification specification. Reconcile the live baseline and follow Plans 58–63 in dependency order. Planning documentation is not authorization to publish, replace a runtime or contact external testers.
 - Complete authorized work end to end. Investigate before editing; reuse existing architecture and dependencies. Never invoke or delegate to Codex CLI.
 - Preserve user-owned changes, worktrees, profiles, credentials, preferences and processes. No force-push, history rewrite or unapproved destructive operation.
 - Follow the [architecture decisions](docs/agentic/DECISIONS.md), especially local trust, containment, redaction, process identity, bounded execution, recovery and tightening-only policy. Retired features stay retired.

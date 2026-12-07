@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { selectRelease, verifyReleaseBytes, autoUpdateEnabled, runAutoUpdate } from './auto-update.mjs';
+import { selectRelease, selectNewestRelease, verifyReleaseBytes, autoUpdateEnabled, runAutoUpdate } from './auto-update.mjs';
 import { assertNoPackageUpdate } from '../dist/updateGuard.js';
 const base=fs.mkdtempSync(path.join(os.tmpdir(),'codexpro-auto-update-'));
 const packageRoot=path.join(base,'node_modules','codexpro-full');
@@ -21,6 +21,8 @@ const sidecar=Buffer.from(sha+'  '+file+'\n');
 try {
   assert.equal(autoUpdateEnabled(userHome),true);
   assert.equal(selectRelease(release,'0.35.0').version,'0.36.0');
+  assert.equal(selectNewestRelease([{...release,tag_name:'v0.99.0',prerelease:true},release],'0.35.3').version,'0.36.0');
+  assert.throws(()=>selectNewestRelease(release,'0.35.3'));
   assert.equal(selectRelease(release,'0.36.0'),null);
   assert.equal(selectRelease(release,'0.37.0'),null);
   assert.equal(selectRelease({...release,prerelease:true},'0.35.0'),null);
@@ -30,7 +32,7 @@ try {
   assert.throws(()=>verifyReleaseBytes(selectRelease(release,'0.35.0'),Buffer.from('bad'),sidecar));
   assert.throws(()=>verifyReleaseBytes(selectRelease(release,'0.35.0'),bytes,Buffer.from(sha+'  other.tgz')));
   let installs=0,fetches=0,active=false,installed=false;
-  const deps={globalRoot:()=>path.dirname(packageRoot),busy:()=>active,read:async(u)=>{fetches++;return u.includes('/releases/latest')?Buffer.from(JSON.stringify(release)):u.endsWith('.sha256')?sidecar:bytes;},install:()=>{installs++;installed=true;},identity:()=>installed?{packageName:'codexpro-full',version:'0.36.0',channel:'release',revision:'a'.repeat(40)}:{packageName:'codexpro-full',version:'0.35.0',channel:'main',revision:'b'.repeat(40)}};
+  const deps={globalRoot:()=>path.dirname(packageRoot),busy:()=>active,read:async(u)=>{fetches++;return u.includes('/releases?')?Buffer.from(JSON.stringify([release])):u.endsWith('.sha256')?sidecar:bytes;},preflight:()=>{},install:()=>{installs++;installed=true;},identity:()=>installed?{packageName:'codexpro-full',version:'0.36.0',channel:'release',revision:'a'.repeat(40)}:{packageName:'codexpro-full',version:'0.35.0',channel:'main',revision:'b'.repeat(40)}};
   const opts={packageRoot,userHome,enabled:true,deps};
   assert.equal((await runAutoUpdate({...opts,enabled:false})).state,'disabled');assert.equal(fetches,0);
   assert.equal((await runAutoUpdate({...opts,packageRoot:path.join(base,'source')})).state,'not_global');assert.equal(fetches,0);
@@ -43,7 +45,7 @@ try {
   fs.unlinkSync(lock);assert.doesNotThrow(()=>assertNoPackageUpdate(packageRoot));
   const invalid={...deps,read:async(u)=>u.endsWith('.tgz')?Buffer.from('wrong'):deps.read(u)};
   assert.equal((await runAutoUpdate({...opts,deps:invalid})).state,'unavailable');assert.equal(installs,0);
-  const noUpdate={...deps,read:async()=>Buffer.from(JSON.stringify({...release,tag_name:'v0.34.1'}))};
+  const noUpdate={...deps,read:async()=>Buffer.from(JSON.stringify([{...release,tag_name:'v0.34.1'}]))};
   assert.equal((await runAutoUpdate({...opts,deps:noUpdate})).state,'current');
   let busyChecks=0;const lateBusy={...deps,busy:()=>++busyChecks===3};
   assert.equal((await runAutoUpdate({...opts,deps:lateBusy})).state,'deferred');assert.equal(installs,0);
@@ -90,8 +92,8 @@ try {
   };
   const npmRoot=runNpm(['root','-g']);
   assert.equal(path.resolve(npmRoot),path.resolve(prefix,...(process.platform==='win32'?['node_modules']:['lib','node_modules'])));
-  const packed=(version,channel)=>{
-    fs.writeFileSync(path.join(fixture,'package.json'),JSON.stringify({name:'codexpro-full',version,files:['dist']}));
+  const packed=(version,channel,engines)=>{
+    fs.writeFileSync(path.join(fixture,'package.json'),JSON.stringify({name:'codexpro-full',version,files:['dist'],...(engines?{engines}:{})}));
     fs.writeFileSync(path.join(fixture,'dist','build-metadata.json'),JSON.stringify({packageName:'codexpro-full',version,channel,revision:'c'.repeat(40)}));
     const info=JSON.parse(runNpm(['pack','--ignore-scripts','--json','--pack-destination',base,fixture]))[0];
     return path.join(base,info.filename);
@@ -105,10 +107,20 @@ try {
   try {
     const target=fs.readFileSync(newPack);
     const checksum=Buffer.from(createHash('sha256').update(target).digest('hex')+'  '+file);
-    const result=await runAutoUpdate({packageRoot:actualRoot,userHome,enabled:true,deps:{busy:()=>false,read:async u=>u===url?target:u===url+'.sha256'?checksum:Buffer.from(JSON.stringify(release))}});
+    const result=await runAutoUpdate({packageRoot:actualRoot,userHome,enabled:true,deps:{busy:()=>false,read:async u=>u===url?target:u===url+'.sha256'?checksum:Buffer.from(JSON.stringify([release]))}});
     assert.equal(result.state,'updated',JSON.stringify(result));
     assert.equal(JSON.parse(fs.readFileSync(path.join(actualRoot,'package.json'),'utf8')).version,'0.36.0');
     assert.equal(fs.existsSync(path.join(npmRoot,'.codexpro-full-update.lock')),false);
+    const incompatible=packed('0.37.0','release',{node:'>=999'});
+    const incompatibleFile=path.basename(incompatible);
+    const incompatibleUrl='https://github.com/PracticalSwan/codexpro/releases/download/v0.37.0/'+incompatibleFile;
+    const incompatibleRelease={tag_name:'v0.37.0',draft:false,prerelease:false,assets:[{name:incompatibleFile,browser_download_url:incompatibleUrl},{name:incompatibleFile+'.sha256',browser_download_url:incompatibleUrl+'.sha256'}]};
+    const incompatibleBytes=fs.readFileSync(incompatible);
+    const incompatibleSidecar=Buffer.from(createHash('sha256').update(incompatibleBytes).digest('hex')+'  '+incompatibleFile);
+    const refused=await runAutoUpdate({packageRoot:actualRoot,userHome,enabled:true,deps:{busy:()=>false,read:async u=>u===incompatibleUrl?incompatibleBytes:u===incompatibleUrl+'.sha256'?incompatibleSidecar:Buffer.from(JSON.stringify([incompatibleRelease]))}});
+    assert.equal(refused.state,'unavailable',JSON.stringify(refused));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(actualRoot,'package.json'),'utf8')).version,'0.36.0');
+    assert.equal(fs.existsSync(path.join(npmRoot,'.codexpro-full-update.lock')),false,'incompatible engine must not leave a replacement lock');
   }finally{
     if(oldPref===undefined)delete process.env.npm_config_prefix;else process.env.npm_config_prefix=oldPref;
     if(oldOffline===undefined)delete process.env.npm_config_offline;else process.env.npm_config_offline=oldOffline;

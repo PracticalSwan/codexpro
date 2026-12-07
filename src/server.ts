@@ -47,7 +47,7 @@ import { gatherContextResumable } from "./contextBatch.js";
 import { instructionsForPath } from "./instructionOps.js";
 import { WorkspaceEventTracker } from "./workspaceEvents.js";
 import { CodexProRuntimeState } from "./runtimeState.js";
-import { TaskStateStore } from "./taskStateOps.js";
+import { TaskStateStore, captureTaskIdentity, assessTaskFreshness } from "./taskStateOps.js";
 import { findFiles, resolveCommand } from "./searchBackends.js";
 import { resolveAnalysisProviders } from "./analysis/providers.js";
 import { syncCodeGraph } from "./analysis/codegraphProvider.js";
@@ -89,6 +89,28 @@ function textResult(text: string, structuredContent: Record<string, unknown> = {
     structuredContent: redactStructured(structuredContent),
     _meta: meta
   };
+}
+
+// Opt-in compact evidence. Legacy clients retain complete text and structured bodies.
+function contextToolResult(title: string, result: Record<string, any>, format: "legacy" | "compact" | undefined, legacyText: string): any {
+  if (format !== "compact") return textResult(legacyText, result);
+  const { text: _duplicatedText, ...canonical } = result;
+  if (Array.isArray(canonical.items) && title === "Search Many") {
+    canonical.items = canonical.items.map((item: Record<string, unknown>) => {
+      const { text: _duplicate, ...evidence } = item;
+      return evidence;
+    });
+  }
+  const summary = [
+    "# " + title,
+    "Canonical evidence is in structuredContent; use legacy format if your client does not expose it.",
+    "Coverage: " + (result.truncated || result.complete === false ? "partial" : "complete for requested scope"),
+    ...(result.instructionsComplete === false ? ["Instructions incomplete: call instructions_for_path before editing. Required: " + (result.requiredInstructionSources ?? []).join(", ")] : []),
+    ...(result.partialSections?.length ? ["Partial sections: " + result.partialSections.length + "; use focused read for omitted evidence."] : []),
+    ...(result.items?.some((item: any) => !item.ok) ? ["Failed items: " + result.items.filter((item: any) => !item.ok).length + "; inspect per-item errors."] : []),
+    ...(result.continuation_token ? ["Continuation available; reconcile source before resuming."] : [])
+  ].join(String.fromCharCode(10));
+  return textResult(summary, { ...canonical, result_format: "compact" });
 }
 
 function countTextLines(value: string | undefined): number {
@@ -1426,7 +1448,7 @@ export function createCodexProServer(
   const workspaceEventTrackerFor = (workspace: Workspace): WorkspaceEventTracker =>
     runtimeState.eventTrackerFor(
       workspace.id,
-      () => new WorkspaceEventTracker(configForWorkspace(workspace), guard, workspace)
+      () => new WorkspaceEventTracker(configForWorkspace(workspace), guard, workspace, { currentConfig: () => configForWorkspace(workspace) })
     );
   const taskStores = new Map<string, TaskStateStore>();
   const taskStoreFor = (workspace: Workspace): TaskStateStore => {
@@ -1848,7 +1870,7 @@ export function createCodexProServer(
     const record = await reconcileJob(jobStore, args.job_id);
     const job = publicJobRecord(record);
     const evidence = record.result?.source_evidence as VerificationSourceEvidence | undefined;
-    const sourceCurrent = evidence ? evaluateVerificationFreshness(evidence, captureSourceIdentity(workspace.root)) : null;
+    const sourceCurrent = evidence ? evaluateVerificationFreshness(evidence, captureSourceIdentity(workspace.root, configForWorkspace(workspace).gitExecutable)) : null;
     return textResult(`# Job Status\n\n${JSON.stringify(job, null, 2)}`, { workspace_id: workspace.id, job_id: record.id, job, verification_source_current: sourceCurrent });
   });
 
@@ -1905,22 +1927,22 @@ export function createCodexProServer(
 
   registerCodexTool(config, server, "read_many", {
     title: "Read Many", description: "Read multiple guarded text files with isolated per-item failures and one aggregate byte budget.",
-    inputSchema: { workspace_id: z.string().optional(), items: z.array(z.object({ path: z.string(), start_line: z.number().int().min(1).optional(), end_line: z.number().int().min(1).optional() })).min(1).max(64), max_total_bytes: z.number().int().min(1).optional() },
+    inputSchema: { workspace_id: z.string().optional(), items: z.array(z.object({ path: z.string(), start_line: z.number().int().min(1).optional(), end_line: z.number().int().min(1).optional() })).min(1).max(64), max_total_bytes: z.number().int().min(1).optional(), result_format: z.enum(["legacy", "compact"]).optional() },
     annotations: READ_ONLY_ANNOTATIONS
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id); const workspaceConfig = configForWorkspace(workspace);
     const result = await readMany({ config: workspaceConfig, guard, workspace, items: args.items.map((item: any) => ({ path: item.path, startLine: item.start_line, endLine: item.end_line })), maxTotalBytes: args.max_total_bytes });
-    return textResult(`# Read Many\n\n${JSON.stringify(result, null, 2)}`, { workspace_id: workspace.id, ...result });
+    return contextToolResult("Read Many", { workspace_id: workspace.id, ...result }, args.result_format, `# Read Many\n\n${JSON.stringify(result, null, 2)}`);
   });
 
   registerCodexTool(config, server, "search_many", {
     title: "Search Many", description: "Run multiple guarded lexical searches with isolated failures and aggregate result/byte budgets.",
-    inputSchema: { workspace_id: z.string().optional(), items: z.array(z.object({ query: z.string().min(1), root: z.string().optional(), regex: z.boolean().optional(), glob: z.string().optional() })).min(1).max(32), max_total_results: z.number().int().min(1).optional(), max_total_bytes: z.number().int().min(1).optional() },
+    inputSchema: { workspace_id: z.string().optional(), items: z.array(z.object({ query: z.string().min(1), root: z.string().optional(), regex: z.boolean().optional(), glob: z.string().optional() })).min(1).max(32), max_total_results: z.number().int().min(1).optional(), max_total_bytes: z.number().int().min(1).optional(), result_format: z.enum(["legacy", "compact"]).optional() },
     annotations: READ_ONLY_ANNOTATIONS
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id); const workspaceConfig = configForWorkspace(workspace);
     const result = await searchMany({ config: workspaceConfig, guard, workspace, items: args.items, maxTotalResults: args.max_total_results, maxTotalBytes: args.max_total_bytes });
-    return textResult(`# Search Many\n\n${JSON.stringify(result, null, 2)}`, { workspace_id: workspace.id, ...result });
+    return contextToolResult("Search Many", { workspace_id: workspace.id, ...result }, args.result_format, `# Search Many\n\n${JSON.stringify(result, null, 2)}`);
   });
 
   registerCodexTool(config, server, "instructions_for_path", {
@@ -1936,17 +1958,17 @@ export function createCodexProServer(
     changed_paths: z.array(z.string()).max(config.maxOperationFiles).optional(),
     strategy: z.enum(["task", "symbol", "change"]).optional(), include_tests: z.boolean().optional(),
     include_recent_changes: z.boolean().optional(), max_bytes: z.number().int().min(1000).optional(),
-    target_tokens: z.number().int().min(1).max(2_000_000).optional()
+    target_tokens: z.number().int().min(1).max(2_000_000).optional(), result_format: z.enum(["legacy", "compact"]).optional()
   };
   const contextInputSchema = { ...contextBaseInputSchema, continuation_token: z.string().regex(/^batch_[A-Za-z0-9-]{1,80}$/).optional() };
   registerCodexTool(config, server, "gather_context", {
-    title: "Gather Context", description: "Gather byte-bounded task/symbol/change context with ranked reasons, optional tests/recent Git evidence, token estimate, and bounded runtime caching.",
+    title: "Gather Context", description: "Gather byte-bounded task/symbol/change context with ranked reasons, optional tests/recent Git evidence, token estimate, and bounded runtime caching. May persist bounded internal continuation metadata. Legacy results default; compact requires structured-content support.",
     inputSchema: contextInputSchema, annotations: READ_ONLY_ANNOTATIONS
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id);
     const result = await gatherContextResumable({ config: configForWorkspace(workspace), guard, workspace, store: batchStore, cache: runtimeState.contextCacheFor(workspace.id), continuationToken: args.continuation_token, strategy: args.strategy, targetPath: args.target_path, targetSymbol: args.target_symbol, changedPaths: args.changed_paths, includeTests: args.include_tests, includeRecentChanges: args.include_recent_changes, maxBytes: args.max_bytes, targetTokens: args.target_tokens });
     const { batch, continuationToken, ...publicResult } = result;
-    return textResult(`# Gather Context\n\n${result.text}`, { workspace_id: workspace.id, ...publicResult, continuation_token: continuationToken ?? null, ...(batch ? { batch: publicBatchRecord(batch) } : {}) });
+    return contextToolResult("Gather Context", { workspace_id: workspace.id, ...publicResult, continuation_token: continuationToken ?? null, ...(batch ? { batch: publicBatchRecord(batch) } : {}) }, args.result_format, "# Gather Context" + String.fromCharCode(10, 10) + result.text);
   });
 
   registerCodexTool(config, server, "prepare_subtask_context", {
@@ -1955,14 +1977,14 @@ export function createCodexProServer(
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id);
     const result = await prepareSubtaskContext({ config: configForWorkspace(workspace), guard, workspace, cache: runtimeState.contextCacheFor(workspace.id), strategy: args.strategy, targetPath: args.target_path, targetSymbol: args.target_symbol, changedPaths: args.changed_paths, includeTests: args.include_tests, includeRecentChanges: args.include_recent_changes, maxBytes: args.max_bytes, targetTokens: args.target_tokens });
-    return textResult(`# Subtask Context\n\n${result.text}`, { workspace_id: workspace.id, ...result });
+    return contextToolResult("Subtask Context", { workspace_id: workspace.id, ...result }, args.result_format, "# Subtask Context" + String.fromCharCode(10, 10) + result.text);
   });
 
   registerCodexTool(config, server, "workspace_events", {
     title: "Workspace Events", description: "Return a bounded create/edit/delete/rename delta since a prior opaque in-memory workspace cursor. Blocked paths never enter snapshots.",
     inputSchema: { workspace_id: z.string().optional(), cursor: z.string().optional() }, annotations: READ_ONLY_ANNOTATIONS
   }, async (args) => {
-    const workspace = workspaces.getWorkspace(args.workspace_id); const result = await workspaceEventTrackerFor(workspace).page(args.cursor);
+    const workspace = workspaces.getWorkspace(args.workspace_id); const result = await workspaceEventTrackerFor(workspace).page(args.cursor, { config: configForWorkspace(workspace), guard, policyDocumentSha: policyRegistry.ensure(workspace.root).sha256 });
     runtimeState.invalidateContext(workspace.id);
     return textResult(`# Workspace Events\n\n${JSON.stringify(result, null, 2)}`, { workspace_id: workspace.id, ...result });
   });
@@ -1972,7 +1994,7 @@ export function createCodexProServer(
     inputSchema: { workspace_id: z.string().optional(), goal: z.string().min(1).max(1000), files_inspected: z.array(z.string()).max(128), verification: z.array(z.string()).max(128), decisions: z.array(z.string()).max(128), remaining_work: z.array(z.string()).max(128) }, annotations: HANDOFF_WRITE_ANNOTATIONS
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id);
-    const execution = await operationManagerFor(workspace).execute({ kind: "task_snapshot" }, () => taskStoreFor(workspace).save({ goal: args.goal, filesInspected: args.files_inspected, verification: args.verification, decisions: args.decisions, remainingWork: args.remaining_work }), () => ({ items: 1, note: "task_snapshot_saved" }));
+    const execution = await operationManagerFor(workspace).execute({ kind: "task_snapshot" }, async () => taskStoreFor(workspace).save({ goal: args.goal, filesInspected: args.files_inspected, verification: args.verification, decisions: args.decisions, remainingWork: args.remaining_work }, await captureTaskIdentity(configForWorkspace(workspace), guard, workspace, args.files_inspected, policyRegistry.ensure(workspace.root).sha256)), () => ({ items: 1, note: "task_snapshot_saved" }));
     if (!execution.result) return textResult("Task snapshot operation replayed.", { operation: execution.receipt, replayed: true });
     return textResult(`# Task Snapshot Saved\n\n${execution.result.id}`, { workspace_id: workspace.id, snapshot: execution.result, operation: execution.receipt });
   });
@@ -1982,7 +2004,7 @@ export function createCodexProServer(
     inputSchema: { workspace_id: z.string().optional(), task_id: z.string().regex(/^task_[A-Za-z0-9-]{1,80}$/) }, annotations: READ_ONLY_ANNOTATIONS
   }, async (args) => {
     const workspace = workspaces.getWorkspace(args.workspace_id); const snapshot = await taskStoreFor(workspace).load(args.task_id);
-    return textResult(snapshot ? `# Task Snapshot\n\n${JSON.stringify(snapshot, null, 2)}` : `Task snapshot not found: ${args.task_id}`, { workspace_id: workspace.id, found: Boolean(snapshot), snapshot });
+    return textResult(snapshot ? `# Task Snapshot\n\n${JSON.stringify(snapshot, null, 2)}` : `Task snapshot not found: ${args.task_id}`, { workspace_id: workspace.id, found: Boolean(snapshot), snapshot, source_freshness: snapshot ? await assessTaskFreshness(snapshot, configForWorkspace(workspace), guard, workspace, policyRegistry.ensure(workspace.root).sha256) : "unknown" });
   });
 
   registerCodexTool(
@@ -2125,7 +2147,7 @@ export function createCodexProServer(
       return textResult(
         result.complete
           ? `# Run Checks\n\nSelected: ${result.selectedChecks.length}\nPassed: ${result.ok}\nOperation: ${execution.receipt.id}`
-          : `# Run Checks\n\nVerification incomplete: synchronous call budget reached; required checks remain pending.\nCompleted: ${result.results.length}\nRemaining: ${result.remainingCheckIds.join(", ")}\nOperation: ${execution.receipt.id}`,
+          : `# Run Checks\n\nVerification incomplete: required check results are missing or inconsistent.\nCompleted: ${result.results.length}\nRemaining: ${result.remainingCheckIds.join(", ")}\nOperation: ${execution.receipt.id}`,
         { workspace_id: workspace.id, ...result, operation: execution.receipt }
       );
     }
@@ -2173,7 +2195,7 @@ export function createCodexProServer(
         (value) => ({
           items: value.results.length,
           durationMs: value.results.reduce((total, result) => total + result.durationMs, 0),
-          note: !value.complete ? "verification_incomplete" : value.ok === false ? "verification_failed" : "verification_completed"
+          note: "verification_" + value.status
         })
       );
       if (!execution.result) return textResult("# Verify Changes\n\nOperation replayed; verification was not repeated.", { operation: execution.receipt, replayed: true });
@@ -2181,8 +2203,8 @@ export function createCodexProServer(
       return textResult(
         result.complete
           ? `# Verify Changes\n\nSelected: ${result.selectedChecks.length}\nResult: ${result.ok}\nOperation: ${execution.receipt.id}`
-          : `# Verify Changes\n\nVerification incomplete: synchronous call budget reached; required checks remain pending.\nCompleted: ${result.results.length}\nRemaining: ${result.remainingCheckIds.join(", ")}\nOperation: ${execution.receipt.id}`,
-        { workspace_id: workspace.id, ...result, executed: true, operation: execution.receipt }
+          : `# Verify Changes\n\nVerification incomplete: required check results are missing or inconsistent.\nCompleted: ${result.results.length}\nRemaining: ${result.remainingCheckIds.join(", ")}\nOperation: ${execution.receipt.id}`,
+        { workspace_id: workspace.id, ...result, executed: result.results.length > 0, operation: execution.receipt }
       );
     }
   );
@@ -2966,8 +2988,11 @@ export function createCodexProServer(
       const recovery = args.include_recovery === true ? {
         recent_operations: recentOperations.slice(0, 12).map((op) => ({ id: op.id, kind: op.kind, state: op.state, updated_at: op.updatedAt })),
         recent_jobs: jobs.slice(0, 12).map((job) => ({ id: job.id, state: job.state, updated_at: job.updatedAt })),
+        active_processes: processes.filter(process => process.state === "running").slice(0, 12).map(process => ({ id: process.id, state: process.state, started_at: process.startedAt, operation_id: process.operationId })),
+        recent_batches: batches.slice(0, 12).map(batch => ({ id: batch.id, state: batch.state, updated_at: batch.updatedAt })),
+        recent_goals: goals.slice(0, 12).map(goal => ({ id: goal.id, state: goal.state, updated_at: goal.updatedAt })),
         needs_reconciliation: recentOperations.filter((op) => op.state === "started").slice(0, 12).map((op) => op.id),
-        warning: "Started receipts have an unknown outcome after reconnection. Inspect Git and files before retrying. Nothing was replayed."
+        warning: "Started receipts have an unknown outcome after reconnection. Use operation_status and inspect Git/files before retrying. Nothing was replayed. Managed references do not enumerate external agents."
       } : undefined;
       const activeStates = new Set(["queued", "running", "paused", "waiting", "active", "approved", "awaiting_review", "awaiting_projection"]);
       const activeWork = {

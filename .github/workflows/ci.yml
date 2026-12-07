@@ -31,7 +31,7 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            node: 20
+            node: 22
           - os: windows-latest
             node: 24
           - os: macos-15
@@ -65,3 +65,17 @@ jobs:
         run: |
           npm run release:pack
           npm run package:smoke
+
+      - name: Fetch exact legacy updater tag
+        if: runner.os == 'Linux'
+        run: git fetch --depth=1 origin refs/tags/v0.35.3:refs/tags/v0.35.3
+
+      - name: Setup Node.js 20 for legacy migration regression only
+        if: runner.os == 'Linux'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 20
+
+      - name: Legacy Node 20 migration regression
+        if: runner.os == 'Linux'
+        run: node scripts/legacy-upgrade-smoke.mjs

@@ -13,10 +13,14 @@ export interface ConnectionDiagnostics {
   dispatch_failures: number;
   response_failures: number;
   auth_failures: number;
+  http_failure_reasons: Record<string, number>;
+  last_http_failure_reason?: string;
   active_sessions: number;
   last_request_id?: string;
   last_event_at?: string;
 }
+
+const HTTP_FAILURE_REASONS = ["auth_failure", "auth_rate_limited", "origin_denied", "host_denied", "missing_session", "invalid_session", "unknown_session", "session_expired", "session_evicted", "capacity_rejected", "malformed_request", "payload_too_large", "transport_interrupted", "protocol_rejected", "internal_error"] as const;
 
 const RUNTIME_TRANSPORT_STATES = new Set(["ready", "unavailable", "unknown"]);
 
@@ -42,6 +46,8 @@ export function connectionDiagnostics(snapshot: TelemetrySnapshot, activeSession
   const dispatchFailures = count(snapshot, "stage:dispatch:error") + count(snapshot, "stage:dispatch:timeout");
   const responseFailures = count(snapshot, "stage:response:error") + count(snapshot, "stage:response:timeout");
   const authFailures = count(snapshot, "event:auth_failure");
+  const http_failure_reasons = Object.fromEntries(HTTP_FAILURE_REASONS.map(reason => [reason, count(snapshot, "event:http_" + reason)]));
+  const lastHttpFailure = [...snapshot.events].reverse().find(event => event.stage === "response" && event.status === "error" && HTTP_FAILURE_REASONS.some(reason => event.reason === reason));
   const latestArrival = [...snapshot.events].reverse().find((event) => event.stage === "request_arrival");
   const latestResponse = [...snapshot.events].reverse().find((event) => event.stage === "response");
   const latestDispatch = [...snapshot.events].reverse().find((event) => event.stage === "dispatch");
@@ -64,6 +70,8 @@ export function connectionDiagnostics(snapshot: TelemetrySnapshot, activeSession
     dispatch_failures: dispatchFailures,
     response_failures: responseFailures,
     auth_failures: authFailures,
+    http_failure_reasons,
+    ...(lastHttpFailure?.reason ? { last_http_failure_reason: lastHttpFailure.reason } : {}),
     active_sessions: Math.max(0, Math.floor(activeSessions)),
     ...(latestArrival?.entityId ? { last_request_id: latestArrival.entityId } : {}),
     ...(snapshot.events.at(-1)?.timestamp ? { last_event_at: snapshot.events.at(-1)!.timestamp } : {})

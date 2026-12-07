@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Improve bounded context budgets, exact multi-read line ranges, explicit incomplete instruction coverage, source-verified cache reuse, and opt-in compact evidence for compatible structured-content clients; legacy responses remain the default.
+- Preserve Git filename fidelity and configured executable handling, report Git discovery failures without silently walking ignored worktrees, bound optional provider and Git execution, and rebaseline workspace events on incomplete coverage or changed policy/branch.
+- Distinguish not-run, passed, failed and incomplete verification outcomes; capture source and task identity, and expose bounded recovery references.
+- Protect active MCP sessions during capacity pressure, report sanitized HTTP rejection/interruption reasons, preserve competing new files with no-clobber publication, and reject changing or incomplete images.
+- Require Node.js 22 or newer for the candidate and recommend maintained Node.js 24 LTS; improve secure onboarding, provenance, uninstall, troubleshooting and issue reporting. No new MCP tools or runtime dependencies.
+- Keep legacy automatic updates on the compatible release endpoint; enforce package engine requirements before and during newer automatic updates. Bind task fingerprints to complete effective configuration and policy identity, mark Git submodule provenance incomplete, and disambiguate workspace renames using unique content and file identity.
+
 ## 0.35.3 (2026-12-07)
 
 - Bound authentication and profile-save rate-limit storage, reject non-JSON profile updates, validate admin Origins, and protect local control pages with per-response CSP nonces.

@@ -10,7 +10,7 @@ import { rankContextCandidates, type ContextItemKind, type ContextStrategy } fro
 import { contextEvidenceFromProviders } from "./analysis/providers.js";
 import { BatchStore } from "./batches/store.js";
 import type { BatchRecord } from "./batches/types.js";
-import type { GatheredContextSection, GatheredContextV2, RankedContextItem } from "./contextOps.js";
+import { contextByteBudget, cachedContextMatches, type GatheredContextSection, type GatheredContextV2, type RankedContextItem } from "./contextOps.js";
 import type { ContextCache } from "./contextCache.js";
 
 interface StoredUnit {
@@ -27,6 +27,7 @@ interface ContextBatchPrivate {
   remainingBytes: number;
   omittedCandidates: number;
   units: StoredUnit[];
+  partialSections: string[];
 }
 function utf8Prefix(value: string, maxBytes: number): string {
   if (Buffer.byteLength(value, "utf8") <= maxBytes) return value;
@@ -43,7 +44,7 @@ function requestFingerprint(input: {
   strategy: ContextStrategy; targetPath: string; targetSymbol?: string; changedPaths: string[];
   includeTests: boolean; includeRecentChanges: boolean; maxBytes: number; targetTokens?: number;
 }): string {
-  return createHash("sha256").update(JSON.stringify({ ...input, changedPaths: [...input.changedPaths].sort() })).digest("hex");
+  return createHash("sha256").update(JSON.stringify({ ...input, contractVersion: 2, changedPaths: [...input.changedPaths].sort() })).digest("hex");
 }
 
 function sectionFrom(unit: StoredUnit, text: string): GatheredContextSection {
@@ -51,8 +52,10 @@ function sectionFrom(unit: StoredUnit, text: string): GatheredContextSection {
 }
 
 function addUnit(state: ContextBatchPrivate, unit: Omit<StoredUnit, "bytes">, text: string): StoredUnit | undefined {
-  if (state.remainingBytes <= 0 || !text) return undefined;
-  const bounded = utf8Prefix(redactSensitiveText(text), state.remainingBytes);
+  if (!text) return undefined;
+  const redacted = redactSensitiveText(text);
+  const bounded = utf8Prefix(redacted, state.remainingBytes);
+  if (bounded.length < redacted.length) state.partialSections.push(unit.source);
   const bytes = Buffer.byteLength(bounded, "utf8");
   if (!bytes) return undefined;
   const stored: StoredUnit = { ...unit, ...(unit.item ? { item: { ...unit.item, bytes } } : {}), bytes };
@@ -73,6 +76,7 @@ async function rebuildSections(input: {
       else if (unit.kind === "commits") sections.push(sectionFrom(unit, input.commitsText));
       else if (unit.path) {
         const read = await readTextFile(input.config, input.guard, input.workspace, unit.path, { maxBytes: input.config.maxReadBytes });
+        if (read.sha256 !== unit.item?.sha256) throw new Error("Source hash changed.");
         sections.push(sectionFrom(unit, read.text));
       }
     } catch {
@@ -90,7 +94,7 @@ export async function gatherContextResumable(input: {
   cache?: ContextCache<GatheredContextV2>;
 }): Promise<GatheredContextV2 & { complete: boolean; continuationToken?: string; batch?: BatchRecord }> {
   const strategy = input.strategy ?? "task";
-  const maxBytes = Math.max(1000, Math.min(input.maxBytes ?? input.config.maxReadBytes, input.config.maxReadBytes * 4));
+  const maxBytes = contextByteBudget(input.config, input.maxBytes, input.targetTokens);
   const targetPath = input.targetPath ? input.guard.resolve(input.workspace, input.targetPath).relPath : (input.changedPaths?.[0] ? input.guard.resolve(input.workspace, input.changedPaths[0]).relPath : ".");
   const changedPaths = [...new Set((input.changedPaths ?? []).map((item) => input.guard.resolve(input.workspace, item).relPath))];
   const analysis = await inspectWorkspace(input.config, input.guard, input.workspace);
@@ -98,16 +102,16 @@ export async function gatherContextResumable(input: {
     ? await contextEvidenceFromProviders(input.config, input.guard, input.workspace, input.targetSymbol, Math.min(32, input.config.maxSearchResults))
     : { matches: [], warnings: [], providers: [] };
   const status = gitStatus(input.config, input.workspace);
-  const commits = input.includeRecentChanges === false ? [] : gitRecentCommits(input.config, input.workspace, 5);
+  const commits = gitRecentCommits(input.config, input.workspace, input.includeRecentChanges === false ? 1 : 5);
   const commitsText = commits.map((commit) => `${commit.shortSha} ${commit.subject}`).join("\n");
-  const providerFingerprint = createHash("sha256").update(providerEvidence.providers.join(",")).update("\0").update(providerEvidence.warnings.join("\0")).digest("hex").slice(0, 16);
+  const providerFingerprint = createHash("sha256").update(providerEvidence.providers.join(",")).update("\0").update(providerEvidence.warnings.join("\0")).update(JSON.stringify(providerEvidence.matches)).digest("hex").slice(0, 16);
   const instructions = await instructionsForPath(input.config, input.guard, input.workspace, targetPath);
-  const sourceFingerprint = createHash("sha256").update(instructions.fingerprint).update("\0").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.shortSha ?? "no-head").update("\0").update(providerFingerprint).digest("hex");
+  const sourceFingerprint = createHash("sha256").update(instructions.fingerprint).update("\0").update(analysis.fingerprint).update("\0").update(status).update("\0").update(commits[0]?.sha ?? "no-head").update("\0").update(providerFingerprint).update(JSON.stringify([input.workspace.id, input.config.blockedGlobs, input.config.analysisLimits, input.config.maxReadBytes])).digest("hex");
   const requestHash = requestFingerprint({ strategy, targetPath, targetSymbol: input.targetSymbol, changedPaths, includeTests: input.includeTests !== false, includeRecentChanges: input.includeRecentChanges !== false, maxBytes, targetTokens: input.targetTokens });
   const cacheKey = requestHash.slice(0, 24);
   if (!input.continuationToken) {
     const cached = input.cache?.get(cacheKey, sourceFingerprint);
-    if (cached) return { ...cached, cache: { hit: true, key: cacheKey, fingerprint: sourceFingerprint }, complete: true };
+    if (cached && await cachedContextMatches(input.config, input.guard, input.workspace, cached)) return { ...cached, cache: { hit: true, key: cacheKey, fingerprint: sourceFingerprint }, complete: true };
   }
   const candidates = rankContextCandidates({ analysis, strategy, targetPath, targetSymbol: input.targetSymbol, changedPaths, includeTests: input.includeTests });
   const candidatePaths = new Set(candidates.map((candidate) => candidate.path));
@@ -134,7 +138,7 @@ export async function gatherContextResumable(input: {
     state = await input.store.readPrivate<ContextBatchPrivate>(batch.id);
   } else {
     batch = await input.store.create({ workspace: input.workspace, kind: "gather_context", requestFingerprint: requestHash, sourceFingerprint });
-    state = { phase: "instructions", candidateCursor: 0, remainingBytes: maxBytes, omittedCandidates: 0, units: [] };
+    state = { phase: "instructions", candidateCursor: 0, remainingBytes: maxBytes, omittedCandidates: 0, units: [], partialSections: [] };
     await input.store.savePrivate(batch.id, state);
   }
   const checkpoint = async () => {
@@ -152,32 +156,36 @@ export async function gatherContextResumable(input: {
     }
     if (state.phase === "target") {
       try {
-        const read = await readTextFile(input.config, input.guard, input.workspace, targetPath, { maxBytes: Math.min(Math.max(1, state.remainingBytes), input.config.maxReadBytes) });
+        const read = await readTextFile(input.config, input.guard, input.workspace, targetPath, { maxBytes: input.config.maxReadBytes });
         const reasons = strategy === "symbol" && input.targetSymbol ? [`explicit target for symbol ${input.targetSymbol}`] : strategy === "change" ? ["explicit changed target"] : ["explicit requested target"];
-        const item = { path: read.path, kind: "target" as const, score: 980, reasons, bytes: 0 };
+        const item = { path: read.path, kind: "target" as const, score: 980, reasons, bytes: 0, sha256: read.sha256 };
         addUnit(state, { kind: "target", source: read.path, path: read.path, item }, read.text);
-      } catch {}
-      state.phase = "candidates";
+        if (read.truncated) state.partialSections.push(targetPath);
+      } catch { if (targetPath !== ".") state.partialSections.push(targetPath); }
+      state.phase = "git";
       await checkpoint();
       continue;
     }
     if (state.phase === "candidates") {
-      if (state.candidateCursor >= candidates.length) { state.phase = "git"; continue; }
+      if (state.candidateCursor >= candidates.length) { state.phase = "done"; continue; }
       if (state.remainingBytes <= 0) {
         state.omittedCandidates += candidates.length - state.candidateCursor;
         state.candidateCursor = candidates.length;
-        state.phase = "git";
+        state.phase = "done";
         await checkpoint();
         continue;
       }
       const candidate = candidates[state.candidateCursor];
       try {
-        const read = await readTextFile(input.config, input.guard, input.workspace, candidate.path, { maxBytes: Math.min(state.remainingBytes, Math.max(1000, Math.floor(maxBytes / 5))) });
-        const item = { ...candidate, bytes: 0 } as RankedContextItem;
-        if (!addUnit(state, { kind: candidate.kind, source: candidate.path, path: candidate.path, item }, read.text)) state.omittedCandidates += 1;
+        const read = await readTextFile(input.config, input.guard, input.workspace, candidate.path);
+        const redacted = redactSensitiveText(read.text);
+        const bounded = utf8Prefix(redacted, Math.min(state.remainingBytes, Math.max(1000, Math.floor(maxBytes / 5))));
+        const item = { ...candidate, bytes: 0, sha256: read.sha256 } as RankedContextItem;
+        if (!addUnit(state, { kind: candidate.kind, source: candidate.path, path: candidate.path, item }, bounded)) state.omittedCandidates += 1;
+        if (read.truncated || bounded !== redacted) state.partialSections.push(candidate.path);
       } catch { state.omittedCandidates += 1; }
       state.candidateCursor += 1;
-      if (state.candidateCursor >= candidates.length) state.phase = "git";
+      if (state.candidateCursor >= candidates.length) state.phase = "done";
       await checkpoint();
       continue;
     }
@@ -192,7 +200,7 @@ export async function gatherContextResumable(input: {
     }
     if (state.phase === "commits") {
       if (input.includeRecentChanges !== false) addUnit(state, { kind: "commits", source: "recent commits" }, commitsText);
-      state.phase = "done";
+      state.phase = "candidates";
       await checkpoint();
     }
   }
@@ -201,12 +209,16 @@ export async function gatherContextResumable(input: {
   const sections = await rebuildSections({ config: input.config, guard: input.guard, workspace: input.workspace, targetPath, units: state.units, status, commitsText, instructions });
   const selectedItems = state.units.flatMap((unit) => unit.item ? [unit.item] : []);
   const bytes = maxBytes - state.remainingBytes;
+  const text = sections.map((section) => `## ${section.kind}: ${section.source}\n${section.text}`).join("\n\n");
+  const instructionsComplete = instructions.complete && Buffer.byteLength(redactSensitiveText(instructions.text), "utf8") <= maxBytes;
   const result: GatheredContextV2 = {
     targetPath, strategy, sections, selectedItems,
-    text: sections.map((section) => `## ${section.kind}: ${section.source}\n${section.text}`).join("\n\n"),
+    text,
     bytes,
-    truncated: state.remainingBytes <= 0 || state.omittedCandidates > 0 || !complete,
+    truncated: state.remainingBytes <= 0 || state.omittedCandidates > 0 || !complete || state.partialSections.length > 0 || !instructionsComplete || analysis.coverage.truncated,
     omittedCandidates: state.omittedCandidates,
+    effectiveMaxBytes: maxBytes, deliveredTextBytes: Buffer.byteLength(text, "utf8"), instructionsComplete,
+    requiredInstructionSources: instructionsComplete ? [] : instructions.sources, partialSections: [...new Set(state.partialSections)],
     estimatedTokens: Math.ceil(bytes / 4),
     ...(input.targetTokens ? { targetTokens: Math.max(1, Math.floor(input.targetTokens)) } : {}),
     cache: { hit: false, key: cacheKey, fingerprint: sourceFingerprint },

@@ -703,6 +703,11 @@ try {
   }
 
   const mcpUrl = `${baseUrl}/mcp?codexpro_token=${encodeURIComponent(token)}`;
+  const beforeCloseResponse = await fetch(baseUrl + '/admin/diagnostics', { headers: { Authorization: 'Bearer ' + token } });
+  const beforeClose = (await beforeCloseResponse.json()).connection;
+  if (beforeCloseResponse.status !== 200 || !(beforeClose.response_failures > 0) || !(beforeClose.http_failure_reasons.origin_denied > 0) || !(beforeClose.http_failure_reasons.malformed_request > 0) || !(beforeClose.http_failure_reasons.payload_too_large > 0)) {
+    throw new Error('expected deliberately rejected requests to appear in diagnostics');
+  }
   await withClient(mcpUrl, async (diagnosticClient) => {
     const connection = await callTool(diagnosticClient, 'connection_diagnostics');
     if (connection.structuredContent.capabilities?.structured_jobs !== 'available') throw new Error(`connection_diagnostics omitted capabilities: ${JSON.stringify(connection.structuredContent)}`);
@@ -725,7 +730,7 @@ try {
     throw new Error(`admin diagnostics did not reflect live MCP activity: ${liveDiagnostics.status} ${JSON.stringify(liveDiagnosticsJson)}`);
   }
   if (JSON.stringify(liveDiagnosticsJson).includes(token)) throw new Error('live admin diagnostics leaked the raw auth token');
-  if (liveDiagnosticsJson.connection?.state !== 'healthy' || liveDiagnosticsJson.connection?.response_failures !== 0) {
+  if (liveDiagnosticsJson.connection?.state !== 'healthy' || liveDiagnosticsJson.connection?.response_failures !== beforeClose.response_failures) {
     throw new Error(`normal MCP client close degraded connection diagnostics: ${JSON.stringify(liveDiagnosticsJson.connection)}`);
   }
 

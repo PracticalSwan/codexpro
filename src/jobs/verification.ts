@@ -50,7 +50,7 @@ function workspaceFor(context: StructuredJobWorkerContext): Workspace {
 
 async function persistPartial(context: StructuredJobWorkerContext, payload: VerificationJobPayload, results: CheckExecutionResult[]): Promise<void> {
   await context.store.update(context.id, (record) => {
-    record.result = { mode: payload.mode, selectedChecks: payload.selectedChecks, results, complete: false };
+    record.result = { mode: payload.mode, selectedChecks: payload.selectedChecks, results, ok: null, status: "incomplete", complete: false, remainingCheckIds: payload.selectedChecks.filter(check => !results.some(result => result.check.id === check.id)).map(check => check.id) };
     record.progress = { ...record.progress, completed: results.length, total: payload.selectedChecks.length, lastProgressAt: new Date().toISOString() };
     return record;
   });
@@ -61,7 +61,7 @@ export async function executeVerificationJob(context: StructuredJobWorkerContext
   const guard = new PathGuard(context.config);
   const results = previousResults(context.record);
   const resumedEarlier = results.length > 0;
-  const sourceBefore = captureSourceIdentity(workspace.root);
+  const sourceBefore = captureSourceIdentity(workspace.root, context.config.gitExecutable);
   const completedIds = new Set(results.map((result) => result.check.id));
   await context.setProgress({ phase: "discover", completed: results.length, total: payload.selectedChecks.length });
 
@@ -84,8 +84,8 @@ export async function executeVerificationJob(context: StructuredJobWorkerContext
     await context.appendOutput(`${check.id}: ${result.ok ? "passed" : "failed"}\n`);
   }
 
-  if (await context.cancelRequested()) return { mode: payload.mode, selectedChecks: payload.selectedChecks, results, complete: false };
-  const rawSourceEvidence = compareSourceIdentity(sourceBefore, captureSourceIdentity(workspace.root));
+  if (await context.cancelRequested()) return { mode: payload.mode, selectedChecks: payload.selectedChecks, results, ok: null, status: "incomplete", complete: false, remainingCheckIds: payload.selectedChecks.filter(check => !completedIds.has(check.id)).map(check => check.id) };
+  const rawSourceEvidence = compareSourceIdentity(sourceBefore, captureSourceIdentity(workspace.root, context.config.gitExecutable));
   const source_evidence = resumedEarlier ? { ...rawSourceEvidence, changed_during_run: null, current_matches: null, warning: "Resumed check results may belong to earlier source state; verify again." } : rawSourceEvidence;
   await context.setProgress({ phase: "summarize", completed: results.length, total: payload.selectedChecks.length });
   if (payload.mode === "verify") {

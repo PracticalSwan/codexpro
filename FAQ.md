@@ -12,6 +12,10 @@ Run `codexpro doctor` and `codexpro status`. Check that the runtime is running, 
 
 For HTTP fallbacks, use `codexpro connection-test --root /path/to/repo`. It disables mutation and shell tools. No MCP request in the terminal indicates a reachability problem; HTTP 401 indicates authentication failure; a 2xx response indicates the endpoint responded. Quick Cloudflare URLs change on restart. A ChatGPT UI error before requests reach CodexPro must be resolved in ChatGPT.
 
+## Why did a permitted image fail to appear?
+
+Use the explicit workspace ID and inspect effective policy, the file format and size. Wait for a screenshot to finish writing. The default image limit is at most 2 MB; an explicit override permits up to 6 MB of raw image data, subject to connector-side limits. A metadata-only response does not establish image visibility. Never bypass a legitimate denial. Report a sanitized error and use a non-sensitive fixture to distinguish file, transport and client-rendering problems.
+
 ## Can I reuse a connection or run several projects?
 
 Yes. Save the same OpenAI Tunnel ID and project profile; run `codexpro start` each time. Prefer one runtime with multiple allowed roots. Separate simultaneous runtimes require distinct tunnel identities and ports. See [multi-project setup](GETTING_STARTED.md#multiple-projects).
@@ -23,6 +27,10 @@ For a root outside the allowed roots, add the specific root in settings and manu
 ## What happens when a tunnel disconnects?
 
 The launcher may recover an exited or persistently unhealthy tunnel-client child without restarting the local MCP runtime. Transport remains unavailable until readiness succeeds. Check `codexpro status` and `connection_diagnostics` if recovery fails.
+
+## Why does the legacy automatic updater not offer the newer release?
+
+The old updater cannot enforce the new Node engine requirement. The legacy GitHub latest endpoint intentionally stays on v0.35.3, even when a newer stable release exists. Upgrade to maintained Node 22 or 24 and manually install the exact verified newer release with engine-strict npm options. See [Node compatibility migration](GETTING_STARTED.md#nodejs-compatibility-migration).
 
 ## Why does a package update not change the running server?
 
@@ -67,6 +75,10 @@ By default under `~/.codexpro`: profiles in `profiles/` and runtime records in `
 ## How do I stop, update or troubleshoot an interrupted handoff?
 
 Use `codexpro stop` for the verified workspace runtime. See [updates](GETTING_STARTED.md#update-or-build-from-source) and [handoff workflows](docs/usage-workflows.md#handoff-workflows). Never blindly retry a handoff with ambiguous external effects.
+
+## How do I uninstall or reinstall?
+
+Verify the global Node environment and ownership of all running instances; stop only the intended runtime, then uninstall codexpro-full using npm. Preserve saved profiles, trust and credentials unless separately reviewed. See [uninstall or reinstall](GETTING_STARTED.md#uninstall-or-reinstall).
 
 ## Is this safe for production?
 

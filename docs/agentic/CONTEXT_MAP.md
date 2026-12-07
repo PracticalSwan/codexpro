@@ -1,6 +1,6 @@
 # CodexPro Context Map
 
-This is a compact architecture-navigation aid. Runtime source/tests remain authoritative; current future work is routed through `PLAN_INDEX.md`.
+This is a compact architecture-navigation aid. Runtime source/tests remain authoritative; current future work is routed through [Plan index](PLAN_INDEX.md). For explicit v0.36.0 implementation, use the [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md): Plans 58–63 identify affected files, verification commands and dependencies. Reuse the seams below; planned contracts do not describe currently shipped behavior.
 
 ## Core extension seams
 

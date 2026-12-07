@@ -72,7 +72,7 @@ export async function withFileWriteLocks<T>(absPaths: string[], task: () => Prom
   return withResourceLease(keys.map((key) => `file:${key}`), task);
 }
 
-async function writeText(absPath: string, content: string, existingText?: string, relPath = path.basename(absPath)): Promise<void> {
+async function writeText(absPath: string, content: string, existingText?: string, relPath = path.basename(absPath), verifyTarget?: () => void): Promise<void> {
   if (existingText !== undefined) {
     const handle = await fsp.open(absPath, "r+");
     try {
@@ -97,24 +97,59 @@ async function writeText(absPath: string, content: string, existingText?: string
     return;
   }
 
-  const parent = path.dirname(absPath);
+  const parent = await fsp.realpath(path.dirname(absPath));
+  const parentIdentity = await fsp.lstat(parent, { bigint: true });
   const basename = path.basename(absPath);
-  const tempPath = path.join(parent, `.${basename}.codexpro-${process.pid}-${randomBytes(6).toString("hex")}.tmp`);
+  const tempPath = path.join(parent, "." + basename + ".codexpro-" + process.pid + "-" + randomBytes(6).toString("hex") + ".tmp");
+  const destination = path.join(parent, basename);
   let handle: fsp.FileHandle | undefined;
+  let owned: fs.BigIntStats | undefined;
+  let published = false;
+  const sameIdentity = (left: fs.BigIntStats, right: fs.BigIntStats) =>
+    left.dev === right.dev && left.ino !== 0n && left.ino === right.ino && left.birthtimeNs === right.birthtimeNs;
+  const verifyParent = async () => {
+    const current = await fsp.lstat(parent, { bigint: true });
+    if (!current.isDirectory() || !sameIdentity(parentIdentity, current) || await fsp.realpath(path.dirname(absPath)) !== parent || await fsp.realpath(parent) !== parent)
+      throw new CodexProError("Write parent changed during file creation: " + relPath);
+  };
+  const verifyStage = async (links: bigint) => {
+    await verifyParent();
+    const current = await fsp.lstat(tempPath, { bigint: true });
+    if (!owned || !current.isFile() || !sameIdentity(owned, current) || current.nlink !== links || await fsp.realpath(tempPath) !== tempPath)
+      throw new CodexProError("Staged file identity changed; refusing publication or cleanup: " + relPath);
+  };
   try {
+    verifyTarget?.();
+    await verifyParent();
     handle = await fsp.open(tempPath, "wx", 0o666);
+    owned = await handle.stat({ bigint: true });
     await handle.writeFile(content, "utf8");
     await handle.sync();
     await handle.close();
     handle = undefined;
-    await fsp.rename(tempPath, absPath);
+    verifyTarget?.();
+    await verifyStage(1n);
+    // A same-directory hard link is atomic and fails if the destination
+    // was created by another process. Never fall back to overwrite rename.
+    await fsp.link(tempPath, destination);
+    published = true;
+    const publishedIdentity = await fsp.lstat(destination, { bigint: true });
+    if (!owned || !publishedIdentity.isFile() || !sameIdentity(owned, publishedIdentity) || await fsp.realpath(destination) !== destination)
+      throw new CodexProError('Published file identity changed: ' + relPath);
+    await verifyStage(2n);
+    await fsp.unlink(tempPath);
+    owned = undefined;
   } catch (error) {
-    try {
-      await handle?.close();
-    } catch {}
-    try {
-      await fsp.unlink(tempPath);
-    } catch {}
+    try { await handle?.close(); } catch {}
+    if (owned) {
+      try {
+        await verifyStage(published ? 2n : 1n);
+        await fsp.unlink(tempPath);
+      } catch {
+        throw new CodexProError((published ? "File was published, but owned staging cleanup could not be verified" : "File creation failed; owned staging cleanup could not be verified") + ": " + relPath + ". Reconcile actual state before retrying.");
+      }
+    }
+    if (published) throw new CodexProError("File was published; reconcile actual state before retrying: " + relPath);
     throw error;
   }
 }
@@ -247,7 +282,7 @@ export async function repoTree(config: CodexProConfig, guard: PathGuard, workspa
 export async function listFiles(
   guard: PathGuard,
   workspace: Workspace,
-  options: { root?: string; glob?: string; includeHidden?: boolean; maxFiles: number }
+  options: { root?: string; glob?: string; includeHidden?: boolean; maxFiles: number; onUnreadableDirectory?: () => void }
 ): Promise<string[]> {
   const target = guard.resolve(workspace, options.root ?? ".");
   const stat = await fsp.stat(target.absPath);
@@ -267,6 +302,7 @@ export async function listFiles(
     try {
       entries = await fsp.readdir(absDir, { withFileTypes: true });
     } catch {
+      options.onUnreadableDirectory?.();
       return;
     }
     entries.sort((a, b) => a.name.localeCompare(b.name));
@@ -365,7 +401,7 @@ export async function writeTextFile(
 
     const diff = makeUnifiedDiff(oldText, content, resolved.relPath);
     guard.resolve(workspace, filePath, { forWrite: true });
-    await writeText(resolved.absPath, content, existed ? oldText : undefined, resolved.relPath);
+    await writeText(resolved.absPath, content, existed ? oldText : undefined, resolved.relPath, () => { guard.resolve(workspace, filePath, { forWrite: true }); });
     return { path: resolved.relPath, bytes: contentBytes, sha256: sha256(content), existed, diff };
   });
 }
@@ -440,8 +476,12 @@ export async function ensureAiBridge(config: CodexProConfig, guard: PathGuard, w
     const resolved = guard.resolve(workspace, rel, { forWrite: true });
     if (!fs.existsSync(resolved.absPath)) {
       await fsp.mkdir(path.dirname(resolved.absPath), { recursive: true });
-      await fsp.writeFile(resolved.absPath, content, "utf8");
-      created.push(rel);
+      try {
+        await writeText(resolved.absPath, content, undefined, rel, () => { guard.resolve(workspace, rel, { forWrite: true }); });
+        created.push(rel);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
     }
   }
   return created;
