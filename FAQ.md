@@ -30,7 +30,7 @@ The launcher may recover an exited or persistently unhealthy tunnel-client child
 
 ## Why does the legacy automatic updater not offer the newer release?
 
-The old updater cannot enforce the new Node engine requirement. The legacy GitHub latest endpoint intentionally stays on v0.35.3, even when a newer stable release exists. Upgrade to maintained Node 22 or 24 and manually install the exact verified newer release with engine-strict npm options. The current [v0.36.0 public preview](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) has passed package and live Windows Full Tunnel checks, but is excluded from automatic updates pending independent adoption qualification. See [Node compatibility migration](GETTING_STARTED.md#nodejs-compatibility-migration).
+The old updater cannot enforce the new Node engine requirement. The legacy GitHub latest endpoint intentionally stays on v0.35.3, even when a newer stable release exists. Upgrade to maintained Node 22 or 24 and manually install the exact verified newer release with engine-strict npm options. The current [stable v0.36.0 release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) has passed package and live Windows Full Tunnel checks. Newer engine-aware updaters discover stable releases from the release list. See [Node compatibility migration](GETTING_STARTED.md#nodejs-compatibility-migration).
 
 ## Why does a package update not change the running server?
 

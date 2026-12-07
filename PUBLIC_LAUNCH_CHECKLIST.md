@@ -1,53 +1,35 @@
 # Public launch checklist
 
-Use for release and connector launch readiness, not routine documentation edits.
+Use for release and connector launch readiness, not routine documentation edits. The completed checks below refer to the exact v0.36.0 release; reconcile fresh evidence for future releases.
 
-## Package
+## v0.36.0 stable release — engineering qualification passed
 
-- [x] Complete the [release workflow](https://github.com/PracticalSwan/codexpro/blob/main/docs/agentic/DEVELOPMENT_WORKFLOW.md#full-release-workflow).
-- [x] Verify the public archive, checksum, isolated installation and CLI entrypoints.
-- [x] Exclude credentials, profiles, private URLs, runtime state and unrelated artifacts.
-- [ ] Confirm installation instructions and English/Chinese documentation match the release. Do not claim npm publication unless independently verified.
+The operator authorized stable promotion on 2026-12-07 UTC (2026-12-08 ICT). The [release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) is published, non-draft and non-prerelease. Keep GitHub latest pinned to v0.35.3 for immutable legacy updater compatibility. The exact tagged archive and signed provenance remain unchanged.
 
-## Connector
+See the [master plan](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-07-public-adoption-baseline.md), [qualification specification](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/specs/2026-12-07-public-adoption-qualification.md) and [implementation evidence](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-07-public-adoption-implementation-evidence.md) for measured results, original qualification checkpoints and limitations.
 
-- [ ] Test a fresh OpenAI Tunnel connection with CSP enabled, then sustained connection and recovery.
-- [ ] Verify each advertised HTTP fallback and local-only mode separately.
-- [x] Refresh actions after schema/widget metadata changes; verify actual rendering in the observed Full Tunnel.
-- [x] Test read/search, authorized edits, blocked paths/commands, verification and representative failures in a disposable fixture.
-- [ ] Verify cross-call process/event continuity, bounded Git output and Goal fingerprint rejection when those surfaces change.
-- [ ] Confirm keys are absent from profiles, argv, logs and screenshots; default Safe Bash and scoped roots remain intact.
+## Package, integrity and engineering gates
 
-## Onboarding
+- [x] Complete the [release workflow](https://github.com/PracticalSwan/codexpro/blob/main/docs/agentic/DEVELOPMENT_WORKFLOW.md#full-release-workflow) for the exact tagged commit, including local release gate, hosted four-platform CI, independent tag release and Pages.
+- [x] Verify public archive, SHA-256 sidecar, signed provenance, public-URL isolated installation and all CLI entrypoints. Exclude credentials, profiles, private URLs, runtime state and unrelated artifacts.
+- [x] Protect pre-engine-check v0.35.3 updaters from the Node22-only release; preserve the legacy latest endpoint before and after publication/promotion and verify the migration refusal regression. Node20 is unsupported for new installations.
+- [x] Verify controlled failures, troubleshooting, port/runtime conflicts, update opt-out and integrity, manual lifecycle, uninstall/reinstall, and preservation of protected state within tested operator/isolated Windows and CI scope.
+- [x] Reconcile released, installed and running identity, permissions, expected tools and concurrent work. Measure reproducible small/large workspace baseline and candidate behavior; record bounded live sample and limitations.
+- [x] Verify context coverage, policy/source identity, truncation, optional-provider fallback, no-check/stale/partial verification truth, snapshot continuity, process/event continuity and lost-response recovery in regression tests and representative live calls.
+- [x] Reproduce and address confirmed transport-capacity and concurrent-write defects; preserve blocked paths, process ownership, exact mutation boundaries and no-clobber behavior.
+- [x] Plan 61(e): verify rejection reasons, active-request protection, expiry/capacity/disconnect and reinitialization in the exact-package isolated HTTP lifecycle. Actual operator connector remains healthy; intermittent missing-session and transport responses occurred, with historical root cause unresolved.
+- [x] Plan 61(d): verify actual authorized native image visibility and appropriate refusals in eligible ChatGPT Full Tunnel; prior denial did not reproduce.
+- [x] Refresh the operator connector; verify 97/97 tools, self-test, actual image delivery, context contracts, bounded read/search/edit/check/rollback and receipt recovery.
+- [x] Verify manual startup from saved project and protected global installation. No agent-driven runtime restart.
+- [x] Review tested prerequisites, eligibility, support boundaries, privacy and no-secret issue reporting; align English/Chinese installation guidance with the stable release.
 
-- [ ] From a clean installation, verify setup saves the non-secret tunnel ID and client path; the runtime key stays separate.
-- [ ] Verify launch instructions show workspace, mode, connection strategy and how to stop. OpenAI mode must not claim a public Server URL.
-- [x] Verify manual startup from the saved project.
-- [ ] Confirm public site navigation and links.
+## Deferred validation — non-blocking for this release
 
-Do not describe CodexPro as an approved public ChatGPT app unless the applicable app review has actually succeeded.
+The operator explicitly accepted deferral of the following non-critical work. These are not passed checks and must not be represented as such.
 
-## v0.36.0 public preview release — engineering qualification passed
+- Independent first-time onboarding (target 3–5 eligible testers if separately authorized and available); actual independent tester count is zero. Fresh setup, permissions, credential separation, first task and recovery on other eligible accounts remain unverified.
+- Clean real-world Linux/macOS setups beyond the hosted package matrix, other runtime/shell combinations, fresh eligible host connection with CSP, and live alternative transport/provider trials. Windows Full Tunnel is live-qualified; other documented combinations are best-effort.
+- Broader comparative end-to-end host performance, provider-enabled measurements, concurrency and long-duration recovery evidence. No general speed claim or universal fault-free claim.
+- GitHub private vulnerability reporting remains disabled. Use a private reporting channel; do not disclose vulnerability details in public issues.
 
-Follow the [master plan](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-07-public-adoption-baseline.md) and [qualification specification](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/specs/2026-12-07-public-adoption-qualification.md). Check each applicable gate against the exact candidate; retain evidence and explain unverified paths. Release authorization remains separate. See [implementation evidence](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-07-public-adoption-implementation-evidence.md) for completed source/SDK checks and outstanding live gates. The versioned candidate is not a recommended public baseline until qualified.
-
-- [x] Reconcile the released, installed and running baseline, effective permissions, expected tools and concurrent work before implementation.
-- [ ] Capture reproducible small/large workspace and workflow baseline/candidate measurements; report medians, tail latency, output bytes, scenario correctness, environment and limitations. No reduction in required evidence, containment or authorization checks.
-- [x] Verify context coverage, identity, truncation, optional-provider fallback, no-check/stale/partial verification truth, snapshot continuity and lost-response recovery in the released regression suite and observed live workflow; preserve existing tool and consumer compatibility.
-- [x] Reproduce and address justified transport-capacity and concurrent-write risks; run affected safety regressions and preserve blocked paths, process ownership and exact mutation boundaries.
-- [x] Plan 61(e): verify accurate HTTP rejection reasons, active-request protection, session expiry/capacity/disconnect and supported reinitialization; verify the actual connector and distinguish incident hypotheses from reproduced causes. Exact package isolated lifecycle passed; actual refreshed connector healthy with intermittent missing-session/transport rejections still observed.
-- [x] Plan 61(d): investigate the reported failure-image denial and fix confirmed CodexPro delivery faults. Verify actual native image visibility of authorized recognizable failure screenshots in eligible ChatGPT Full Tunnel, not metadata alone; preserve legitimate access denials and bounded image limits. Unresolved authorized image delivery failure blocks public adoption qualification.
-- [x] Protect pre-engine-check v0.35.3 updaters from the Node22-only release: preserve the compatible legacy latest endpoint, verify non-latest publication before and after release, and test actual Node20 migration refusal in isolation. Node20 remains unsupported for new installations.
-- [ ] Qualify maintained Node LTS versions and clean package install on Windows x64, Linux x64, Intel macOS and Apple Silicon macOS. Record actual OS/arch, runtime, shell, Git and optional-provider evidence, not CI alone.
-- [ ] Independently follow the documented first-use sequence with narrow allowed roots, safe default modes, credential separation and explicit authority for a bounded edit/check; verify the live ChatGPT connection on eligible supported accounts and each advertised fallback.
-- [x] Verify controlled failures, troubleshooting, port/runtime conflicts, update opt-out and integrity, manual lifecycle, uninstall/reinstall, and preservation of profiles, preferences, trust and credentials within the tested operator/isolated Windows and CI scope.
-- [ ] Review accurate prerequisites, eligibility, known limitations, English/Chinese docs, site navigation, privacy, support/issue templates and no-secret reporting instructions.
-- [ ] Record independent human onboarding outcomes (target 3–5 eligible testers if available), consent and assistance level without private data. If independent validation is unavailable, use only the qualified preview label; do not claim independent readiness.
-- [x] Verify exact-candidate cross-platform CI, Pages, release workflow, checksum, signed provenance, isolated public-URL install and CLI/build identity under separately authorized publication.
-- [ ] Resolve critical correctness, security and compatibility failures before readiness; clearly distinguish untested/unavailable paths, provisional preview and independently qualified public recommendation.
-
-**2026-12-07 UTC checkpoint:** [v0.36.0](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) is an attested non-latest qualification pre-release. CI and isolated package-install tests passed on all four matrix platforms; the Windows operator installation passed, including guarded stop, package-file equality and protected-state preservation. At that installation checkpoint the runtime was left stopped pending manual launch. The broader platform/first-use/lifecycle and independent onboarding boxes remain open because automated package checks are not equivalent to human onboarding or an actual refreshed ChatGPT connection. Do not promote the preview or change the legacy latest endpoint based on package checks alone.
-
-**Post-start checkpoint (2026-12-07 UTC):** The operator manually started and refreshed the released v0.36.0 Full Tunnel on Windows. Live discovery, 97/97 tools, self-test, both native image cases, compact context equivalence, bounded create/edit/check/rollback and receipt recovery passed. Actual missing-session rejection counts stabilized after refresh; connection remained healthy, without new dispatch/auth/transport failures during the observed calls. See the implementation evidence for scope and residual limitations. The original incident cause was not established. Independent onboarding, broader environment/lifecycle and end-to-end host timing gates are not satisfied by this operator trial; keep the qualification pre-release and legacy latest pin.
-
-**Final public preview disposition (2026-12-07 UTC):** Exact signed artifact and four-platform package CI remain verified. Additional Windows Node24 isolated install/rollback/upgrade/uninstall/reinstall and exact-package HTTP lifecycle passed. Bounded live timing showed equivalent evidence and no general compact-format speed advantage; later diagnostics still recorded intermittent missing-session and transport interruption responses while the connector recovered. The engineering release is a qualified public preview, not a generally recommended stable baseline. Independent tester count: zero. Other real-world platform setups and live alternative providers remain unqualified. Private vulnerability reporting is not enabled; public issue templates warn against sensitive disclosures. See the implementation evidence for scope and remaining gates.
+Critical correctness, security, compatibility, installation, connection, integrity or authorization failures still block release. Do not weaken safeguards or claim independent qualification without evidence. No npm registry or OpenAI directory publication is implied. Recheck the live site, release metadata, artifact identity and runtime before declaring publication complete.

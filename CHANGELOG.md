@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.36.0 (2026-12-07; published qualification pre-release)
+## 0.36.0 (2026-12-07)
 
 - Improve bounded context budgets, exact multi-read line ranges, explicit incomplete instruction coverage, source-verified cache reuse, and opt-in compact evidence for compatible structured-content clients; legacy responses remain the default.
 - Preserve Git filename fidelity and configured executable handling, report Git discovery failures without silently walking ignored worktrees, bound optional provider and Git execution, and rebaseline workspace events on incomplete coverage or changed policy/branch.
@@ -10,7 +10,7 @@
 - Protect active MCP sessions during capacity pressure, report sanitized HTTP rejection/interruption reasons, preserve competing new files with no-clobber publication, and reject changing or incomplete images.
 - Require Node.js 22 or newer and recommend maintained Node.js 24 LTS; improve secure onboarding, provenance, uninstall, troubleshooting and issue reporting. No new MCP tools or runtime dependencies.
 - Declare structured success contracts for the four context tools, keep connection-test context gathering read-only and non-persisting, bind context cache/batch identity to the full effective policy, and include resumable-context and asynchronous-verification regressions in the standard release suite. Enforce Node engine compatibility for documented manual installations and direct release navigation to the full release list.
-- Keep legacy automatic updates on the compatible release endpoint; enforce package engine requirements before and during newer automatic updates. Bind task fingerprints to complete effective configuration and policy identity, mark Git submodule provenance incomplete, and disambiguate workspace renames using unique content and file identity.
+- Publish as a stable, non-latest release after exact-artifact and operator live qualification. Independent onboarding and broader live environment trials are follow-up validation, not release prerequisites. Keep legacy automatic updates on the compatible release endpoint; enforce package engine requirements before and during newer automatic updates. Bind task fingerprints to complete effective configuration and policy identity, mark Git submodule provenance incomplete, and disambiguate workspace renames using unique content and file identity.
 
 ## 0.35.3 (2026-12-07)
 

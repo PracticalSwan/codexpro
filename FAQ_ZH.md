@@ -30,7 +30,7 @@ HTTP 回退模式可使用 `codexpro connection-test --root /path/to/repo`，该
 
 ## 为什么旧版自动更新器不提供较新的发行版？
 
-旧版更新器无法强制检查新的 Node.js 版本要求，因此 GitHub 的 latest 接口保留 v0.35.3；较新版本应从完整发行列表选择。请先升级至仍维护的 Node.js 22 或 24，然后使用 npm 的 engine-strict 选项手动安装已验证的发行包。当前 [v0.36.0 公开预览版](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) 已通过软件包检查和 Windows Full Tunnel 实际连接验证，但在独立用户验证完成前不参与自动更新。详见 [Node.js 兼容性迁移](GETTING_STARTED.md#nodejs-compatibility-migration)。
+旧版更新器无法强制检查新的 Node.js 版本要求，因此 GitHub 的 latest 接口保留 v0.35.3；较新版本应从完整发行列表选择。请先升级至仍维护的 Node.js 22 或 24，然后使用 npm 的 engine-strict 选项手动安装已验证的发行包。当前 [v0.36.0 稳定版](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) 已通过软件包检查和 Windows Full Tunnel 实际连接验证。新版更新器会检查 Node.js 兼容性，并从完整发行列表选择稳定版本。详见 [Node.js 兼容性迁移](GETTING_STARTED.md#nodejs-compatibility-migration)。
 
 ## 为什么更新安装包后，运行中的服务版本没有改变？
 

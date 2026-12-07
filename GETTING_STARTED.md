@@ -14,23 +14,18 @@ Supported platforms are Windows, Linux and macOS (Intel or Apple Silicon). Use a
 
 ## Install
 
-Install a published package from the release list. The stable legacy release remains v0.35.3. The [v0.36.0 qualification pre-release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) requires Node.js 22+ and has passed cross-platform package and release-integrity checks and the maintainer's live Windows Full Tunnel qualification. It is available for deliberate manual qualification, not automatic updates or a general public recommendation. Verify its archive and signed provenance before installing. Independent first-time onboarding and broader advertised-environment lifecycle qualification remain open.
-
-```bash
-npm install -g --engine-strict=true --force=false https://github.com/PracticalSwan/codexpro/releases/download/v0.35.3/codexpro-full-0.35.3.tgz
-codexpro --version
-```
-
-### Deliberate preview installation
-
-The current public preview is v0.36.0. Its package passed hosted Windows x64, Ubuntu x64, Intel macOS and Apple Silicon macOS checks on Node 22/24; live ChatGPT Full Tunnel qualification was performed on Windows x64. Other real-world onboarding environments and alternative public transports remain unqualified. For a controlled installation, verify the downloaded archive as described below. For a deliberate preview install from the public URL:
+Install the current [stable v0.36.0 release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) from the release list. It requires Node.js 22+ and has passed cross-platform package and release-integrity checks and live Windows Full Tunnel qualification. Verify its archive and signed provenance before installing.
 
 ```bash
 npm install -g --engine-strict=true --force=false https://github.com/PracticalSwan/codexpro/releases/download/v0.36.0/codexpro-full-0.36.0.tgz
 codexpro --version
 ```
 
-Stop only the intended owned runtime before replacing an existing installation, and manually start it afterward. Preview builds are not offered by the automatic updater. Do not treat the legacy GitHub latest endpoint as the highest available version. For newer releases, use the matching tarball and SHA-256 sidecar from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases). The upstream npm package `codexpro@latest` is not CodexPro Full.
+### Compatibility and release selection
+
+The package passed hosted Windows x64, Ubuntu x64, Intel macOS and Apple Silicon macOS checks on Node 22/24; live ChatGPT Full Tunnel qualification was performed on Windows x64. Other real-world onboarding environments and alternative public transports are best-effort until additional evidence is available.
+
+Stop only the intended owned runtime before replacing an existing installation, and manually start it afterward. The engine-aware updater discovers stable releases from the release list; legacy updaters remain pinned to v0.35.3 through the GitHub latest endpoint. Do not treat the legacy GitHub latest endpoint as the highest available version. For newer releases, use the matching tarball and SHA-256 sidecar from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases). The upstream npm package `codexpro@latest` is not CodexPro Full.
 
 ### Verify a downloaded package
 
