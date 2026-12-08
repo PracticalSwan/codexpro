@@ -46,7 +46,7 @@
 **Why:** Opening or pulling an untrusted repository must not grant repository-controlled code execution.
 
 ## D-012 — Durable rollback snapshots only CodexPro-touched files
-**Decision:** Checkpoints persist bounded preimages for allowed files CodexPro intends to mutate, guarded by before/after hashes. Do not shadow-copy entire repositories by default.
+**Decision:** Checkpoints persist bounded preimages for allowed files CodexPro intends to mutate, guarded by before/after hashes. Do not shadow-copy entire repositories by default. Reuse bounded checkpoints and owned scratch instead of ad hoc candidate or backup directories; retain only necessary rollback material or unresolved evidence.
 **Why:** Full-repository snapshots increase secret/privacy/storage risk and can overwrite unrelated user work.
 
 ## D-013 — Improve context selection inside the existing analysis seam

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
+import { createScratch, removeScratch } from '../dist/scratchSafety.js';
 import path from 'node:path';
 import { loadConfig } from '../dist/config.js';
 import { PathGuard, WorkspaceManager } from '../dist/guard.js';
@@ -11,15 +11,44 @@ import { registerVerificationJobProducer, startChecksJob, startVerificationJob }
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
-const root = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-async-verification-'));
-const stateDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-async-jobs-'));
+const receipt = await createScratch();
+const root = path.join(receipt.root, 'workspace');
+const stateDir = path.join(receipt.root, 'state');
+await fs.mkdir(root);
+await fs.mkdir(stateDir);
 const saved = { ...process.env };
 process.env.CODEXPRO_ROOT = root;
 process.env.CODEXPRO_ALLOWED_ROOTS = root;
 process.env.CODEXPRO_BASH_MODE = 'safe';
 process.env.CODEXPRO_ALLOW_NO_HTTP_TOKEN = '1';
+process.env.CODEXPRO_HOME = path.join(stateDir, 'home');
+process.env.CODEXPRO_TRUST_DIR = path.join(stateDir, 'trust');
 await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: 'node test.cjs', build: 'node build.cjs' } }, null, 2));
-await fs.writeFile(path.join(root, 'test.cjs'), "const fs=require('fs');const p='test-count.txt';const n=Number(fs.existsSync(p)?fs.readFileSync(p,'utf8'):0)+1;fs.writeFileSync(p,String(n));console.log('1 passed');\n");
+await fs.writeFile(path.join(root, 'test.cjs'), `const fs = require('node:fs');
+function complete() {
+  const p = 'test-count.txt';
+  const n = Number(fs.existsSync(p) ? fs.readFileSync(p,'utf8') : 0) + 1;
+  fs.writeFileSync(p,String(n));
+  console.log('1 passed');
+}
+const label = fs.existsSync('verification-gate.txt') ? fs.readFileSync('verification-gate.txt','utf8') : '';
+if (label) {
+  if (!['direct','mcp'].includes(label)) throw Error('invalid fixture gate');
+  fs.writeFileSync('gate-'+label+'.started','1');
+  const deadline = Date.now() + 20000;
+  const timer = setInterval(() => {
+    if (fs.existsSync('gate-'+label+'.released')) {
+      clearInterval(timer);
+      fs.writeFileSync('gate-'+label+'.finished','1');
+      complete();
+    } else if (Date.now() >= deadline) {
+      clearInterval(timer);
+      console.error('fixture gate was not released');
+      process.exitCode = 1;
+    }
+  }, 25);
+} else complete();
+`);
 await fs.writeFile(path.join(root, 'build.cjs'), "const fs=require('fs');fs.writeFileSync('build-started.txt','1');console.log('build start');setTimeout(()=>{},10000);\n");
 await fs.writeFile(path.join(root, 'src.ts'), 'export const x = 1;\n');
 const config = loadConfig([]);
@@ -51,12 +80,51 @@ async function settle(id, attempts = 200) {
   throw new Error(`job did not settle: ${id}; record=${JSON.stringify(record)}; terminal=${JSON.stringify(terminal)}; owner=${JSON.stringify(owner)}; output=${output.text}`);
 }
 
+// Establish nonblocking behavior causally: the selected test cannot finish
+// until the caller has received and inspected the start response. A fixed 2s
+// wall-clock assertion confuses safe OS identity attestation with waiting for
+// execution, especially on loaded Windows hosts.
+const observedWorkers = new Set();
+async function withinMcpDeadline(promise, label) {
+  let timer;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label + ' exceeded the 15s MCP deadline')), 15000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+async function gatedStart(label, launch) {
+  await fs.writeFile(path.join(root, 'verification-gate.txt'), label);
+  const t0 = performance.now();
+  try {
+    const record = await launch();
+    const elapsedMs = Math.round(performance.now() - t0);
+    const persisted = await store.require(record.id);
+    if (persisted.worker?.pid) observedWorkers.add(persisted.worker.pid);
+    console.log('[async verification] start response', JSON.stringify({ label, elapsedMs, state: record.state }));
+    assert(elapsedMs < 15000, label + ' start exceeded the 15s tool budget');
+    assert.equal(record.state, 'running', label + ' start did not return a running job');
+    const deadline = Date.now() + 10000;
+    let entered = false;
+    while (Date.now() < deadline) {
+      entered = await fs.access(path.join(root, 'gate-'+label+'.started')).then(()=>true,()=>false);
+      if (entered) break;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    assert(entered, label + ' selected check did not reach the fixture gate');
+    await assert.rejects(fs.access(path.join(root,'gate-'+label+'.finished')), { code: 'ENOENT' });
+    assert.equal(await store.readTerminal(record.id), null, label + ' completed before the caller released the gate');
+    return record;
+  } finally {
+    await fs.writeFile(path.join(root, 'gate-'+label+'.released'), '1');
+  }
+}
+
 try {
   const sync = await verifyChanges({ config, guard, workspace, changedPaths: ['src.ts'], run: true });
   assert.equal(sync.complete, true);
-  const startedAt = Date.now();
-  const started = await startVerificationJob({ config, guard, workspace, store, changedPaths: ['src.ts'] });
-  assert(Date.now() - startedAt < 2_000, 'async start waited for verification completion');
+  assert(sync.selectedChecks.some(check => check.command === 'npm test'), 'fixture gate check must be selected');
+  const started = await gatedStart('direct', () => startVerificationJob({ config, guard, workspace, store, changedPaths: ['src.ts'] }));
   const terminal = await settle(started.id);
   await waitPidGone(started.worker?.pid);
   assert.equal(terminal.state, 'completed');
@@ -112,11 +180,14 @@ try {
     assert(tools.tools.some((tool) => tool.name === 'start_checks'));
     assert(!tools.tools.some((tool) => tool.name === 'job_start'));
     mcpSync = await firstClient.callTool({ name: 'verify_changes', arguments: { changed_paths: ['src.ts'], run: true } });
-    const t0 = Date.now();
-    const asyncStart = await firstClient.callTool({ name: 'start_verification', arguments: { changed_paths: ['src.ts'] } });
-    assert(Date.now() - t0 < 2_000, 'MCP async start waited for completion');
-    mcpJobId = asyncStart.structuredContent.job_id;
-    assert.match(mcpJobId, /^job_/);
+    await gatedStart('mcp', async () => {
+      const asyncStart = await withinMcpDeadline(firstClient.callTool({ name: 'start_verification', arguments: { changed_paths: ['src.ts'] } }), 'start_verification');
+      assert(!asyncStart.isError, JSON.stringify(asyncStart));
+      mcpJobId = asyncStart.structuredContent.job_id;
+      assert.match(mcpJobId, /^job_/);
+      assert.equal(asyncStart.structuredContent.job.id, mcpJobId);
+      return asyncStart.structuredContent.job;
+    });
   } finally { await firstClient.close(); }
   const secondClient = await makeClient();
   try {
@@ -157,6 +228,14 @@ try {
 } finally {
   unregister();
   process.env = saved;
-  await fs.rm(root, { recursive: true, force: true, maxRetries: 15, retryDelay: 100 });
-  await fs.rm(stateDir, { recursive: true, force: true, maxRetries: 15, retryDelay: 100 });
+  // Release gates even on assertion failure; do not remove a live worker's
+  // state. Scratch cleanup retains the fixture if teardown cannot be proven.
+  for (const label of ['direct','mcp']) await fs.writeFile(path.join(root,'gate-'+label+'.released'),'1');
+  for (const record of await store.list()) {
+    if (record.worker?.pid) observedWorkers.add(record.worker.pid);
+    if (record.state === 'running') await settle(record.id);
+    else assert.notEqual(record.state, 'queued', 'queued worker fixture retained for reviewed recovery');
+  }
+  for (const worker of observedWorkers) await waitPidGone(worker);
+  await removeScratch(receipt);
 }

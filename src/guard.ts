@@ -44,6 +44,14 @@ export function isSubpath(child: string, parent: string): boolean {
   return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 }
 
+// Keep native filesystem identities and timestamps exact, including NTFS IDs
+// wider than JavaScript's 53-bit safe integer range.
+export function sameRegularFileSnapshot(a: fs.BigIntStats, b: fs.BigIntStats): boolean {
+  return a.isFile() && b.isFile() && a.ino !== 0n && a.dev === b.dev && a.ino === b.ino &&
+    a.nlink === b.nlink && a.birthtimeNs === b.birthtimeNs && a.size === b.size &&
+    a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
+}
+
 // Windows device names, streams and trailing-dot/space aliases are not ordinary file paths.
 export function unsafeWindowsPathComponent(name: string): boolean {
   return /[<>:"|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) ||

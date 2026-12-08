@@ -51,6 +51,44 @@ try {
   cli("enable", ["--sha256", "0".repeat(64)], false);
   cli("enable", ["--sha256", reviewed]);
   assert.equal((await projectTrustStatus(root, undefined, trustDir)).trusted, true);
+  // Distinct 64-bit NTFS identities can round to the same Number. Simulate
+  // a replacement between pathname inspection and descriptor open without
+  // changing the real fixture, and require both security readers to reject it.
+  const firstIdentity = 1n << 56n, replacedIdentity = firstIdentity + 1n;
+  assert.equal(Number(firstIdentity), Number(replacedIdentity));
+  async function withIdentityCollision(target, check) {
+    const canonical = await fs.realpath(target);
+    const originalStat = fs.lstat, originalOpen = fs.open;
+    const matches = file => path.resolve(String(file)) === canonical;
+    const setIdentity = (stat, id) => {
+      stat.ino = typeof stat.ino === "bigint" ? id : Number(id);
+      return stat;
+    };
+    try {
+      fs.lstat = async (file, ...args) => {
+        const stat = await originalStat(file, ...args);
+        return matches(file) ? setIdentity(stat, firstIdentity) : stat;
+      };
+      fs.open = async (file, ...args) => {
+        const handle = await originalOpen(file, ...args);
+        if (matches(file)) {
+          const original = handle.stat.bind(handle);
+          handle.stat = async (...options) => setIdentity(await original(...options), replacedIdentity);
+        }
+        return handle;
+      };
+      await check();
+    } finally { fs.lstat = originalStat; fs.open = originalOpen; }
+  }
+  await withIdentityCollision(loaded.path, async () => {
+    await assert.rejects(readHookConfig(root), /changed during open/i);
+  });
+  const trustFiles = (await fs.readdir(trustDir)).filter(name => name.endsWith(".json"));
+  assert.equal(trustFiles.length, 1);
+  await withIdentityCollision(path.join(trustDir, trustFiles[0]), async () => {
+    assert.equal((await projectTrustStatus(root, loaded.bytes, trustDir)).trusted, false);
+  });
+  assert.equal((await projectTrustStatus(root, undefined, trustDir)).trusted, true);
   assert.equal((await runHooks("before_tool", { root, trustDir, input: { tool: "read" } }))[0].status, "allowed");
   const beforeInvalid = (await readHookConfig(root)).sha256;
   add("bad\0argument", false);

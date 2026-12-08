@@ -92,7 +92,7 @@ try {
   await fs.mkdir(path.join(root, '.git'), { recursive: true });
   await fs.writeFile(path.join(root, '.git', 'blocked-event.txt'), 'must stay hidden\n');
   const changed = await events.page(baseline.cursor);
-  assert(changed.events.some((event) => event.kind === 'rename' && event.path === 'src/feature/renamed.ts'));
+  assert(changed.events.some((event) => event.kind === 'rename' && event.path === 'src/feature/renamed.ts'), JSON.stringify({ baseline, changed, identity: String((await fs.stat(path.join(root,'src','feature','renamed.ts'),{bigint:true})).ino), numericIdentitySafe: Number.isSafeInteger((await fs.stat(path.join(root,'src','feature','renamed.ts'))).ino) }));
   assert(changed.events.some((event) => event.kind === 'edit' && event.path === 'src/feature/a.ts'));
   assert(changed.events.some((event) => event.kind === 'create' && event.path === 'src/feature/new.ts'));
   assert(changed.events.some((event) => event.kind === 'create' && event.path === '.codexpro-live-validation/event-test.txt'));
@@ -114,6 +114,45 @@ try {
   assert(independentAfter.events.some(e=>e.kind==='delete' && e.path==='unique-old.txt'));
   assert(independentAfter.events.some(e=>e.kind==='create' && e.path==='unique-new.txt'));
   assert(!independentAfter.events.some(e=>e.kind==='rename' && e.path==='unique-new.txt'));
+  // NTFS file IDs can exceed Number.MAX_SAFE_INTEGER. Exercise the complete
+  // event snapshot and rename path with deterministic exact 64-bit identities,
+  // independently of whether this particular temp allocation reuses an MFT slot.
+  const wideOld = path.join(workspace.root, 'wide-identity-old.txt');
+  const wideNew = path.join(workspace.root, 'wide-identity-new.txt');
+  await fs.writeFile(wideOld, 'unique wide identity content', { flag: 'wx' });
+  const realStat = fs.stat, realOpen = fs.open;
+  const exactWideInode = (1n << 56n) + 17n;
+  const isWideFixture = file => [wideOld, wideNew].includes(path.resolve(String(file)));
+  const preserveWideIdentity = stats => {
+    stats.ino = typeof stats.ino === 'bigint' ? exactWideInode : Number(exactWideInode);
+    return stats;
+  };
+  try {
+    fs.stat = async (file, ...args) => {
+      const result = await realStat(file, ...args);
+      return isWideFixture(file) ? preserveWideIdentity(result) : result;
+    };
+    fs.open = async (file, ...args) => {
+      const handle = await realOpen(file, ...args);
+      if (isWideFixture(file)) {
+        const statHandle = handle.stat.bind(handle);
+        handle.stat = async (...options) => preserveWideIdentity(await statHandle(...options));
+      }
+      return handle;
+    };
+    const wideTracker = new WorkspaceEventTracker(config, guard, workspace, { maxFiles: 100 });
+    const wideBefore = await wideTracker.page();
+    assert.equal(wideBefore.coverage.inventoryComplete, true);
+    await fs.rename(wideOld, wideNew);
+    const wideAfter = await wideTracker.page(wideBefore.cursor);
+    assert.equal(wideAfter.coverage.inventoryComplete, true);
+    assert(wideAfter.events.some(event => event.kind === 'rename' && event.fromPath === 'wide-identity-old.txt' && event.path === 'wide-identity-new.txt'), JSON.stringify(wideAfter));
+    assert(!wideAfter.events.some(event => event.kind === 'delete' && event.path === 'wide-identity-old.txt'));
+    assert(!wideAfter.events.some(event => event.kind === 'create' && event.path === 'wide-identity-new.txt'));
+  } finally {
+    fs.stat = realStat;
+    fs.open = realOpen;
+  }
   let eventConfig = config;
   const dynamicGuard = new PathGuard(config, () => eventConfig);
   const scopedEvents = new WorkspaceEventTracker(config, dynamicGuard, workspace, { maxFiles: 100, currentConfig: () => eventConfig });

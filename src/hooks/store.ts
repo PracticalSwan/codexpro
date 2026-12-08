@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { HookConfig, HookCommand, HookEvent } from "./types.js";
 import { loadConfig } from "../config.js";
-import { PathGuard, WorkspaceManager } from "../guard.js";
+import { PathGuard, WorkspaceManager, sameRegularFileSnapshot } from "../guard.js";
 import { writeTextFile } from "../fsOps.js";
 
 export const PROJECT_HOOK_FILE = ".codexpro-hooks.json";
@@ -33,16 +33,16 @@ export interface LoadedHookConfig { path: string; bytes: Buffer; sha256: string;
 export async function readHookConfig(root: string): Promise<LoadedHookConfig | null> {
   const canonicalRoot = await fsp.realpath(root);
   const hookPath = path.join(canonicalRoot, PROJECT_HOOK_FILE);
-  let stat: fs.Stats;
-  try { stat = await fsp.lstat(hookPath); }
+  let stat: fs.BigIntStats;
+  try { stat = await fsp.lstat(hookPath, { bigint: true }); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
   if (stat.isSymbolicLink() || !stat.isFile()) throw new Error(`${PROJECT_HOOK_FILE} must be a regular non-symlink file.`);
-  if (stat.size > MAX_HOOK_CONFIG_BYTES) throw new Error(`${PROJECT_HOOK_FILE} exceeds ${MAX_HOOK_CONFIG_BYTES} bytes.`);
+  if (stat.size > BigInt(MAX_HOOK_CONFIG_BYTES)) throw new Error(`${PROJECT_HOOK_FILE} exceeds ${MAX_HOOK_CONFIG_BYTES} bytes.`);
   const handle = await fsp.open(hookPath, "r");
   let bytes: Buffer;
   try {
-    const opened = await handle.stat();
-    if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino || opened.size > MAX_HOOK_CONFIG_BYTES)
+    const opened = await handle.stat({ bigint: true });
+    if (!sameRegularFileSnapshot(stat, opened) || opened.size > BigInt(MAX_HOOK_CONFIG_BYTES))
       throw new Error("Hook configuration changed during open.");
     const buffer = Buffer.alloc(MAX_HOOK_CONFIG_BYTES + 1);
     let total = 0;
@@ -51,9 +51,9 @@ export async function readHookConfig(root: string): Promise<LoadedHookConfig | n
       if (!part.bytesRead) break;
       total += part.bytesRead;
     }
-    const final = await fsp.lstat(hookPath);
-    if (!final.isFile() || final.dev !== opened.dev || final.ino !== opened.ino || final.size !== opened.size ||
-        final.mtimeMs !== opened.mtimeMs || final.ctimeMs !== opened.ctimeMs || total !== opened.size)
+    const after = await handle.stat({ bigint: true });
+    const final = await fsp.lstat(hookPath, { bigint: true });
+    if (!sameRegularFileSnapshot(opened, after) || !sameRegularFileSnapshot(opened, final) || BigInt(total) !== opened.size)
       throw new Error("Hook configuration changed during read.");
     if (total > MAX_HOOK_CONFIG_BYTES) throw new Error("Hook configuration exceeds size limit.");
     bytes = buffer.subarray(0, total);

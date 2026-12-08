@@ -2,10 +2,14 @@
 
 ## Unreleased
 
-- Harden bounded static Bash/PowerShell/cmd accident checks for quoting and escapes, nested commands, wrappers, substitutions, heredocs, dynamic evaluation and selected destructive Git operations. Apply the shared guard to Safe Bash as well; retain trusted scripts and normal development commands.
+## 0.36.1 (2026-12-08)
+
+- Harden bounded static Bash/PowerShell/cmd accident checks for quoting and escapes, nested commands, wrappers, substitutions, heredocs, dynamic evaluation and selected destructive Git operations. Recognize additional direct storage/synchronization operations, automatic PowerShell variable mutations, literal filesystem deletion methods and common CMD, PowerShell, BusyBox and WSL invocation forms. Apply the shared guard to Safe Bash as well; retain trusted scripts and normal development commands.
 - Apply blocked directory rules to descendants, recheck existing-file identity and metadata before mutation, preserve literal replacement text, and detect changed scratch-file metadata before owned cleanup.
 - Enforce batch resource policies, check/Goal launch authorization and resume session checks; managed processes use the calling session's effective policy and recheck cwd/limits before spawning.
 - Add local project hook status/init/add/enable/disable commands and Settings shortcuts. Require reviewed fingerprints for noninteractive enablement, retain configuration on revocation, recheck trust between hooks, stop the hook chain on denial, and bound valid JSON input and process cleanup.
+- Preserve exact native file identities and nanosecond metadata in workspace events, hook/trust/settings reads, instruction reads and inventory fingerprints. Cover wide NTFS inode values and rounded-identity collisions without executing destructive actions.
+- Replace the async verification smoke test's fixed 2-second assumption with a causal fixture gate, a bounded 15-second start deadline, and verified worker teardown. Record actual startup latency; preserve parent-side worker identity attestation.
 - Add targeted isolated MCP, hook CLI, file-race and policy regression coverage to the normal smoke suite. No new runtime dependencies or MCP tools.
 
 ## 0.36.0 (2026-12-07)

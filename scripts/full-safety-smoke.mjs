@@ -239,6 +239,31 @@ const guardCases = [
     false
   ]
 ];
+// Parity with the installed native and ZCode direct-command accident guards.
+guardCases.push(
+  ['destructive synchronization', 'rsync --delete source/ destination/', true],
+  ['destructive Windows synchronization', 'robocopy source destination /MIR', true],
+  ['ordinary synchronization', 'rsync -av source/ destination/', false],
+  ['ordinary Windows copy', 'robocopy source destination /E', false],
+  ['storage formatting', 'mkfs.ext4 fixture-device', true],
+  ['storage management', 'diskpart', true],
+  ['nested storage operation', "pwsh -Command 'Clear-Disk -Number 99'", true],
+  ['reserved variable cmdlet', "pwsh -Command 'Set-Variable -Name HOME -Value fixture'", true],
+  ['ordinary variable cmdlet', "pwsh -Command 'Set-Variable -Name scratchLabel -Value fixture'", false],
+  ['literal data describing flags', "printf '%s' 'robocopy source destination /MIR'", false],
+  ['automatic PowerShell variable', "pwsh -Command 'Set-Variable -Name LASTEXITCODE -Value 1'", true],
+  ['automatic variable text as data', "pwsh -Command 'Set-Variable -Name fixture -Value LASTEXITCODE'", false],
+  ['Git Bash CMD option', "cmd.exe //c 'rd fixture'", true],
+  ['Git Bash CMD ordinary command', "cmd.exe //c 'echo fixture'", false],
+  ['abbreviated PowerShell command', "powershell -com 'Remove-Item fixture'", true],
+  ['abbreviated PowerShell ordinary command', "powershell -com 'Write-Output fixture'", false],
+  ['busybox applet', 'busybox rm fixture', true],
+  ['busybox ordinary applet', 'busybox echo fixture', false],
+  ['explicit WSL command', "wsl -e sh -c 'rm fixture'", true],
+  ['explicit WSL ordinary command', "wsl --exec sh -c 'printf fixture'", false],
+  ['static PowerShell file deletion', "pwsh -Command '[IO.File]::Delete(\"fixture\")'", true],
+  ['static PowerShell method text as data', "pwsh -Command 'Write-Output \"[IO.File]::Delete\"'", false]
+);
 const misses = [];
 for (const [label, command, denied] of guardCases) {
   let blocked = false;

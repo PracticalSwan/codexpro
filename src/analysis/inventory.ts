@@ -68,15 +68,15 @@ export async function inventoryWorkspace(config: CodexProConfig, guard: PathGuar
     processedCandidates += 1;
     try {
       const resolved = guard.resolve(workspace, "./" + candidate);
-      const stat = await fsp.stat(resolved.absPath);
-      if (!stat.isFile()) continue;
+      const stat = await fsp.stat(resolved.absPath, { bigint: true });
+      if (!stat.isFile() || stat.size > BigInt(textScanByteLimit(config))) continue;
       await guard.assertTextFile(resolved.absPath, textScanByteLimit(config));
       const language = classifyLanguage(resolved.relPath);
-      identityByPath.set(resolved.relPath, JSON.stringify([stat.dev, stat.ino, stat.ctimeMs, stat.mtimeMs, stat.size]));
+      identityByPath.set(resolved.relPath, JSON.stringify([stat.dev, stat.ino, stat.birthtimeNs, stat.ctimeNs, stat.mtimeNs, stat.size, stat.nlink].map(String)));
       files.push({
         path: resolved.relPath,
-        bytes: stat.size,
-        modifiedMs: stat.mtimeMs,
+        bytes: Number(stat.size),
+        modifiedMs: Number(stat.mtimeNs) / 1_000_000,
         language,
         role: classifyFileRole(resolved.relPath, language),
         generated: isGeneratedFile(resolved.relPath),

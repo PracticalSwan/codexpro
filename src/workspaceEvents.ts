@@ -1,4 +1,5 @@
 ﻿import fsp from "node:fs/promises";
+import { sameRegularFileSnapshot } from "./guard.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { CodexProConfig } from "./config.js";
 import type { PathGuard, Workspace } from "./guard.js";
@@ -9,7 +10,7 @@ import { taskPolicyFingerprint } from "./taskStateOps.js";
 export type WorkspaceEventKind = "create" | "edit" | "delete" | "rename";
 export interface WorkspaceEvent { kind: WorkspaceEventKind; path: string; fromPath?: string; }
 export interface WorkspaceEventPage { cursor: string; events: WorkspaceEvent[]; truncated: boolean; coverage: { scannedFiles: number; inventoryComplete: boolean; metadataOnlyFiles: number; skippedFiles: number }; rebaselineRequired: boolean; }
-interface FileStamp { path: string; size: number; mtimeMs: number; signature: string; metadataOnly: boolean; fileIdentity: string | null; }
+interface FileStamp { path: string; signature: string; metadataOnly: boolean; fileIdentity: string | null; }
 interface EventSnapshot { scopeFingerprint: string; files: Map<string, FileStamp>; inventoryComplete: boolean; metadataOnlyFiles: number; skippedFiles: number; }
 
 export class WorkspaceEventTracker {
@@ -59,33 +60,34 @@ export class WorkspaceEventTracker {
     for (const rel of files.slice(0, this.maxFiles)) {
       try {
         const resolved = guard.resolve(this.workspace, rel);
-        const stat = await fsp.stat(resolved.absPath);
+        const stat = await fsp.stat(resolved.absPath, { bigint: true });
         if (!stat.isFile()) throw new Error("File changed during event scan.");
-        const metadataOnly = stat.size > 1_000_000;
+        const metadataOnly = stat.size > 1_000_000n;
         let sample: Buffer;
-        if (metadataOnly) sample = Buffer.from(String(stat.size) + ":" + stat.mtimeMs);
+        if (metadataOnly) sample = Buffer.from(String(stat.size) + ":" + stat.mtimeNs);
         else {
           const handle = await fsp.open(resolved.absPath, "r");
           try {
-            const opened = await handle.stat();
-            if (!opened.isFile() || opened.size !== stat.size || opened.ino !== stat.ino || opened.dev !== stat.dev) throw new Error("File changed during event scan.");
-            const buffer = Buffer.alloc(opened.size + 1);
+            const opened = await handle.stat({ bigint: true });
+            if (!sameRegularFileSnapshot(stat, opened)) throw new Error("File changed during event scan.");
+            const buffer = Buffer.alloc(Number(opened.size) + 1);
             let offset = 0;
             while (offset < buffer.length) {
               const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, offset);
               if (!bytesRead) break;
               offset += bytesRead;
             }
-            const after = await handle.stat();
-            if (offset !== opened.size || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs || after.ctimeMs !== opened.ctimeMs) throw new Error("File changed during event scan.");
+            const after = await handle.stat({ bigint: true });
+            if (BigInt(offset) !== opened.size || !sameRegularFileSnapshot(opened, after)) throw new Error("File changed during event scan.");
             sample = buffer.subarray(0, offset);
           } finally { await handle.close(); }
         }
-        const current = await fsp.stat(guard.resolve(this.workspace, rel).absPath);
-        if (current.dev !== stat.dev || current.ino !== stat.ino || current.size !== stat.size || current.mtimeMs !== stat.mtimeMs || current.ctimeMs !== stat.ctimeMs) throw new Error("File changed during event scan.");
+        const current = await fsp.stat(guard.resolve(this.workspace, rel).absPath, { bigint: true });
+        if (!sameRegularFileSnapshot(stat, current)) throw new Error("File changed during event scan.");
         const signature = createHash("sha256").update(sample).digest("hex");
-        const fileIdentity = Number.isSafeInteger(stat.ino) && stat.ino > 0 && stat.nlink === 1 ? String(stat.dev) + ":" + String(stat.ino) : null;
-        out.set(rel, { path: rel, size: stat.size, mtimeMs: stat.mtimeMs, signature, metadataOnly, fileIdentity });
+        // NTFS file IDs may exceed 53 bits. Never round identities through Number.
+        const fileIdentity = stat.ino > 0n && stat.nlink === 1n ? String(stat.dev) + ":" + String(stat.ino) + ":" + String(stat.birthtimeNs) : null;
+        out.set(rel, { path: rel, signature, metadataOnly, fileIdentity });
         if (metadataOnly) metadataOnlyFiles++;
       } catch { skippedFiles++; }
     }

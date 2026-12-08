@@ -3,6 +3,7 @@ import path from "node:path";
 import fsp from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { readHookConfig } from "./hooks/store.js";
+import { sameRegularFileSnapshot } from "./guard.js";
 
 export interface ProjectTrustStatus {
   hookPresent: boolean;
@@ -29,20 +30,24 @@ async function readRecord(root: string, trustDir: string): Promise<TrustRecord |
     const relative = path.relative(root, canonicalTrust);
     if (relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep))) return null;
     const target = recordPath(root, canonicalTrust);
-    const info = await fsp.lstat(target);
-    if (!info.isFile() || info.size > 8192 || info.nlink !== 1) return null;
+    const info = await fsp.lstat(target, { bigint: true });
+    if (!info.isFile() || info.size > 8192n || info.nlink !== 1n) return null;
     const handle = await fsp.open(target, "r");
     let parsed: any;
     try {
-      const opened = await handle.stat();
-      if (!opened.isFile() || opened.dev !== info.dev || opened.ino !== info.ino || opened.size > 8192) return null;
+      const opened = await handle.stat({ bigint: true });
+      if (!sameRegularFileSnapshot(info, opened) || opened.size > 8192n) return null;
       const buffer = Buffer.alloc(8193);
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-      const final = await fsp.lstat(target);
-      if (!final.isFile() || final.dev !== opened.dev || final.ino !== opened.ino ||
-          final.size !== opened.size || final.mtimeMs !== opened.mtimeMs || final.ctimeMs !== opened.ctimeMs ||
-          bytesRead !== opened.size) return null;
-      parsed = JSON.parse(buffer.subarray(0, bytesRead).toString("utf8"));
+      let total = 0;
+      while (total < buffer.length) {
+        const part = await handle.read(buffer, total, buffer.length - total, total);
+        if (!part.bytesRead) break;
+        total += part.bytesRead;
+      }
+      const after = await handle.stat({ bigint: true });
+      const final = await fsp.lstat(target, { bigint: true });
+      if (!sameRegularFileSnapshot(opened, after) || !sameRegularFileSnapshot(opened, final) || BigInt(total) !== opened.size) return null;
+      parsed = JSON.parse(buffer.subarray(0, total).toString("utf8"));
     } finally { await handle.close(); }
     if (parsed?.version !== 1 || parsed?.canonicalRoot !== root || !/^[a-f0-9]{64}$/.test(String(parsed?.hookSha256 ?? ""))) return null;
     return parsed as TrustRecord;
@@ -103,9 +108,9 @@ export async function revokeProjectHooks(root: string, trustDir = defaultTrustDi
   // deleting a user-controlled path or leaving an older valid fingerprint.
   const target = recordPath(canonicalRoot, trustDir);
   let info;
-  try { info = await fsp.lstat(target); }
+  try { info = await fsp.lstat(target, { bigint: true }); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return; throw error; }
-  if (!info.isFile() || info.nlink !== 1) throw new Error("Unverified hook trust record.");
+  if (!info.isFile() || info.nlink !== 1n || info.ino === 0n) throw new Error("Unverified hook trust record.");
   const canonicalTrust = await fsp.realpath(trustDir);
   const relative = path.relative(canonicalRoot, canonicalTrust);
   if (relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep)))

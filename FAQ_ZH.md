@@ -30,7 +30,7 @@ HTTP 回退模式可使用 `codexpro connection-test --root /path/to/repo`，该
 
 ## 如何管理钩子？
 
-下一次维护更新提供 **Settings > Hooks** 本地命令快捷入口，以及 `codexpro hooks project status|init|add|enable|disable` 命令。创建、添加钩子不会自动授予信任；请先检查事件、可执行文件、参数和实际脚本，再确认配置的 SHA-256 指纹。禁用会撤销信任并保留配置。当前稳定版仍可使用 `codexpro trust hooks` 和 `codexpro hooks staged-commit`。详见[钩子说明](docs/hooks.md)。Shell 安全检查仅用于防止误操作，不是操作系统沙箱，也不能保证拦截任意动态执行或同一用户权限下的代码。
+v0.36.1 维护候选版提供 **Settings > Hooks** 本地命令快捷入口，以及 `codexpro hooks project status|init|add|enable|disable` 命令。创建、添加钩子不会自动授予信任；请先检查事件、可执行文件、参数和实际脚本，再确认配置的 SHA-256 指纹。禁用会撤销信任并保留配置。当前稳定版仍可使用 `codexpro trust hooks` 和 `codexpro hooks staged-commit`。详见[钩子说明](docs/hooks.md)。Shell 安全检查仅用于防止误操作，不是操作系统沙箱，也不能保证拦截任意动态执行或同一用户权限下的代码。
 
 ## 为什么旧版自动更新器不提供较新的发行版？
 

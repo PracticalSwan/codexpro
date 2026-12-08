@@ -7,6 +7,33 @@ type HereDoc = { delimiter: string; quoted: boolean; stripTabs: boolean; shell: 
 const removal = new Set(["rm", "rmdir", "unlink", "del", "erase", "rd", "ri", "remove-item", "clear-item", "clear-content", "clc"]);
 const shells = new Set(["bash", "sh", "zsh", "dash", "ksh", "powershell", "pwsh", "cmd"]);
 const prefixes = new Set(["then", "do", "else", "elif", "if", "while", "until", "!"]);
+const reservedVariables = /^(?:(?:global|script|local|private):)?(?:home|pid|pshome|psversiontable|pwd|host|error|args|input|matches|psitem|_|executioncontext|myinvocation|lastexitcode|pscommandpath|psscriptroot|null|true|false)$/i;
+const variableMutators = new Set(["set-variable", "new-variable", "clear-variable", "remove-variable", "sv", "nv", "clv", "rv"]);
+function inspectVariableMutation(argv: Word[]): void {
+  let target: Word | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const match = /^-na(?:m(?:e)?)?(?::(.*))?$/i.exec(argv[i].text);
+    if (match) {
+      target = match[1] === undefined ? argv[i + 1] : { ...argv[i], text: match[1] };
+      break;
+    }
+  }
+  target ??= argv[0]?.text.startsWith("-") ? undefined : argv[0];
+  if (!target || target.dynamic || !target.text || /[*?\[\]]/.test(target.text)) deny("unresolved PowerShell variable mutation target");
+  if (target.text.split(",").some(name => reservedVariables.test(name.trim()))) deny("reserved PowerShell variable mutation");
+}
+function inspectDestructiveUtility(exe: string, args: string[]): void {
+  const options = args.slice(0, args.indexOf("--") === -1 ? args.length : args.indexOf("--"));
+  if (exe === "rsync" && options.some(arg => /^--(?:delete(?:-|=|$)|remove-source-files(?:=|$))/.test(arg))) {
+    deny("destructive synchronization");
+  }
+  if (exe === "robocopy" && args.some(arg => /^\/(?:mir|purge|mov|move)$/i.test(arg))) deny("destructive synchronization or move");
+  if (["format", "format-volume", "diskpart", "clear-disk", "remove-partition", "initialize-disk", "clear-recyclebin", "wipefs", "blkdiscard"].includes(exe) ||
+      /^mkfs(?:\.[\w-]+)?$/.test(exe) ||
+      (["vssadmin", "wbadmin", "cipher"].includes(exe) && args.some(arg => /^(?:delete|clean|wipe)$|^\/w:/i.test(arg)))) {
+    deny("potentially destructive storage operation");
+  }
+}
 function deny(reason: string): never {
   throw new CodexProError("Full Access safety: " + reason + ". Use a guarded exact-file mutation or an ownership-validated cleanup/reviewed maintenance procedure.");
 }
@@ -87,13 +114,13 @@ function inspectWords(words: Word[], depth: number, dialect: Dialect, heredocs: 
     const exe = executable(token.text);
     if (dialect === "sh" && /^[A-Za-z_][A-Za-z0-9_]*=/.test(token.text)) { i++; continue; }
     if (dialect === "ps" && /^\$[\w:]+(?:\[[^\]]*\])?$/.test(token.text) && /^(?:[+*/%-]?=|\+\+|--)$/.test(words[i + 1]?.text ?? "")) {
-      if (/^\$(?:(?:global|script|local|private):)?(?:home|pid|pshome|psversiontable|pwd|host|error|args|input|matches|psitem|_)$/i.test(token.text)) deny("reserved PowerShell variable assignment");
+      if (reservedVariables.test(token.text.slice(1))) deny("reserved PowerShell variable assignment");
       return;
     }
     if (prefixes.has(exe) || (dialect === "cmd" && exe === "call")) { i++; continue; }
     if (exe === "command" && ["-v", "-V"].includes(words[i + 1]?.text)) return;
     if (exe === "env" && words.slice(i + 1).some(w => /^(?:-S|--split-string)(?:$|=|[^-])/.test(w.text))) deny("opaque env split-string wrapper");
-    if (["command", "exec", "builtin", "nohup", "time", "env", "sudo", "timeout", "nice", "xargs"].includes(exe)) {
+    if (["command", "exec", "builtin", "nohup", "time", "env", "sudo", "timeout", "nice", "xargs", "busybox"].includes(exe)) {
       i++;
       skipOptions(new Set(exe === "env" ? ["-u", "--unset", "-C", "--chdir"] :
         exe === "sudo" ? ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-r", "-t", "--user", "--group", "--chdir"] :
@@ -107,11 +134,19 @@ function inspectWords(words: Word[], depth: number, dialect: Dialect, heredocs: 
   if (i >= words.length) return;
   const head = words[i], exe = executable(head.text), argv = words.slice(i + 1), args = argv.map(w => w.text);
   if (head.dynamic && dialect === "ps" && !invoked && head.text.startsWith("$")) {
-    if (/^\$(?:(?:global|script|local|private):)?(?:home|pid|pshome|psversiontable|pwd|host|error|args|input|matches|psitem|_)(?:[+*/%-]?=|\+\+|--)/i.test(head.text)) deny("reserved PowerShell variable assignment");
+    const assignment = /^\$([\w:]+)(?:[+*/%-]?=|\+\+|--)/.exec(head.text);
+    if (assignment && reservedVariables.test(assignment[1])) deny("reserved PowerShell variable assignment");
     return; // PowerShell variable expressions do not invoke a command without a call operator.
   }
   if (head.dynamic) deny("dynamic command position");
   if (removal.has(exe)) deny("raw removal command");
+  if (dialect === "ps" && !head.quoted && /^\[(?:system\.)?io\.(?:file|directory)\]::delete$/i.test(head.text)) deny("direct PowerShell filesystem deletion");
+  if (exe === "wsl" && ["-e", "--exec"].includes(args[0])) {
+    if (argv.length < 2) deny("missing WSL command payload");
+    inspectWords(argv.slice(1), depth + 1, "sh", []);
+  }
+  inspectDestructiveUtility(exe, args);
+  if (dialect === "ps" && variableMutators.has(exe)) inspectVariableMutation(argv);
   if (exe === "git") inspectGit(argv);
   if (exe === "find") {
     for (let j = 0; j < args.length; j++) {
@@ -134,7 +169,7 @@ function inspectWords(words: Word[], depth: number, dialect: Dialect, heredocs: 
       const option = a.toLowerCase().split(":")[0];
       return option === "-ec" || (option.length >= 2 && "-encodedcommand".startsWith(option));
     })) deny("opaque encoded PowerShell command");
-    const payload = args.findIndex(a => ps ? /^-(?:c|command)$/i.test(a) : cmd ? /^\/[ck]$/i.test(a) : /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
+    const payload = args.findIndex(a => ps ? /^-(?:c|com|comm|comma|comman|command|commandwithargs)$/i.test(a) : cmd ? /^\/\/?[ck]$/i.test(a) : /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
     if (payload >= 0) {
       if (payload + 1 >= args.length) deny("missing shell command payload");
       const selected = ps || cmd ? argv.slice(payload + 1) : argv.slice(payload + 1, payload + 2);

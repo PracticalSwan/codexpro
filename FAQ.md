@@ -66,7 +66,7 @@ Use SHA-256 preconditions on writes/edits and separate worktrees for substantial
 
 ## How do I manage hooks?
 
-The upcoming maintenance update adds **Settings > Hooks** shortcuts and local `codexpro hooks project status|init|add|enable|disable` commands. Add hooks with an executable, argument array and lifecycle event; creating or modifying configuration never grants trust. Review the script and exact fingerprint before enabling. Disable without deleting the configuration. The current stable release supports the existing `codexpro trust hooks` and `codexpro hooks staged-commit` commands. See [Hooks](docs/hooks.md) for details and the limits of hook trust.
+The v0.36.1 maintenance candidate adds **Settings > Hooks** shortcuts and local `codexpro hooks project status|init|add|enable|disable` commands. Add hooks with an executable, argument array and lifecycle event; creating or modifying configuration never grants trust. Review the script and exact fingerprint before enabling. Disable without deleting the configuration. The current stable release supports the existing `codexpro trust hooks` and `codexpro hooks staged-commit` commands. See [Hooks](docs/hooks.md) for details and the limits of hook trust.
 
 ## Why does secret scanning block an edit?
 

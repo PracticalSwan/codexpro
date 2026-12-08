@@ -10,7 +10,7 @@ Applies throughout this repository.
 - Complete authorized work end to end. Investigate before editing; reuse existing architecture and dependencies. Never invoke or delegate to Codex CLI.
 - Preserve user-owned changes, worktrees, profiles, credentials, preferences and processes. No force-push, history rewrite or unapproved destructive operation.
 - Follow the [architecture decisions](docs/agentic/DECISIONS.md), especially local trust, containment, redaction, process identity, bounded execution, recovery and tightening-only policy. Retired features stay retired.
-- Use specialist tools and CodeGraph when useful; verify with direct source and runtime evidence. Use Testing Labs for applicable trusted tests/contracts, not as mandatory overhead. Clean only validated task-owned artifacts; never bypass guard denials.
+- Use specialist tools and CodeGraph when useful; verify with direct source and runtime evidence. Use Testing Labs for applicable trusted tests/contracts, not as mandatory overhead. Clean only validated task-owned artifacts; never bypass guard denials. Use the existing owned scratch workflow for disposable work; do not leave extra candidate, staging or backup folders unless required for verified rollback, active work or unresolved evidence. Reconcile ownership and exact contents before cleanup.
 
 ## Documentation
 

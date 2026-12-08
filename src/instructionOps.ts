@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import type { CodexProConfig } from "./config.js";
-import type { PathGuard, Workspace } from "./guard.js";
+import { sameRegularFileSnapshot, type PathGuard, type Workspace } from "./guard.js";
 import { redactSensitiveText } from "./redact.js";
 
 const GLOBAL_NAMES = ["AGENTS.override.md", "AGENTS.md"];
@@ -50,21 +50,26 @@ async function directoryChain(guard: PathGuard, workspace: Workspace, target: st
 }
 
 async function boundedFile(file: string, maxBytes: number): Promise<{ real: string; text: string }> {
-  const before = await fsp.lstat(file);
+  const before = await fsp.lstat(file, { bigint: true });
   if (!before.isFile() || before.isSymbolicLink()) throw new Error("Instruction must be a regular non-link file.");
   const real = await fsp.realpath(file);
   if (identity(real) !== identity(file)) throw new Error("Instruction path resolves through an unexpected link.");
-  if (before.size > maxBytes) throw new Error("Instruction exceeds byte budget.");
+  if (before.size > BigInt(maxBytes)) throw new Error("Instruction exceeds byte budget.");
   const handle = await fsp.open(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
   try {
-    const opened = await handle.stat();
-    if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino || opened.size > maxBytes) throw new Error("Instruction changed during opening.");
-    const buffer = Buffer.alloc(opened.size + 1);
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    const after = await handle.stat();
-    const current = await fsp.lstat(file);
-    if (bytesRead !== opened.size || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs || current.ino !== opened.ino || current.dev !== opened.dev || current.isSymbolicLink()) throw new Error("Instruction changed during reading.");
-    const bytes = buffer.subarray(0, bytesRead);
+    const opened = await handle.stat({ bigint: true });
+    if (!sameRegularFileSnapshot(before, opened) || opened.size > BigInt(maxBytes)) throw new Error("Instruction changed during opening.");
+    const buffer = Buffer.alloc(Number(opened.size) + 1);
+    let total = 0;
+    while (total < buffer.length) {
+      const part = await handle.read(buffer, total, buffer.length - total, total);
+      if (!part.bytesRead) break;
+      total += part.bytesRead;
+    }
+    const after = await handle.stat({ bigint: true });
+    const current = await fsp.lstat(file, { bigint: true });
+    if (BigInt(total) !== opened.size || !sameRegularFileSnapshot(opened, after) || !sameRegularFileSnapshot(opened, current)) throw new Error("Instruction changed during reading.");
+    const bytes = buffer.subarray(0, total);
     if (bytes.includes(0)) throw new Error("Instruction is not a text file.");
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     return { real, text };

@@ -46,9 +46,9 @@ The startup updater verifies the checksum, not the signed attestation. The optio
 
 If the installed command is not found, inspect `npm prefix -g` and the PATH used by the current shell. On Windows, `Get-Command codexpro` helps identify the selected installation; on POSIX, use `command -v codexpro`. The CLI, MCP server and active runtime can be different versions until the current instance is stopped and manually relaunched.
 
-## Hook management (maintenance candidate)
+## Hook management (v0.36.1)
 
-The upcoming maintenance update adds a **Hooks** section to Settings, with local-terminal shortcuts for project hook creation, addition, review, enablement and revocation. Commands are not executed by the web page. Existing stable versions use the local `trust hooks` and `hooks staged-commit` commands. Review executable code and configuration before granting trust; see [trusted project hooks](docs/hooks.md).
+The v0.36.1 maintenance candidate adds a **Hooks** section to Settings, with local-terminal shortcuts for project hook creation, addition, review, enablement and revocation. Commands are not executed by the web page. Existing stable versions use the local `trust hooks` and `hooks staged-commit` commands. Review executable code and configuration before granting trust; see [trusted project hooks](docs/hooks.md).
 
 ## Set up OpenAI Secure MCP Tunnel
 
