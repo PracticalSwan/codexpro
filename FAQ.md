@@ -30,7 +30,7 @@ The launcher may recover an exited or persistently unhealthy tunnel-client child
 
 ## Why does the legacy automatic updater not offer the newer release?
 
-The old updater cannot enforce the new Node engine requirement. The legacy GitHub latest endpoint intentionally stays on v0.35.3, even when a newer stable release exists. Upgrade to maintained Node 22 or 24 and manually install the exact verified newer release with engine-strict npm options. The current [stable v0.36.0 release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) has passed package and live Windows Full Tunnel checks. Newer engine-aware updaters discover stable releases from the release list. See [Node compatibility migration](GETTING_STARTED.md#nodejs-compatibility-migration).
+The old updater cannot enforce the new Node engine requirement. The legacy GitHub latest endpoint intentionally stays on v0.35.3, even when a newer stable release exists. Upgrade to maintained Node 22 or 24 and manually install the exact verified newer release with engine-strict npm options. The current [stable v0.36.1 release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.1) has passed package and live Windows Full Tunnel checks. Newer engine-aware updaters discover stable releases from the release list. See [Node compatibility migration](GETTING_STARTED.md#nodejs-compatibility-migration).
 
 ## Why does a package update not change the running server?
 
@@ -66,7 +66,7 @@ Use SHA-256 preconditions on writes/edits and separate worktrees for substantial
 
 ## How do I manage hooks?
 
-The v0.36.1 maintenance candidate adds **Settings > Hooks** shortcuts and local `codexpro hooks project status|init|add|enable|disable` commands. Add hooks with an executable, argument array and lifecycle event; creating or modifying configuration never grants trust. Review the script and exact fingerprint before enabling. Disable without deleting the configuration. The current stable release supports the existing `codexpro trust hooks` and `codexpro hooks staged-commit` commands. See [Hooks](docs/hooks.md) for details and the limits of hook trust.
+v0.36.1 provides **Settings > Hooks** shortcuts and local `codexpro hooks project status|init|add|enable|disable` commands. Add hooks with an executable, argument array and lifecycle event; creating or modifying configuration never grants trust. Review the script and exact fingerprint before enabling. Disable without deleting the configuration. The existing `codexpro trust hooks` and `codexpro hooks staged-commit` commands remain supported. See [Hooks](docs/hooks.md) for details and the limits of hook trust.
 
 ## Why does secret scanning block an edit?
 

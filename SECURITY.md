@@ -41,7 +41,7 @@ Optional Docker execution uses a selected local image, one scoped workspace moun
 
 ## Changes, recovery and publication
 
-- Use SHA-256 preconditions and guarded change sets to avoid overwriting concurrent edits. The v0.36.1 candidate preserves exact native file identities in hook, trust, settings and instruction reads, and rechecks bounded read metadata before accepting content. Review receipts and checkpoints before retrying an ambiguous mutation.
+- Use SHA-256 preconditions and guarded change sets to avoid overwriting concurrent edits. v0.36.1 preserves exact native file identities in hook, trust, settings and instruction reads, and rechecks bounded read metadata before accepting content. Review receipts and checkpoints before retrying an ambiguous mutation.
 - Guarded writes through hardlinks require a bounded proof that every alias is an allowed regular file in the same canonical directory; otherwise they fail closed. Ordinary edits preserve verified sibling hardlink identity and serialize on the shared inode. Change sets require single-link targets. These checks do not constitute a sandbox or eliminate external filesystem races.
 - New-file publication uses exclusive same-directory staging and a no-clobber hardlink operation; an externally created destination is preserved. Filesystems that cannot provide this operation fail closed instead of falling back to overwrite rename. Arbitrary same-user races remain outside the sandbox-free guarantees.
 

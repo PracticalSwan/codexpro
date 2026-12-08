@@ -1,6 +1,10 @@
 # Public launch checklist
 
-Use for release and connector launch readiness, not routine documentation edits. The completed checks below refer to the exact v0.36.0 release; reconcile fresh evidence for future releases. The v0.36.1 maintenance candidate is governed by [Plan 64](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-08-safety-hooks-maintenance.md); do not promote it or change stable install links until the exact candidate's local, hosted, integrity, installation and operator-started live checks pass.
+Use for release and connector launch readiness, not routine documentation edits. Preserve dated evidence and reconcile fresh evidence for future releases.
+
+## v0.36.1 stable maintenance release — engineering qualification passed
+
+[Plan 64](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-08-safety-hooks-maintenance.md) records the exact v0.36.1 implementation and cumulative local, hosted, signed provenance, isolated and global installation, and operator-started live qualification. Stable promotion verified on 2026-12-08 UTC; [v0.36.1](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.1) is non-draft and non-prerelease, with unchanged tag and artifacts and v0.35.3 still the legacy latest endpoint. Live Windows Full Tunnel: 97/97 tools, self-test 16 passed/0 failed/1 optional write probe skipped; native image delivery and safety/managed-process/blocked-path checks passed, existing hook trust unchanged. Isolated safety and hook regressions passed. Connection healthy; missing-session responses remain an unresolved transport observation. Deferred independent adoption and broader environment validation below remain unverified.
 
 ## v0.36.0 stable release — engineering qualification passed
 

@@ -14,10 +14,10 @@ Supported platforms are Windows, Linux and macOS (Intel or Apple Silicon). Use a
 
 ## Install
 
-Install the current [stable v0.36.0 release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) from the release list. It requires Node.js 22+ and has passed cross-platform package and release-integrity checks and live Windows Full Tunnel qualification. Verify its archive and signed provenance before installing.
+Install the current [stable v0.36.1 release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.1) from the release list. It requires Node.js 22+ and has passed cross-platform package and release-integrity checks and live Windows Full Tunnel qualification. Verify its archive and signed provenance before installing.
 
 ```bash
-npm install -g --engine-strict=true --force=false https://github.com/PracticalSwan/codexpro/releases/download/v0.36.0/codexpro-full-0.36.0.tgz
+npm install -g --engine-strict=true --force=false https://github.com/PracticalSwan/codexpro/releases/download/v0.36.1/codexpro-full-0.36.1.tgz
 codexpro --version
 ```
 
@@ -48,7 +48,7 @@ If the installed command is not found, inspect `npm prefix -g` and the PATH used
 
 ## Hook management (v0.36.1)
 
-The v0.36.1 maintenance candidate adds a **Hooks** section to Settings, with local-terminal shortcuts for project hook creation, addition, review, enablement and revocation. Commands are not executed by the web page. Existing stable versions use the local `trust hooks` and `hooks staged-commit` commands. Review executable code and configuration before granting trust; see [trusted project hooks](docs/hooks.md).
+v0.36.1 provides a **Hooks** section to Settings, with local-terminal shortcuts for project hook creation, addition, review, enablement and revocation. Commands are not executed by the web page. The existing local `trust hooks` and `hooks staged-commit` commands remain supported. Review executable code and configuration before granting trust; see [trusted project hooks](docs/hooks.md).
 
 ## Set up OpenAI Secure MCP Tunnel
 
