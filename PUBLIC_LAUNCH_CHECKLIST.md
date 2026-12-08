@@ -1,6 +1,6 @@
 # Public launch checklist
 
-Use for release and connector launch readiness, not routine documentation edits. The completed checks below refer to the exact v0.36.0 release; reconcile fresh evidence for future releases. The v0.36.1 maintenance candidate is governed by [Plan 64](docs/superpowers/plans/2026-12-08-safety-hooks-maintenance.md); do not promote it or change stable install links until the exact candidate's local, hosted, integrity, installation and operator-started live checks pass.
+Use for release and connector launch readiness, not routine documentation edits. The completed checks below refer to the exact v0.36.0 release; reconcile fresh evidence for future releases. The v0.36.1 maintenance candidate is governed by [Plan 64](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-08-safety-hooks-maintenance.md); do not promote it or change stable install links until the exact candidate's local, hosted, integrity, installation and operator-started live checks pass.
 
 ## v0.36.0 stable release — engineering qualification passed
 
