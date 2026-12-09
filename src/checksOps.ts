@@ -4,6 +4,7 @@ import type { CodexProConfig } from "./config.js";
 import { classifyExecutionHint, executionHintPublic } from "./executionGuidance.js";
 import { CodexProError, type PathGuard, type Workspace } from "./guard.js";
 import { runBash } from "./bashOps.js";
+import type { SafetyAdvisory } from "./fullAccessSafety.js";
 import { discoverVerificationCommands, reviewWorkspaceChanges } from "./analysis/impact.js";
 import type { ChangeAnalysis } from "./analysis/types.js";
 import { parseTestOutput, type StructuredTestResult, type TestFramework } from "./testResultOps.js";
@@ -27,6 +28,7 @@ export interface CheckExecutionResult {
   terminationReason: string;
   ok: boolean;
   structured: StructuredTestResult;
+  safetyAdvisories?: SafetyAdvisory[];
 }
 
 export interface VerificationRoutingHint {
@@ -140,6 +142,7 @@ export async function runChecks(request: {
     results.push({
       check, exitCode: result.exitCode, signal: result.signal, durationMs: result.durationMs, terminationReason: result.terminationReason,
       ok: result.exitCode === 0 && result.terminationReason === "normal",
+      ...(result.safetyAdvisories ? { safetyAdvisories: result.safetyAdvisories } : {}),
       structured: normalizeStructuredFailurePaths(parseTestOutput(check.framework, result.stdout, result.stderr, request.config.maxCheckOutputBytes), request.workspace.root)
     });
   }

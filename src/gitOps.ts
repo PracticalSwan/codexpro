@@ -131,6 +131,31 @@ function pathScopedGitContext(config: CodexProConfig, workspace: Workspace, guar
   return { cwd: workspace.root, relPath: resolved.relPath };
 }
 
+// Git metadata may describe a repository, but patch content must be scoped to
+// verified paths. Pin the exact file list before the content-producing command.
+function assertFullGitRoot(config: CodexProConfig, workspace: Workspace, cwd: string): void {
+  const executable = resolveGitExecutable(config) ?? "git";
+  const options = { cwd, encoding: "utf8" as const, maxBuffer: config.maxOutputBytes, timeout: 10_000, windowsHide: true, env: { ...process.env, NO_COLOR: "1" } };
+  const root = spawnSync(executable, ["rev-parse", "--show-toplevel"], options);
+  if (root.error || root.status !== 0 || path.relative(fs.realpathSync.native(String(root.stdout).trim()), cwd) !== "" || !pathIsInside(workspace.root,cwd)) {
+    throw new CodexProError("Full Git content reads require a verified repository root inside the authorized workspace.");
+  }
+}
+
+function fullGitReadScope(config: CodexProConfig, workspace: Workspace, guard: PathGuard, cwd: string, enumerate: string[]): string[] {
+  assertFullGitRoot(config,workspace,cwd);
+  const listed = spawnSync(resolveGitExecutable(config) ?? "git", ["--literal-pathspecs", ...enumerate], {cwd,encoding:"utf8",maxBuffer:config.maxOutputBytes,timeout:10_000,windowsHide:true,env:{...process.env,NO_COLOR:"1"}});
+  if (listed.error || listed.status !== 0) throw new CodexProError("Unable to verify bounded Git content scope; select a narrower file path.");
+  const names = [...new Set(String(listed.stdout).split("\0").filter(Boolean))];
+  if (names.length > config.maxOperationFiles || names.reduce((n,name)=>n+name.length+3,0)>12000) throw new CodexProError("Git content scope exceeds bounded path inventory; select a narrower file path.");
+  for (const name of names) {
+    const target = path.resolve(cwd,name);
+    if (!pathIsInside(cwd,target) || path.relative(cwd,target)==="") throw new CodexProError("Git content path is outside the verified repository.");
+    try { guard.resolve(workspace,target,{forWrite:true}); } catch { throw new CodexProError("Git content scope contains a blocked or protected path; select an explicitly allowed file."); }
+  }
+  return names;
+}
+
 export function gitStatus(config: CodexProConfig, workspace: Workspace, guard?: PathGuard, filePath?: string, staged = false): string {
   const args = staged ? ["diff", "--cached", "--name-status"] : ["status", "--short", "--branch"];
   let cwd = workspace.root;
@@ -152,6 +177,11 @@ export function gitDiff(config: CodexProConfig, guard: PathGuard, workspace: Wor
     cwd = context.cwd;
     args.push("--", context.relPath);
   }
+  if (config.accessProfile === "full") {
+    const scope = fullGitReadScope(config, workspace, guard, cwd, ["diff", "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", "--ignore-submodules=all", ...(staged ? ["--staged"] : []), ...(filePath?.trim() ? ["--", args.at(-1)!] : ["--"])]);
+    if (!scope.length) return "(no output)";
+    return runGit(config,cwd,["--literal-pathspecs","diff","--no-color","--no-ext-diff","--no-textconv","--no-renames","--ignore-submodules=all",...(staged?["--staged"]:[]),"--",...scope],config.maxOutputBytes);
+  }
   return runGit(config, cwd, args, config.maxOutputBytes);
 }
 
@@ -169,6 +199,11 @@ export function gitDiffStats(
     const context = pathScopedGitContext(config, workspace, guard, filePath);
     cwd = context.cwd;
     args.push("--", context.relPath);
+  }
+  if (config.accessProfile === "full") {
+    const scope = fullGitReadScope(config,workspace,guard,cwd,["diff","--name-only","--no-renames","--no-ext-diff","--no-textconv","-z","--ignore-submodules=all",...(staged?["--staged"]:[]),...(filePath?.trim()?["--",args.at(-1)!]:["--"])]);
+    if (!scope.length) return { additions:0,deletions:0,changed:false };
+    args.splice(0,args.length,"--literal-pathspecs","diff","--numstat","--no-ext-diff","--no-textconv","--no-renames","--ignore-submodules=all",...(staged?["--staged"]:[]),"--",...scope);
   }
   const output = runGit(config, cwd, args, config.maxOutputBytes);
   if (isGitFailure(output)) return { additions: 0, deletions: 0, changed: false, error: output };
@@ -272,19 +307,36 @@ export function gitHistory(config: CodexProConfig, guard: PathGuard, workspace: 
 
 export function gitShow(config: CodexProConfig, guard: PathGuard, workspace: Workspace, options: { revision?: string; path?: string }): GitShowResult {
   const revision = safeRevision(options.revision); const args=["show","--no-color","--no-ext-diff","--no-textconv","--format=medium",revision]; let relPath:string|undefined;
+  if (config.accessProfile === "full") {
+    const context = options.path?.trim() ? pathScopedGitContext(config,workspace,guard,options.path) : {cwd:workspace.root,relPath:"."};
+    const pinned = runGit(config,context.cwd,["rev-parse","--verify",revision+"^{commit}"],config.maxOutputBytes);
+    if (!/^[a-f0-9]{40,64}$/i.test(pinned)) throw new CodexProError("Git show requires a verified commit revision.");
+    const scope = fullGitReadScope(config,workspace,guard,context.cwd,["diff-tree","--root","-m","-r","--no-commit-id","--name-only","--no-renames","-z","--ignore-submodules=all",pinned,"--",...(options.path?.trim()?[context.relPath]:[])]);
+    if (!scope.length) return {revision,...(options.path?.trim()?{path:options.path}:{}),text:"(no matching changes)"};
+    const text = runGit(config,context.cwd,["--literal-pathspecs","show","--no-color","--no-ext-diff","--no-textconv","--no-renames","--ignore-submodules=all","--diff-merges=off","--format=medium",pinned,"--",...scope],config.maxOutputBytes);
+    if(isGitFailure(text)) throw new CodexProError(text);
+    return {revision,...(options.path?.trim()?{path:options.path}:{}),text};
+  }
   if(options.path?.trim()){relPath=guard.resolve(workspace,options.path).relPath; args.push("--",relPath);} const text=runGit(config, workspace.root,args,config.maxOutputBytes); if(isGitFailure(text)) throw new CodexProError(text);
   return {revision,...(relPath?{path:relPath}:{}),text};
 }
 
 export function gitBlame(config: CodexProConfig, guard: PathGuard, workspace: Workspace, options: { path: string; revision?: string; maxLines?: number }): GitBlameResult {
   const relPath = guard.resolve(workspace, options.path).relPath;
-  const revision = safeRevision(options.revision);
+  let revision = safeRevision(options.revision);
+  const context = config.accessProfile === "full" ? pathScopedGitContext(config,workspace,guard,options.path) : {cwd:workspace.root,relPath};
+  if (config.accessProfile === "full") {
+    assertFullGitRoot(config,workspace,context.cwd);
+    guard.resolve(workspace,options.path,{forWrite:true});
+    revision = runGit(config,context.cwd,["rev-parse","--verify",revision+"^{commit}"],config.maxOutputBytes);
+    if (!/^[a-f0-9]{40,64}$/i.test(revision)) throw new CodexProError("Git blame requires a verified commit revision.");
+  }
   const limit = Math.max(1, Math.min(Math.floor(options.maxLines ?? 500), 2000));
   const requestedLines = limit + 1;
   const result = spawnSync(
-    "git",
-    ["blame", "--line-porcelain", "-L", `1,+${requestedLines}`, revision, "--", relPath],
-    { cwd: workspace.root, encoding: "utf8", maxBuffer: config.maxOutputBytes, env: { ...process.env, NO_COLOR: "1" } }
+    resolveGitExecutable(config) ?? "git",
+    ["--literal-pathspecs","blame", "--line-porcelain", "-L", `1,+${requestedLines}`, revision, "--", context.relPath],
+    { cwd: context.cwd, encoding: "utf8", maxBuffer: config.maxOutputBytes, timeout:10_000, windowsHide:true, env: { ...process.env, NO_COLOR: "1" } }
   );
   if (result.error || result.status !== 0) {
     throw new CodexProError(redactSensitiveText(result.error?.message || result.stderr?.trim() || `git blame exited ${result.status}`));

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { loadConfig } from '../dist/config.js';
 import { buildDockerRunArgs, containerWorkdir, probeDockerBackend } from '../dist/execution/dockerBackend.js';
 import { resolveExecutionBackend } from '../dist/execution/index.js';
+import { toolNamesForMode } from '../dist/server.js';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-execution-backend-'));
 const keys = ['CODEXPRO_ROOT','CODEXPRO_ALLOWED_ROOTS','CODEXPRO_EXECUTION_BACKEND','CODEXPRO_DOCKER_IMAGE','CODEXPRO_ALLOW_NO_HTTP_TOKEN'];
@@ -29,6 +30,9 @@ try {
 
   const docker = { ...host, executionBackend: 'docker', dockerExecutable: 'codexpro-does-not-exist',
     dockerImage: 'local/test:latest', dockerMemoryMb: 256, dockerCpus: 1.5, dockerPidsLimit: 64 };
+  const dockerTools=toolNamesForMode({...docker,bashMode:'full',toolMode:'full',writeMode:'workspace',goalsEnabled:true,goalDir:root});
+  for(const name of ['start_checks','start_verification','resume_job','start_goal','resume_goal']) assert(!dockerTools.includes(name),name+' must not advertise host-only execution in Docker mode');
+  for(const name of ['run_checks','start_workspace_process','job_status','cancel_job']) assert(dockerTools.includes(name),name+' must remain available');
   assert.equal(probeDockerBackend(docker).available, false);
   const args = buildDockerRunArgs(docker, {
     workspaceRoot: root, workspaceId: 'ws_test', command: 'printf hello', cwdRel: 'sub/dir', containerName: 'codexpro-test-123'

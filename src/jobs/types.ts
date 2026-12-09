@@ -30,6 +30,7 @@ export interface JobRecord {
   createdAt: string;
   updatedAt: string;  progress: JobProgress;
   worker?: JobWorkerIdentity;
+  policyFingerprint?: string;
   result?: Record<string, unknown>;
   error?: string;
 }
@@ -138,9 +139,11 @@ function normalizeWorker(value: unknown): JobWorkerIdentity | undefined {
   const progress = normalizeJobProgress(input.progress, (input.progress as any)?.lastProgressAt ?? updatedAt);
   progress.lastProgressAt = isoTime((input.progress as any)?.lastProgressAt ?? updatedAt, "Job progress lastProgressAt");
   const worker = normalizeWorker(input.worker);
+  const policyFingerprint = input.policyFingerprint;
+  if (policyFingerprint !== undefined && (typeof policyFingerprint !== "string" || !/^[a-f0-9]{64}$/.test(policyFingerprint))) throw new Error("Job policy fingerprint is invalid.");
   const result = input.result === undefined ? undefined : sanitizeJobResult(input.result);
   const error = boundedJobText(input.error, "Job error", 480, true);
-  return { schemaVersion: 1, id, workspaceId, workspaceRoot, kind: "verification", state: input.state as JobState, createdAt, updatedAt, progress, ...(worker ? { worker } : {}), ...(result ? { result } : {}), ...(error ? { error } : {}) };
+  return { schemaVersion: 1, id, workspaceId, workspaceRoot, kind: "verification", state: input.state as JobState, createdAt, updatedAt, progress, ...(worker ? { worker } : {}), ...(policyFingerprint ? { policyFingerprint } : {}), ...(result ? { result } : {}), ...(error ? { error } : {}) };
 }
 
 export function publicJobRecord(record: JobRecord): Record<string, unknown> {

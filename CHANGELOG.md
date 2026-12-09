@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Candidate 0.37.0 (not published or promoted):
+
+- Introduce explicit launch-only Safe and Full access profiles without silently broadening legacy Full Bash permissions. Full permits ordinary generated and dependency files within exact authorized workspace roots, preserves independent write/shell/tool settings and workspace ceilings, and reports bounded informational command advisories without treating warnings as consent.
+- Keep Unrestricted host access and persistent elevated profile authority deferred; current same-user shell execution is not an OS isolation or independent authorization boundary. Retain protected-state, local trust, destructive-operation and publication controls.
+- Improve CodeGraph readiness, index identity/freshness checks, asynchronous probes, HTTP policy and capability diagnostics, and active versus next-launch profile reporting.
+- Bind resumed Goals and verification jobs to their effective policy and configuration; preserve claim, receipt and projection evidence and refuse unsupported Docker-to-host detached execution fallback.
+- Enforce protected native path checks across generated-file search, dependency inspection, archive/document/export routes and Git staging/content inspection. Revalidate attachment destinations before publication and refuse concurrent modifications. Retain bounded operation and no-clobber safeguards.
+
 ## 0.36.1 (2026-12-08)
 
 Release policy update (2026-12-09): the operator designated this exact qualified package as GitHub Latest and retired the historical v0.35.3 routing restriction. Node.js 22+ remains mandatory. Older immutable updaters do not enforce the engine floor; upgrade Node first and follow the [migration guide](GETTING_STARTED.md#nodejs-compatibility-migration). No change to the signed tag or release archive.

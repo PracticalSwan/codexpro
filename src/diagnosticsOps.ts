@@ -2,7 +2,7 @@ import type { CodexProConfig } from "./config.js";
 import type { TelemetrySnapshot } from "./telemetry.js";
 import { containsPrivateMetadataText } from "./redact.js";
 import { buildIdentity } from "./buildIdentity.js";
-import { explainCapabilities, type CapabilityExplanation } from "./capabilityExplain.js";
+import { explainCapabilities, type CapabilityExplanation, type CapabilityExplanationInput } from "./capabilityExplain.js";
 
 export interface ConnectionDiagnostics {
   state: "no_requests" | "arrived_not_dispatched" | "dispatch_failed" | "response_failed" | "healthy" | "degraded";
@@ -79,6 +79,7 @@ export function connectionDiagnostics(snapshot: TelemetrySnapshot, activeSession
 }
 export interface ToolSurfaceDiagnostics {
   configured: {
+    access_profile: string;
     tool_mode: string;
     bash_mode: string;
     write_mode: string;
@@ -87,6 +88,7 @@ export interface ToolSurfaceDiagnostics {
     analysis_enabled: boolean;
     local_service_probe_enabled: boolean;
   };
+  registration_observed: boolean;
   expected_tools: string[];
   registered_tools: string[];
   missing_tools: string[];
@@ -102,13 +104,15 @@ export function toolSurfaceDiagnostics(
   config: CodexProConfig,
   registeredTools: string[],
   expectedTools: string[] = registeredTools,
-  telemetry?: TelemetrySnapshot
+  telemetry?: TelemetrySnapshot,
+  providerStatuses?: CapabilityExplanationInput["providerStatuses"],
+  registrationObserved = true
 ): ToolSurfaceDiagnostics {
   const expected = [...new Set(expectedTools)].sort();
   const registered = [...new Set(registeredTools)].sort();
   const registeredSet = new Set(registered);
   const expectedSet = new Set(expected);
-  const missing = expected.filter((name) => !registeredSet.has(name));
+  const missing = registrationObserved ? expected.filter((name) => !registeredSet.has(name)) : [];
   const unexpected = registered.filter((name) => !expectedSet.has(name));
   const has = (name: string) => registeredSet.has(name);
   const eventCount = (name: string) => telemetry?.counters[`event:${name}`] ?? 0;
@@ -117,6 +121,7 @@ export function toolSurfaceDiagnostics(
   if (has("run_checks") && has("start_checks")) timeoutRisks.push({ tool: "run_checks", recommended_primitive: "start_checks", reason: "multi-check verification has a durable async alternative" });
   return {
     configured: {
+      access_profile: config.accessProfile ?? (config.bashMode === "full" ? "legacy-full" : "safe"),
       tool_mode: config.toolMode,
       bash_mode: config.bashMode,
       write_mode: config.writeMode,
@@ -125,13 +130,14 @@ export function toolSurfaceDiagnostics(
       analysis_enabled: config.analysisEnabled,
       local_service_probe_enabled: config.localServiceProbeEnabled
     },
+    registration_observed: registrationObserved,
     expected_tools: expected,
     registered_tools: registered,
     missing_tools: missing,
     unexpected_tools: unexpected,
-    matches_expected: missing.length === 0 && unexpected.length === 0,
-    capabilities: { managed_processes: has("start_workspace_process") ? "available" : "unavailable", structured_jobs: has("job_status") && (has("start_checks") || has("start_verification")) ? "available" : "unavailable", resumable_batches: has("gather_context") && has("inspect_workspace") ? "available" : "unavailable", durable_goals: has("propose_goal") ? "available" : "unavailable" },
-    capability_explanations: explainCapabilities({ config, registeredTools: registered, takesEffect: "current" }),
+    matches_expected: registrationObserved && missing.length === 0 && unexpected.length === 0,
+    capabilities: { managed_processes: has("start_workspace_process") ? "available" : "unavailable", structured_jobs: has("job_status") && (has("start_checks") || has("start_verification")) ? "available" : "unavailable", resumable_batches: has("gather_context") && has("inspect_workspace") ? "available" : "unavailable", durable_goals: config.executionBackend === "host" && has("propose_goal") && has("start_goal") ? "available" : "unavailable" },
+    capability_explanations: explainCapabilities({ config, registeredTools: registered, providerStatuses, ...(registrationObserved ? {} : { expectedToolsBeforeRegistration: expected }), takesEffect: "current" }),
     resilience: { async_routes: eventCount("async_routed"), job_started: eventCount("job_started"), job_completed: eventCount("job_completed"), job_interrupted: eventCount("job_interrupted"), batch_continued: eventCount("batch_continued") },
     timeout_risks: timeoutRisks
   };
@@ -146,6 +152,8 @@ export function diagnosticsSnapshot(
   operator: {
     activeStructuredJobs?: number;
     runtimeGenerationId?: string; runtimeTransportState?: string;
+    providerStatuses?: CapabilityExplanationInput["providerStatuses"];
+    registrationObserved?: boolean;
   } = {}
 ): Record<string, unknown> {
   return {
@@ -158,7 +166,7 @@ export function diagnosticsSnapshot(
         transport: safeDiagnosticEnum(operator.runtimeTransportState, RUNTIME_TRANSPORT_STATES, "unknown")
       }
     },
-    tool_surface: toolSurfaceDiagnostics(config, registeredTools, expectedTools, telemetry),
+    tool_surface: toolSurfaceDiagnostics(config, registeredTools, expectedTools, telemetry, operator.providerStatuses, operator.registrationObserved),
     telemetry: {
       counters: telemetry.counters,
       total_events: telemetry.totalEvents,

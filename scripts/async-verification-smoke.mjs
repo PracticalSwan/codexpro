@@ -166,6 +166,15 @@ async function gatedStart(label, launch) {
 }
 
 try {
+  const docker = {...config,executionBackend:'docker',dockerExecutable:'codexpro-does-not-exist',dockerImage:'local/test:latest'};
+  const dockerGuard = new PathGuard(docker);
+  const dockerCheck = (await discoverTrustedChecks(docker,dockerGuard,workspace)).find(check=>check.command==='npm test');
+  assert(dockerCheck);
+  // A write trap ensures the red test cannot launch a host worker.
+  const noJobCreation = {create:async()=>{throw new Error('unexpected job creation');}};
+  await assert.rejects(()=>startChecksJob({config:docker,guard:dockerGuard,workspace,store:noJobCreation,checkIds:[dockerCheck.id]}),/host.only|Docker.*not supported/i);
+  await assert.rejects(()=>startVerificationJob({config:docker,guard:dockerGuard,workspace,store:noJobCreation,changedPaths:['src.ts']}),/host.only|Docker.*not supported/i);
+  await assert.rejects(()=>resumeJob(docker,{requireForWorkspace:async()=>{throw new Error('unexpected job lookup');}},workspace,'job_fixture'),/host.only|Docker.*not supported/i);
   const sync = await verifyChanges({ config, guard, workspace, changedPaths: ['src.ts'], run: true });
   assert.equal(sync.complete, true);
   assert(sync.selectedChecks.some(check => check.command === 'npm test'), 'fixture gate check must be selected');
@@ -181,7 +190,8 @@ try {
   const testCheck = discovered.find((check) => check.command === 'npm test');
   const buildCheck = discovered.find((check) => check.command === 'npm run build');
   assert(testCheck && buildCheck, 'two-check fixture was not discovered');
-  const resumable = await startChecksJob({ config, guard, workspace, store, checkIds: [testCheck.id, buildCheck.id] });
+  const policySha = 'a'.repeat(64);
+  const resumable = await startChecksJob({ config, guard, workspace, store, checkIds: [testCheck.id, buildCheck.id], policyDocumentSha:policySha });
   if (resumable.worker?.pid) observedWorkers.add(resumable.worker.pid);
   let sawSecondStart = false;
   for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -218,7 +228,16 @@ try {
   const interrupted = await reconcileJob(store, resumable.id);
   assert.equal(interrupted.state, 'interrupted');
   await fs.writeFile(path.join(root, 'build.cjs'), "console.log('build ok');\n");
-  const resumed = await resumeJob(config, store, workspace, resumable.id);
+  const noSpawn = {spawnWorker:()=>{throw new Error('unexpected worker spawn');}};
+  for (const [candidate,sha] of [
+    [{...config, maxReadBytes:1024},policySha],
+    [{...config, accessProfile:'full'},policySha],
+    [config,'b'.repeat(64)]
+  ]) {
+    await assert.rejects(()=>resumeJob(candidate,store,workspace,resumable.id,noSpawn,sha),/policy|authorization/i);
+    assert.equal((await store.require(resumable.id)).state,'interrupted');
+  }
+  const resumed = await resumeJob(config, store, workspace, resumable.id,{},policySha);
   if (resumed.worker?.pid) observedWorkers.add(resumed.worker.pid);
   assert.equal(resumed.state, 'running');
   const resumedDone = await settle(resumable.id);

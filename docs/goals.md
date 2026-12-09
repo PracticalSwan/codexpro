@@ -43,6 +43,8 @@ Use a Durable Goal for substantial multi-stage engineering with dependencies plu
 
 Pause, resume, and cancel update durable scheduler control state. Recovery never repeats a task left indeterminately `running`; it fails closed instead.
 
+In the v0.37.0 development candidate, detached Goal execution requires the host backend. Resume rechecks the original effective policy/configuration fingerprint and workspace identity. Changed or missing evidence preserves the paused Goal; review its existing evidence and create a new approved Goal for the changed policy. Pause/cancel prevent tasks not yet claimed by the scheduler from starting; they are not a guarantee of immediate termination of a previously claimed task. An ambiguous operation receipt cannot prove successful verification or projection.
+
 ### Example proposal and approval
 
 For an authorized, trusted Git project with existing test scripts, propose a bounded DAG such as the following. These arguments create a durable proposal only; they do not start any commands:

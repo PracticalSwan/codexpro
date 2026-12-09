@@ -11,7 +11,11 @@ const capabilities = explainCapabilities({
 assert.equal(capabilities.find((item) => item.id === 'workspace_write')?.state, 'disabled');
 assert.equal(capabilities.find((item) => item.id === 'codegraph')?.state, 'unavailable');
 assert.equal(capabilities.find((item) => item.id === 'lsp')?.state, 'available');
-const unknown = explainCapabilities({ config: { ...config, codeGraphEnabled: true }, registeredTools: ['codegraph_sync'] });
+const readOnlyGraph = explainCapabilities({ config: { ...config, codeGraphEnabled: true }, registeredTools: ['code_intelligence_status'], providerStatuses: [{ id: 'codegraph', available: true, detail: 'CodeGraph index is available and current.' }] });
+assert.equal(readOnlyGraph.find((item) => item.id === 'codegraph')?.state, 'available');
+const noStatusTool = explainCapabilities({ config: { ...config, codeGraphEnabled: true }, registeredTools: ['codegraph_sync'], providerStatuses: [{ id: 'codegraph', available: true }] });
+assert.equal(noStatusTool.find((item) => item.id === 'codegraph')?.state, 'unavailable');
+const unknown = explainCapabilities({ config: { ...config, codeGraphEnabled: true }, registeredTools: ['code_intelligence_status'] });
 assert.equal(unknown.find((item) => item.id === 'codegraph')?.state, 'degraded');
 const availableExport = explainCapabilities({ config: { ...config, artifactExportEnabled: true }, registeredTools: ['export_file'] });
 assert.equal(availableExport.find((item) => item.id === 'artifact_export')?.state, 'available');
@@ -19,4 +23,11 @@ const absentExport = explainCapabilities({ config: { ...config, artifactExportEn
 assert.equal(absentExport.find((item) => item.id === 'artifact_export')?.state, 'unavailable');
 const disabledExport = explainCapabilities({ config: { ...config, artifactExportEnabled: false }, registeredTools: ['export_file'] });
 assert.equal(disabledExport.find((item) => item.id === 'artifact_export')?.state, 'disabled');
+const docker = {...config,executionBackend:'docker',goalsEnabled:true,bashMode:'full',writeMode:'workspace'};
+const dockerCaps=explainCapabilities({config:docker,registeredTools:['job_status','start_workspace_process','propose_goal','goal_status']});
+assert.equal(dockerCaps.find(item=>item.id==='structured_jobs')?.state,'unavailable');
+assert.equal(dockerCaps.find(item=>item.id==='durable_goals')?.state,'unavailable');
+assert.match(dockerCaps.find(item=>item.id==='durable_goals')?.reason,/host.only/i);
+const managedOnly=explainCapabilities({config,registeredTools:['job_status','start_workspace_process']});
+assert.equal(managedOnly.find(item=>item.id==='structured_jobs')?.state,'unavailable');
 console.log('capability explanation smoke passed');

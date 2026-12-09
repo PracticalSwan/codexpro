@@ -314,6 +314,7 @@ if (!saved.includes('Saved workspace settings')) {
 }
 
 const shown = run(['settings', 'show', '--root', root], env);
+if (!shown.includes('Next-launch access profile') || !shown.includes('local launch only')) throw new Error('settings did not explain the launch-only profile selection');
 for (const expected of ['Tunnel', 'ngrok', 'codexpro-test.ngrok-free.app', '19087', 'Tool cards', 'on', 'Analysis', 'on', 'Artifact export', 'on', 'Durable Goals', 'on', 'CodeGraph', 'on', 'LSP', 'off', 'Git push', 'off', 'Environment inheritance', 'off', 'Bash transcript', 'full', 'Projects', realReuseRoot, '<saved>']) {
   if (!shown.includes(expected)) {
     throw new Error(`settings show missing ${expected}\n${shown}`);
@@ -546,12 +547,18 @@ run([
 let firstRuntimeGeneration;
 await withStartedCodexPro([
   '--root',
-  runtimeRoot
+  runtimeRoot,
+  '--access-profile', 'full', '--bash', 'off'
 ], env, async (child) => {
   const runtime = await waitForJson(runtimePath, (data) => data.toolCards === true && data.transportState === 'ready' && typeof data.runtimeGenerationId === 'string' && data.runtimeGenerationId.length >= 32 && data.pid === child.pid, 'tool-cards runtime status');
   if (runtime.toolCards !== true || runtime.transportState !== 'ready' || !/^[a-f0-9]{32,64}$/.test(runtime.runtimeGenerationId) || runtime.pid !== child.pid) {
     throw new Error(`runtime status did not persist current generation/transport truth: ${JSON.stringify(runtime)}`);
   }
+  if (runtime.accessProfile !== 'full') throw new Error('runtime record omitted explicit Full selection');
+  const status = JSON.parse(run(['status', '--root', runtimeRoot, '--json'], env));
+  if (status.access_profile !== 'full') throw new Error('live CLI status omitted explicit Full selection');
+  const savedProfile = await readProfile(runtimeRoot, home);
+  if ('accessProfile' in savedProfile) throw new Error('launch-only selection was persisted as saved authority');
   firstRuntimeGeneration = runtime.runtimeGenerationId;
 }, { forceKill: true });
 const previousCodexProHome = process.env.CODEXPRO_HOME;
@@ -577,6 +584,7 @@ await withStartedCodexPro([
   runtimeRoot
 ], env, async (child) => {
   const restartedRuntime = await waitForJson(runtimePath, (data) => data.pid === child.pid && data.transportState === 'ready' && typeof data.runtimeGenerationId === 'string', 'restarted runtime generation');
+  if (restartedRuntime.accessProfile === 'full') throw new Error('ordinary relaunch silently reused explicit Full selection');
   if (restartedRuntime.runtimeGenerationId === firstRuntimeGeneration) {
     throw new Error(`runtime restart reused generation id: ${restartedRuntime.runtimeGenerationId}`);
   }

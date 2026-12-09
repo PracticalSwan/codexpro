@@ -32,11 +32,11 @@ Schema version 1 remains supported. Version 2 adds ordered `toolRules` and prese
 
 ## Precedence and safety
 
-Global/CLI/profile configuration establishes the ceiling. Workspace policy is applied after that configuration and uses the more restrictive value for modes and the lower value for numeric limits. Extra blocked globs are additive. `allowedRoots`, HTTP/tunnel authentication, host/port authority, credentials, and publication authority cannot be changed by workspace policy.
+Global/CLI/profile configuration establishes the ceiling. Workspace policy is applied after that configuration and uses the more restrictive value for modes and the lower value for numeric limits. Incompatible effective ceilings are rejected rather than raised: `maxBashObservedOutputBytes` must exceed `maxOutputBytes`. Extra blocked globs are additive. `allowedRoots`, HTTP/tunnel authentication, host/port authority, credentials, and publication authority cannot be changed by workspace policy.
 
-A missing policy preserves previous behavior. A malformed, oversized (> 65,536 bytes), non-regular, or symlinked policy fails closed when the workspace is opened. Policy contents are cached for the lifetime of the server process; restart CodexPro to intentionally reload a changed policy.
+A missing policy preserves previous behavior. A malformed, oversized (> 65,536 bytes), non-regular, or symlinked policy fails closed when the workspace is opened. Policy contents are cached for the lifetime of an MCP session. A fresh HTTP session reads the current policy; an existing session keeps its snapshot. HTTP setup and admin status/settings requests fail closed with `503 workspace_policy_unavailable` if the applicable policy cannot be loaded, rather than showing global defaults as effective permissions. Correct the policy locally and reconnect. Restart CodexPro to reload policy for all sessions.
 
-Use the read-only `effective_policy` MCP tool to inspect the configured/effective modes, limits, additional blocked globs, important files, and recommended verification. It intentionally omits absolute workspace paths, tokens, and secret-bearing configuration.
+Use the read-only `effective_policy` MCP tool to inspect the configured/effective modes, limits, additional blocked globs, important files, and recommended verification. It intentionally omits absolute workspace paths, tokens, and secret-bearing configuration. In the development candidate, `policy_sha256` identifies the loaded policy document (null if absent), and `policy_applicability` separately reports access-rule and resource-limit enforcement; neither field grants authority.
 
 ### Evaluate a policy change
 
@@ -59,7 +59,7 @@ Version 2 may add `toolRules` entries with `action`, `resource`, and `effect` (`
 - `write` is an umbrella restriction for `write`, `edit`, `apply_patch` and `apply_change_set`. Tool-specific rules participate in declaration order; the last matching rule wins.
 - `prepare_change_set` is non-mutating and can be governed independently. Application rechecks every stored target; a denied member rejects the transaction before mutation.
 - `read_many` inherits `read` rules for each path; `search_many` inherits `search` for each requested root. Search rules govern roots, not every returned descendant. Use `blockedGlobs` for directory-wide exclusion; blocked directories also exclude descendants.
-- `start_workspace_process` inherits Bash rules. Verification checks and Goals authorize discovered commands at launch/resume. The `codexpro` supertool uses the same evaluator.
+- `start_workspace_process` inherits Bash rules. Verification checks and Goals authorize discovered commands at launch/resume. In the v0.37.0 development candidate, detached jobs and Goals bind their launch to the effective policy/configuration digest; resume requires matching evidence (including limits, profile and policy document identity). A changed or missing digest requires a new approved Goal or verification run; it does not grant authority or discard prior results. The `codexpro` supertool uses the same evaluator.
 
 ### Limits of policy
 

@@ -133,6 +133,7 @@ Options:
                              Opt in to read local ~/.codex session history.
                              metadata lists ids/titles/cwd; read allows bounded transcript reads.
   --codex-dir <dir>          Codex config/session directory. Default: ~/.codex.
+  --access-profile <safe|full>  Explicit local launch selection; legacy Bash Full retains its old scope.
   --write <off|handoff|workspace>
                              Write mode. Default: workspace in agent mode, handoff otherwise.
                              handoff = no generic write/edit/apply_patch tools; handoff tools write bounded .ai-bridge files.
@@ -992,6 +993,7 @@ function saveRuntimeConnection(root, details, options = {}) {
     localStatusUrl: details.localStatusUrl ? details.localStatusUrl.replace(/codexpro_token=[^&]+/, 'codexpro_token=<redacted>') : '',
     tunnel: options.tunnel ?? '',
     mode: options.mode ?? '',
+    accessProfile: options.accessProfile ?? (options.bash === 'full' ? 'legacy-full' : 'safe'),
     bash: options.bash ?? '',
     bashTranscript: options.bashTranscript ?? '',
     codexSessions: options.codexSessions ?? '',
@@ -1103,6 +1105,7 @@ function runtimeStatusForRoot(root) {
     local_port: null,
     port_release: 'unknown',
     generation_id: null,
+    access_profile: null,
     package_version: packageVersion(),
     build_revision: buildIdentity().revision,
     build_channel: buildIdentity().channel,
@@ -1139,6 +1142,7 @@ function runtimeStatusForRoot(root) {
     tunnel: typeof runtime.tunnel === 'string' ? runtime.tunnel : '',
     local_port: (() => { try { return new URL(String(runtime.localBase || '')).port ? Number(new URL(String(runtime.localBase)).port) : null; } catch { return null; } })(),
     generation_id: typeof runtime.runtimeGenerationId === 'string' && /^[A-Za-z0-9._:-]{1,160}$/.test(runtime.runtimeGenerationId) ? runtime.runtimeGenerationId : null,
+    access_profile: state === 'running' ? (['safe','full','legacy-full'].includes(runtime.accessProfile) ? runtime.accessProfile : runtime.bash === 'full' ? 'legacy-full' : ['safe','off'].includes(runtime.bash) ? 'safe' : null) : null,
     reason
   };
 }
@@ -1156,6 +1160,7 @@ function printRuntimeStatus(status, json = false) {
     labelValue('Workspace', status.root),
     labelValue('Launcher PID', status.launcher_pid ?? 'none'),
     labelValue('Runtime PID', status.runtime_pid ?? 'none'),
+    labelValue('Access profile', status.access_profile ?? 'unknown'),
     labelValue('Transport', status.transport),
     labelValue('Tunnel', status.tunnel || 'none'),
     labelValue('Local port', status.local_port ?? 'unknown'),
@@ -4356,10 +4361,14 @@ async function runSetupWizard(argv) {
 }
 
 function printProfile(root, profile) {
+  const bash = optionValue({}, profile, 'bash', ['CODEXPRO_BASH_MODE'], 'safe');
+  const nextAccessProfile = bash === 'full' ? 'legacy-full' : ['safe', 'off'].includes(bash) ? 'safe' : 'invalid Bash setting';
+  const accessRows = [labelValue('Next-launch access profile', nextAccessProfile), 'Explicit Safe/Full selection: local launch only (--access-profile safe|full).'];
   if (!profile.profilePath) {
     printBox('CodexPro settings', [
       labelValue('Workspace', root),
       'No saved settings for this workspace.',
+      ...accessRows,
       'Run codexpro settings set or codexpro setup to save a tunnel preference.'
     ]);
     return;
@@ -4368,6 +4377,7 @@ function printProfile(root, profile) {
   printBox('CodexPro settings', [
     labelValue('Workspace', root),
     labelValue('Profile', profile.profilePath),
+    ...accessRows,
     labelValue('Tunnel', safe.tunnel ?? 'openai'),
     ...(safe.openaiTunnelId ? [labelValue('OpenAI tunnel ID', safe.openaiTunnelId)] : []),
     ...(safe.tunnelClient ? [labelValue('Tunnel client', safe.tunnelClient)] : []),
@@ -4672,6 +4682,7 @@ async function runGlobalHooksCommand(argv) {
 async function runSettings(argv) {
   const action = argv[0] && !argv[0].startsWith('--') ? argv[0] : '';
   const args = parseArgs(action ? argv.slice(1) : argv);
+  if (args.accessProfile !== undefined) throw new Error('--access-profile is a local launch-only option; use codexpro start.');
   if (args.help) {
     usage();
     return;
@@ -5068,6 +5079,8 @@ async function main() {
   if (argv[0] === 'help') argv[0] = '--help';
   const args = parseArgs(argv);
   const headless = Boolean(args.headless);
+  const accessProfile = args.accessProfile === undefined ? undefined : validateChoice('access-profile', args.accessProfile, ['safe', 'full']);
+  if (accessProfile === 'full' && connectionTest) throw new Error('Connection tests must not select the Full access profile.');
   if (connectionTest) {
     args.mode = 'agent';
     args.toolMode = 'standard';
@@ -5154,7 +5167,9 @@ async function main() {
     throw new Error('--no-auth is only allowed with --tunnel none on a loopback host.');
   }
   const port = String(optionValue(args, profile, 'port', ['CODEXPRO_PORT'], '8787'));
-  const bash = optionValue(args, profile, 'bash', ['CODEXPRO_BASH_MODE'], 'safe');
+  const bash = optionValue(args, profile, 'bash', ['CODEXPRO_BASH_MODE'], accessProfile === 'full' ? 'full' : 'safe');
+  if (accessProfile === 'safe' && bash === 'full') throw new Error('--access-profile safe cannot use full Bash; choose safe or off.');
+  if (accessProfile === 'full' && connectionTest) throw new Error('Connection tests must not select the Full access profile.');
   const bashTranscript = bashTranscriptOption(args, profile);
   const bashRuntime = bashRuntimeOption(args, profile);
   const bashExecutable = bashExecutableOption(args, profile);
@@ -5249,6 +5264,7 @@ async function main() {
   printBox('CodexPro start', [
     labelValue('Workspace', root),
     ...(allowRoots.length > 1 ? [labelValue('Projects', allowRoots.slice(1).join(', '))] : []),
+    labelValue('Access profile', accessProfile ?? (bash === 'full' ? 'legacy-full' : 'safe')),
     labelValue('Mode', `${mode}  tools=${toolMode}  write=${write}  bash=${bash}`),
     labelValue('Bash transcript', bashTranscript),
     labelValue('Bash runtime', `${bashRuntime}${bashExecutable ? ` (${bashExecutable})` : ''}`),
@@ -5273,7 +5289,7 @@ async function main() {
 
   const verboseLogs = Boolean(args.logRequests || process.env.CODEXPRO_LOG_REQUESTS === '1');
   statusLine('wait', 'Starting local MCP server');
-  const server = spawnLogged('codexpro', process.execPath, [httpPath], { cwd: projectRoot, env: serverEnv, verbose: verboseLogs });
+  const server = spawnLogged('codexpro', process.execPath, [httpPath, ...(accessProfile ? ['--access-profile', accessProfile] : [])], { cwd: projectRoot, env: serverEnv, verbose: verboseLogs });
   let cloudflared;
   let cleanupTunnelCredentials = () => {};
   const cleanup = () => {
@@ -5293,6 +5309,7 @@ async function main() {
     runtimeGenerationId: randomBytes(16).toString('hex'),
     transportState: 'ready',
     mode,
+    accessProfile: accessProfile ?? (bash === 'full' ? 'legacy-full' : 'safe'),
     toolMode,
     write,
     bash,

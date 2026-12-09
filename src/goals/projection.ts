@@ -8,7 +8,7 @@ import { preflightChanges } from "../preflightOps.js";
 import type { OperationManager } from "../operations/manager.js";
 import type { GoalStore } from "./store.js";
 import type { GoalRecord } from "./types.js";
-import { removeIsolatedExecution, sourceGitState } from "./isolation.js";
+import { removeIsolatedExecution, sourceGitState, verifyFullGoalIsolation } from "./isolation.js";
 
 function git(cwd:string,args:string[],max:number,input?:string):string{
   const result=spawnSync("git",args,{cwd,encoding:"utf8",maxBuffer:max,input,windowsHide:true,env:{...process.env,NO_COLOR:"1"}});
@@ -19,9 +19,9 @@ function sha(value:string):string{return createHash("sha256").update(value).dige
 function splitZero(value:string):string[]{return value.split("\0").filter(Boolean).map((item)=>item.replaceAll("\\","/"));}
 
 interface IsolatedPatch { patch:string; patchSha256:string; paths:string[]; }
-async function isolatedPatch(config:CodexProConfig,sourceGuard:PathGuard,workspace:Workspace,record:GoalRecord):Promise<IsolatedPatch>{
+async function isolatedPatch(config:CodexProConfig,sourceGuard:PathGuard,workspace:Workspace,store:GoalStore,record:GoalRecord):Promise<IsolatedPatch>{
   if(!record.isolation||!record.sourceHead) throw new Error("Goal isolation is missing.");
-  const root=record.isolation.root;
+  const root=config.accessProfile==="full"?verifyFullGoalIsolation(config,store,record):record.isolation.root;
   const head=git(root,["rev-parse","HEAD"],64_000).trim();
   if(head!==record.sourceHead) throw new Error("Goal isolation HEAD changed; commits/history changes inside Goal isolation are not projectable.");
   const untracked=splitZero(git(root,["ls-files","--others","--exclude-standard","-z"],config.maxOutputBytes));
@@ -48,10 +48,10 @@ export async function reviewGoal(config:CodexProConfig,guard:PathGuard,store:Goa
   const record=await store.require(id);
   if(record.workspaceId!==workspace.id) throw new Error("Goal does not belong to this workspace.");
   if(!["awaiting_review","awaiting_projection"].includes(record.state)) throw new Error(`Goal cannot be reviewed from state ${record.state}.`);
-  const computed=await isolatedPatch(config,guard,workspace,record);
+  const computed=await isolatedPatch(config,guard,workspace,store,record);
   const isolationWorkspace:Workspace={id:record.id,root:record.isolation!.root,openedAt:record.isolation!.createdAt};
   const isolationConfig:CodexProConfig={...config,defaultRoot:isolationWorkspace.root,allowedRoots:[isolationWorkspace.root],authToken:undefined,requireHttpToken:false};
-  const isolationGuard=new PathGuard(isolationConfig);
+  const isolationGuard=new PathGuard(isolationConfig,undefined,config.accessProfile==="full"?verifyFullGoalIsolation(config,store,record):undefined);
   const existing=computed.paths.filter((candidate)=>fs.existsSync(isolationGuard.resolve(isolationWorkspace,candidate).absPath));
   const preflight=await preflightChanges(isolationConfig,isolationGuard,isolationWorkspace,{paths:existing,maxFileBytes:config.maxWriteBytes});
   if(!preflight.ok) throw new Error(`Goal review preflight failed: ${preflight.issues.slice(0,8).map((issue)=>`${issue.path}:${issue.kind}`).join(", ")}`);
@@ -79,7 +79,7 @@ export async function projectGoal(request:{
   const currentSource=await sourceGitState(request.workspace);
   if(currentSource.head!==record.sourceHead) throw new Error("Source HEAD changed since Goal start; projection is stale.");
   if(currentSource.fingerprint!==record.sourceFingerprint) throw new Error("Source working state changed since Goal start; projection is stale.");
-  const computed=await isolatedPatch(request.config,request.guard,request.workspace,record);
+  const computed=await isolatedPatch(request.config,request.guard,request.workspace,request.store,record);
   if(computed.patchSha256!==record.reviewedPatchSha256) throw new Error("Goal isolation changed after review; review again before projection.");
   const recomputedReview=sha([record.fingerprint,record.sourceHead??"",record.sourceFingerprint??"",computed.patchSha256,...computed.paths].join("\0"));
   if(recomputedReview!==record.reviewFingerprint) throw new Error("Goal review fingerprint is stale.");
@@ -99,6 +99,7 @@ export async function projectGoal(request:{
     }),
     (value)=>({paths:value.paths,bytes:value.bytes,items:value.paths.length})
   );
+  if(execution.receipt.state!=="completed"||!execution.result) throw new Error("Goal projection lacks verified application evidence; reconcile the prior operation before proceeding.");
   const projected=await request.store.update(request.id,(current)=>{
     if(current.state==="projected") return current;
     if(current.state!=="awaiting_projection"||current.reviewFingerprint!==record.reviewFingerprint) throw new Error("Goal state changed before projection finalization.");

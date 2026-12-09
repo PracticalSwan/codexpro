@@ -13,6 +13,7 @@ import {
   resolveBashRuntime
 } from "./bashOps.js";
 import { redactSensitiveText } from "./redact.js";
+import type { SafetyAdvisory } from "./fullAccessSafety.js";
 import { resolveExecutionBackend, type BackendProcessHandle, type ExecutionBackend } from "./execution/index.js";
 import type { OperationManager } from "./operations/manager.js";
 
@@ -35,6 +36,7 @@ export interface WorkspaceProcessRecord {
   droppedOutputBytes: number;
   error?: string;
   cleanupError?: string;
+  safetyAdvisories?: SafetyAdvisory[];
 }export interface ProcessOutputPage {
   processId: string;
   cursor: number;
@@ -114,7 +116,7 @@ export class WorkspaceProcessManager {
     const command = String(request.command ?? "").trim();
     if (!command) throw new CodexProError("command is required.");
     assertBashSession(config, request.sessionId);
-    assertBashCommandAllowed(config, command);
+    const safetyAdvisories = assertBashCommandAllowed(config, command);
 
     const cwdResolved = guard.resolve(this.options.workspace, request.cwd ?? ".");
     const cwdIdentity = fs.statSync(cwdResolved.absPath, { bigint: true });
@@ -170,7 +172,8 @@ export class WorkspaceProcessManager {
         operationId: receipt.id,
         observedOutputBytes: 0,
         retainedOutputBytes: 0,
-        droppedOutputBytes: 0
+        droppedOutputBytes: 0,
+        ...(config.accessProfile === "full" && config.bashMode === "full" ? { safetyAdvisories } : {})
       },
       chunks: [],
       observedBytes: 0,

@@ -7,7 +7,7 @@ import { GoalStore } from "../dist/goals/store.js";
 
 class Client {
   constructor(env,root){
-    this.child=spawn(process.execPath,["dist/stdio.js","--root",root,"--allow-root",root,"--bash","full","--tool-mode","full","--write","workspace"],{cwd:path.resolve("."),env,stdio:["pipe","pipe","pipe"]});
+    this.child=spawn(process.execPath,["dist/stdio.js","--root",root,"--allow-root",root,"--access-profile","full","--bash","full","--tool-mode","full","--write","workspace"],{cwd:path.resolve("."),env,stdio:["pipe","pipe","pipe"]});
     this.buffer="";this.nextId=1;this.pending=new Map();
     this.child.stdout.on("data",(c)=>this.onData(String(c)));
     this.child.stderr.on("data",(c)=>process.stderr.write(c));
@@ -45,6 +45,7 @@ try {
   let durable;
   for(let i=0;i<120;i++){durable=await store.require(id);if(["awaiting_review","failed","canceled"].includes(durable.state))break;await new Promise((resolve)=>setTimeout(resolve,50));}
   assert.equal(durable.state,"awaiting_review",durable.error??"detached worker did not survive MCP disconnect");
+  assert(durable.tasks[0].verification?.safetyAdvisories?.some(f=>f.category==="custom_script"),"Full advisory missing from durable Goal verification");
   await assert.rejects(()=>fs.readFile(path.join(root,"mcp-goal.txt")),/ENOENT/);
 
   const second=new Client(baseEnv,root);await second.init();

@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { DEFAULT_ANALYSIS_LIMITS, type AnalysisLimits } from "./analysis/types.js";
 export type BashMode = "off" | "safe" | "full";
+// Legacy Full keeps its existing scope until the operator explicitly selects a new profile.
+export type AccessProfile = "safe" | "full" | "legacy-full";
 export type BashTranscriptMode = "auto" | "compact" | "full";
 export type BashRuntimePreference = "auto" | "native-bash" | "wsl";
 export type CodexSessionsMode = "off" | "metadata" | "read";
@@ -18,6 +20,7 @@ export interface CodexProConfig {
   widgetDomain: string;
   authToken?: string;
   requireHttpToken: boolean;
+  accessProfile: AccessProfile;
   bashMode: BashMode;
   bashRuntime: BashRuntimePreference;
   bashExecutable?: string;
@@ -33,6 +36,7 @@ export interface CodexProConfig {
   requireBashSession: boolean;
   codexSessions: CodexSessionsMode;
   codexDir: string;
+  stateHome: string;
   writeMode: WriteMode;
   toolMode: ToolMode;
   exposeAbsolutePaths: boolean;
@@ -93,6 +97,17 @@ export interface CodexProConfig {
   maxGoalWorkers: number;
   analysisEnabled: boolean;
   analysisLimits: AnalysisLimits;
+}
+
+export const GENERATED_DISCOVERY_NAMES = ["node_modules", "dist", "build", ".next", "coverage", ".cache"] as const;
+export const GENERATED_DISCOVERY_GLOBS = GENERATED_DISCOVERY_NAMES.flatMap(name => [name, `${name}/**`, `**/${name}/**`]);
+const GENERATED_DISCOVERY_SET = new Set(GENERATED_DISCOVERY_GLOBS);
+
+// Discovery defaults are not permission checks. A deliberate Full launch may inspect ordinary generated files.
+export function isGeneratedDiscoveryPath(relPath: string, scanRoot = "."): boolean {
+  const relative = path.posix.relative(scanRoot.replaceAll("\\", "/"), relPath.replaceAll("\\", "/"));
+  const names = process.platform === "win32" ? relative.toLowerCase().split("/") : relative.split("/");
+  return names.some(name => (GENERATED_DISCOVERY_NAMES as readonly string[]).includes(name));
 }
 
 const DEFAULT_BLOCKED_GLOBS = [
@@ -207,9 +222,19 @@ function numberFrom(value: string | undefined, fallback: number, min: number, ma
   return Math.max(min, Math.min(max, Math.floor(parsed)));
 }
 
+function modeArgument(args: Record<string, string | string[] | boolean>, flag: string, envName: string): string | undefined {
+  const value = args[flag];
+  if (value !== undefined) {
+    if (typeof value !== "string" || !value) throw new Error(`--${flag} requires a mode value.`);
+    return value;
+  }
+  return process.env[envName] || undefined;
+}
+
 function bashModeFrom(value: string | undefined): BashMode {
+  if (value === undefined) return "safe";
   if (value === "off" || value === "safe" || value === "full") return value;
-  return "safe";
+  throw new Error("--bash / CODEXPRO_BASH_MODE must be off, safe, or full.");
 }
 
 function bashRuntimeFrom(value: string | undefined): BashRuntimePreference {
@@ -297,13 +322,15 @@ function bashSessionIdFrom(value: string | undefined): string | undefined {
 }
 
 function writeModeFrom(value: string | undefined): WriteMode {
+  if (value === undefined) return "workspace";
   if (value === "off" || value === "handoff" || value === "workspace") return value;
-  return "workspace";
+  throw new Error("--write / CODEXPRO_WRITE_MODE must be off, handoff, or workspace.");
 }
 
 function toolModeFrom(value: string | undefined): ToolMode {
+  if (value === undefined) return "standard";
   if (value === "minimal" || value === "standard" || value === "full") return value;
-  return "standard";
+  throw new Error("--tool-mode / CODEXPRO_TOOL_MODE must be minimal, standard, or full.");
 }
 
 function widgetDomainFrom(value: string | undefined): string {
@@ -401,7 +428,15 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
 
   const portArg = typeof args.port === "string" ? args.port : undefined;
   const hostArg = typeof args.host === "string" ? args.host : undefined;
-  const bashArg = typeof args.bash === "string" ? args.bash : undefined;
+  const selectedProfile = args["access-profile"];
+  if (selectedProfile !== undefined && selectedProfile !== "safe" && selectedProfile !== "full") {
+    throw new Error("--access-profile must be safe or full. Unrestricted host execution is not enabled until independent authorization boundaries can be enforced.");
+  }
+  const bashArg = modeArgument(args, "bash", "CODEXPRO_BASH_MODE");
+  const bashMode = bashModeFrom(bashArg ?? (selectedProfile === "full" ? "full" : undefined));
+  if (selectedProfile === "safe" && bashMode === "full") throw new Error("--access-profile safe cannot use full Bash; choose safe or off.");
+  const accessProfile: AccessProfile = selectedProfile ?? (bashMode === "full" ? "legacy-full" : "safe");
+  if (accessProfile === "full" && boolFrom(process.env.CODEXPRO_CONNECTION_TEST, false)) throw new Error("Connection tests must not select the Full access profile.");
   const bashRuntimeArg = typeof args["bash-runtime"] === "string" ? args["bash-runtime"] : undefined;
   const bashExecutableArg = typeof args["bash-executable"] === "string" ? args["bash-executable"] : undefined;
   const gitExecutableArg = typeof args["git-executable"] === "string" ? args["git-executable"] : undefined;
@@ -415,8 +450,8 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
       : typeof args["require-bash-session"] === "string"
         ? args["require-bash-session"]
         : undefined;
-  const writeArg = typeof args.write === "string" ? args.write : undefined;
-  const toolModeArg = typeof args["tool-mode"] === "string" ? args["tool-mode"] : undefined;
+  const writeArg = modeArgument(args, "write", "CODEXPRO_WRITE_MODE");
+  const toolModeArg = modeArgument(args, "tool-mode", "CODEXPRO_TOOL_MODE");
   const widgetDomainArg = typeof args["widget-domain"] === "string" ? args["widget-domain"] : undefined;
   const toolCardsArg =
     args["tool-cards"] === true
@@ -452,10 +487,8 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
   }
   const maxReadBytes = numberFrom(process.env.CODEXPRO_MAX_READ_BYTES, 180_000, 4_000, 2_000_000);
   const maxOutputBytes = numberFrom(process.env.CODEXPRO_MAX_OUTPUT_BYTES, 120_000, 4_000, 2_000_000);
-  const maxBashObservedOutputBytes = Math.max(
-    maxOutputBytes + 1,
-    numberFrom(process.env.CODEXPRO_MAX_BASH_OBSERVED_OUTPUT_BYTES, 16_000_000, 64_000, 500_000_000)
-  );
+  const maxBashObservedOutputBytes = numberFrom(process.env.CODEXPRO_MAX_BASH_OBSERVED_OUTPUT_BYTES, 16_000_000, 64_000, 500_000_000);
+  if (maxBashObservedOutputBytes <= maxOutputBytes) throw new Error("CODEXPRO_MAX_BASH_OBSERVED_OUTPUT_BYTES must exceed CODEXPRO_MAX_OUTPUT_BYTES without raising either ceiling.");
   return {
     defaultRoot,
     allowedRoots,
@@ -464,7 +497,8 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
     widgetDomain: widgetDomainFrom(widgetDomainArg ?? process.env.CODEXPRO_WIDGET_DOMAIN),
     authToken,
     requireHttpToken,
-    bashMode: bashModeFrom(bashArg ?? process.env.CODEXPRO_BASH_MODE),
+    accessProfile,
+    bashMode,
     bashRuntime: bashRuntimeFrom(bashRuntimeArg ?? process.env.CODEXPRO_BASH_RUNTIME),
     bashExecutable: bashExecutableFrom(bashExecutableArg ?? process.env.CODEXPRO_BASH_EXECUTABLE),
     gitExecutable: gitExecutableFrom(gitExecutableArg ?? process.env.CODEXPRO_GIT_EXECUTABLE),
@@ -479,8 +513,9 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
     requireBashSession,
     codexSessions: codexSessionsFrom(codexSessionsArg ?? process.env.CODEXPRO_CODEX_SESSIONS),
     codexDir: expandHome(codexDirArg || process.env.CODEXPRO_CODEX_DIR || path.join(os.homedir(), ".codex")),
-    writeMode: writeModeFrom(writeArg ?? process.env.CODEXPRO_WRITE_MODE),
-    toolMode: toolModeFrom(toolModeArg ?? process.env.CODEXPRO_TOOL_MODE),
+    stateHome: path.resolve(expandHome(process.env.CODEXPRO_HOME || path.join(os.homedir(), ".codexpro"))),
+    writeMode: writeModeFrom(writeArg),
+    toolMode: toolModeFrom(toolModeArg),
     exposeAbsolutePaths: boolFrom(process.env.CODEXPRO_EXPOSE_ABSOLUTE_PATHS, false),
     inheritEnv: process.env.CODEXPRO_INHERIT_ENV === "1",
     maxReadBytes,
@@ -509,7 +544,9 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
     projectTrustDir: expandHome(process.env.CODEXPRO_TRUST_DIR || path.join(os.homedir(), ".codexpro", "trust")),
     hookTimeoutMs: numberFrom(process.env.CODEXPRO_HOOK_TIMEOUT_MS, 5_000, 100, 30_000),
     hookMaxOutputBytes: numberFrom(process.env.CODEXPRO_HOOK_MAX_OUTPUT_BYTES, 64_000, 1_024, 1_000_000),
-    blockedGlobs: [...DEFAULT_BLOCKED_GLOBS, ...extraBlockedGlobs],
+    blockedGlobs: [...(accessProfile === "full" ? DEFAULT_BLOCKED_GLOBS.filter(glob => !GENERATED_DISCOVERY_SET.has(glob)) : DEFAULT_BLOCKED_GLOBS),
+      // Full may expose generated directories, not known credential or runtime state locations inside them.
+      ...(accessProfile === "full" ? [".codexpro", ".codegraph", ".ssh", ".aws", ".gnupg", ".kube", ".npmrc", ".netrc", ".pypirc", "**/*.pfx", "**/*.p12"] : []), ...extraBlockedGlobs],
     contextDir: contextDirFrom(process.env.CODEXPRO_CONTEXT_DIR),
     toolCards: !boolFrom(process.env.CODEXPRO_CONNECTION_TEST, false) && boolFrom(toolCardsArg ?? process.env.CODEXPRO_TOOL_CARDS, true),
     connectionTest: boolFrom(process.env.CODEXPRO_CONNECTION_TEST, false),

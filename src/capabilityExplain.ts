@@ -11,8 +11,9 @@ export interface CapabilityExplanation {
 }
 
 export interface CapabilityExplanationInput {
-  config: Pick<CodexProConfig, "writeMode" | "bashMode" | "goalsEnabled" | "allowGitPush" | "analysisEnabled" | "codeGraphEnabled" | "lspEnabled" | "artifactExportEnabled" | "localServiceProbeEnabled">;
+  config: Pick<CodexProConfig, "writeMode" | "bashMode" | "executionBackend" | "goalsEnabled" | "allowGitPush" | "analysisEnabled" | "codeGraphEnabled" | "lspEnabled" | "artifactExportEnabled" | "localServiceProbeEnabled">;
   registeredTools?: readonly string[];
+  expectedToolsBeforeRegistration?: readonly string[];
   providerStatuses?: ReadonlyArray<{ id: string; available: boolean; detail?: string }>;
   takesEffect?: "current" | "next_launch";
 }
@@ -66,14 +67,18 @@ export function explainCapabilities(input: CapabilityExplanationInput): Capabili
     : item(bash, "available", "bash_mode_enabled", `Bash is enabled (${config.bashMode}).`, "runtime", effect));
 
   const jobs = descriptors[2];
-  result.push((registered.has("job_status") && (registered.has("start_checks") || registered.has("start_verification") || registered.has("start_workspace_process")))
-    ? item(jobs, "available", "job_tools_registered", "Durable job status and at least one job starter are registered.", "runtime", effect)
-    : item(jobs, "unavailable", "job_tools_not_registered", "The current tool mode does not register the durable job surface.", "policy", effect));
+  result.push(config.executionBackend !== "host"
+    ? item(jobs, "unavailable", "job_backend_host_only", "Detached verification jobs are host-only; use supported synchronous checks with Docker.", "profile", effect)
+    : registered.has("job_status") && (registered.has("start_checks") || registered.has("start_verification"))
+      ? item(jobs, "available", "job_tools_registered", "Durable job status and at least one job starter are registered.", "runtime", effect)
+      : item(jobs, "unavailable", "job_tools_not_registered", "The current tool mode does not register the durable job execution surface.", "policy", effect));
 
   const goals = descriptors[3];
   result.push(!config.goalsEnabled
     ? item(goals, "disabled", "goals_disabled", "Durable Goals are disabled in the current profile.", "profile", effect)
-    : !registered.has("propose_goal")
+    : config.executionBackend !== "host"
+      ? item(goals, "unavailable", "goal_backend_host_only", "Detached Goal execution is host-only; existing records remain subject to their ordinary access rules.", "profile", effect)
+      : !registered.has("propose_goal")
       ? item(goals, "unavailable", "goal_tool_not_registered", "Goals are enabled in configuration but the goal tool is not registered for this mode.", "policy", effect)
       : item(goals, "available", "goals_enabled", "Durable Goals are enabled and registered.", "runtime", effect));
 
@@ -98,7 +103,9 @@ export function explainCapabilities(input: CapabilityExplanationInput): Capabili
       result.push(item(descriptor, "disabled", `${descriptor.id}_disabled`, `${descriptor.label} is disabled in the current profile.`, "profile", effect));
     } else if (provider && !provider.available) {
       result.push(item(descriptor, "unavailable", `${descriptor.id}_dependency_unavailable`, `${descriptor.label} is enabled but its provider is unavailable${provider.detail ? `: ${safeProviderDetail(provider.detail)}` : "."}`, "dependency", effect));
-    } else if (!registered.has(descriptor.id === "codegraph" ? "codegraph_sync" : "code_intelligence_status")) {
+    } else if (!registered.has("code_intelligence_status") && input.expectedToolsBeforeRegistration?.includes("code_intelligence_status") && provider?.available) {
+      result.push(item(descriptor, "available", `${descriptor.id}_provider_ready`, `${descriptor.label} provider readiness is verified; MCP tool registration has not yet been observed.`, "runtime", effect));
+    } else if (!registered.has("code_intelligence_status")) {
       result.push(item(descriptor, "unavailable", `${descriptor.id}_tool_not_registered`, `${descriptor.label} is enabled but its status surface is not registered in this mode.`, "policy", effect));
     } else if (!provider) {
       result.push(item(descriptor, "degraded", `${descriptor.id}_status_unknown`, `${descriptor.label} is enabled and registered, but provider readiness was not queried on this surface.`, "dependency", effect));

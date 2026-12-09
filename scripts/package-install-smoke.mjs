@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,6 +44,12 @@ try {
   assert.equal(tarball?.version, release.version);
 
   const tarballPath = join(packDir, tarball.filename);
+  assert.equal(tarball.filename, `${CODEXPRO_PACKAGE}-${release.version}.tgz`);
+  const archive = readFileSync(tarballPath);
+  assert.equal(archive.byteLength, tarball.size);
+  assert.equal(createHash("sha1").update(archive).digest("hex"), tarball.shasum);
+  assert.equal("sha512-" + createHash("sha512").update(archive).digest("base64"), tarball.integrity);
+  console.log(`Isolated artifact: ${tarball.filename} sha256=${createHash("sha256").update(archive).digest("hex")} (${archive.byteLength} bytes)`);
   const prefix = requireSuccess(runNpm(["prefix"], consumerDir), "isolated npm prefix");
   assert.equal(resolve(prefix.stdout.trim()), resolve(consumerDir));
   const installed = requireSuccess(

@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { Worker } from "node:worker_threads";
-import type { CodexProConfig } from "./config.js";
+import { GENERATED_DISCOVERY_GLOBS, isGeneratedDiscoveryPath, type CodexProConfig } from "./config.js";
 import type { Workspace } from "./guard.js";
 import { CodexProError, PathGuard } from "./guard.js";
 import { listFiles, textScanByteLimit } from "./fsOps.js";
@@ -48,7 +48,7 @@ function commandPath(command: string): string | null {
   return String(lookup.stdout ?? "").split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? null;
 }
 
-export function searchBackendInfo(): SearchBackendInfo {
+export function searchBackendInfo(config?: Pick<CodexProConfig, "accessProfile">): SearchBackendInfo {
   const ripgrepPath = commandPath("rg");
   if (!ripgrepPath) {
     return {
@@ -66,13 +66,13 @@ export function searchBackendInfo(): SearchBackendInfo {
     ? null
     : String(versionResult.stdout ?? "").split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? null;
   return {
-    backend: "ripgrep",
+    backend: config?.accessProfile === "full" ? "node" : "ripgrep",
     ripgrepAvailable: true,
     ripgrepPath,
     ripgrepVersion,
     capabilities: { literal: true, regex: true },
-    regexEngine: "ripgrep",
-    reason: "ripgrep available"
+    regexEngine: config?.accessProfile === "full" ? "javascript-worker" : "ripgrep",
+    reason: config?.accessProfile === "full" ? "Full uses guarded per-file search to enforce canonical path and protected-state checks before reading; ripgrep is installed." : "ripgrep available"
   };
 }
 
@@ -94,6 +94,7 @@ function truncateLine(line: string, max = 400): string {
 async function runRipgrep(config: CodexProConfig, guard: PathGuard, workspace: Workspace, options: SearchOptions): Promise<SearchResult> {
   const target = guard.resolve(workspace, options.root ?? ".");
   const args = [
+    "--no-config",
     "--json",
     "--line-number",
     "--with-filename",
@@ -110,8 +111,9 @@ async function runRipgrep(config: CodexProConfig, guard: PathGuard, workspace: W
   ];
   if (!options.regex) args.push("--fixed-strings");
   if (options.includeHidden) args.push("--hidden");
-  for (const glob of config.blockedGlobs) args.push("-g", `!${glob}`);
   if (options.glob) args.push("-g", options.glob);
+  // Last matching glob wins in ripgrep; caller filters cannot override exclusions.
+  for (const glob of [...new Set([...config.blockedGlobs, ...GENERATED_DISCOVERY_GLOBS])]) args.push("-g", `!${glob}`);
   // Pass the query via -e so patterns beginning with "-" (e.g. "->", "--flag")
   // are treated as the search term instead of ripgrep options.
   args.push("-e", options.query, "--", target.absPath);
@@ -160,7 +162,8 @@ async function runRipgrep(config: CodexProConfig, guard: PathGuard, workspace: W
         const absPath = path.resolve(value.data?.path?.text ?? "");
         const rel = path.relative(workspace.root, absPath).split(path.sep).join("/");
         if (rel.startsWith("..")) continue;
-        if (guard.isBlockedRelativePath(rel, workspace)) continue;
+        if (guard.isBlockedRelativePath(rel, workspace) || isGeneratedDiscoveryPath(rel, target.relPath)) continue;
+        if (config.accessProfile === "full") { try { guard.resolve(workspace, rel); } catch { continue; } }
         visibleMatches += 1;
         if (matches.length >= options.maxResults) continue;
         const lineText = String(value.data?.lines?.text ?? "").replace(/\r?\n$/, "");
@@ -234,9 +237,8 @@ async function runNodeRegexSearch(
     includeHidden: options.includeHidden,
     maxFiles: 20_000
   });
-  const workerFiles = files.map((rel) => {
-    const resolved = guard.resolve(workspace, rel);
-    return { rel, absPath: resolved.absPath };
+  const workerFiles = files.flatMap((rel) => {
+    try { const resolved = guard.resolve(workspace, rel); return [{ rel, absPath: resolved.absPath }]; } catch { return []; }
   });
   const scanBytes = textScanByteLimit(config);
 
@@ -307,8 +309,8 @@ async function runNodeSearch(config: CodexProConfig, guard: PathGuard, workspace
   const scanBytes = textScanByteLimit(config);
   for (const rel of files) {
     if (visibleMatches > options.maxResults) break;
-    const resolved = guard.resolve(workspace, rel);
     try {
+      const resolved = guard.resolve(workspace, rel);
       const stat = await fsp.stat(resolved.absPath);
       if (stat.size > scanBytes) continue;
       const buffer = await fsp.readFile(resolved.absPath);
@@ -348,7 +350,10 @@ export async function searchWorkspace(config: CodexProConfig, guard: PathGuard, 
     includeTests: rawOptions.includeTests
   };
   let lexical: SearchResult;
-  if (await commandExists("rg")) {
+  const target = guard.resolve(workspace, options.root ?? ".");
+  // Full's per-file canonical identity and runtime-state checks must precede content reads.
+  // The guarded walker also handles explicit generated-file searches; retain ripgrep for existing profiles.
+  if (config.accessProfile !== "full" && !isGeneratedDiscoveryPath(target.relPath) && await commandExists("rg")) {
     lexical = await runRipgrep(config, guard, workspace, options);
   } else {
     lexical = await runNodeSearch(config, guard, workspace, options);

@@ -137,6 +137,8 @@ export function applyWorkspacePolicy(config: CodexProConfig, policy: WorkspacePo
   if (!policy) return config;
   const limits = policy.limits ?? {};
   const maxOutputBytes = lower(config.maxOutputBytes, limits.maxOutputBytes);
+  const maxBashObservedOutputBytes = lower(config.maxBashObservedOutputBytes, limits.maxBashObservedOutputBytes);
+  if (maxBashObservedOutputBytes <= maxOutputBytes) invalidPolicy("maxBashObservedOutputBytes must exceed maxOutputBytes without raising either ceiling");
   return {
     ...config,
     bashMode: tighter(config.bashMode, policy.bashMode, BASH_RANK),
@@ -153,7 +155,7 @@ export function applyWorkspacePolicy(config: CodexProConfig, policy: WorkspacePo
     maxReadBytes: lower(config.maxReadBytes, limits.maxReadBytes),
     maxWriteBytes: lower(config.maxWriteBytes, limits.maxWriteBytes),
     maxOutputBytes,
-    maxBashObservedOutputBytes: Math.max(maxOutputBytes + 1, lower(config.maxBashObservedOutputBytes, limits.maxBashObservedOutputBytes)),
+    maxBashObservedOutputBytes,
     maxBashTimeoutMs: lower(config.maxBashTimeoutMs, limits.maxBashTimeoutMs),
     maxWorkspaceProcesses: lower(config.maxWorkspaceProcesses, limits.maxWorkspaceProcesses),
     maxProcessOutputBytes: lower(config.maxProcessOutputBytes, limits.maxProcessOutputBytes),
@@ -188,6 +190,7 @@ export function applyWorkspacePolicy(config: CodexProConfig, policy: WorkspacePo
 
 function safeConfig(config: CodexProConfig): Record<string, unknown> {
   return {
+    accessProfile: config.accessProfile ?? (config.bashMode === "full" ? "legacy-full" : "safe"),
     bashMode: config.bashMode, writeMode: config.writeMode, toolMode: config.toolMode,
     executionBackend: config.executionBackend, dockerImageConfigured: Boolean(config.dockerImage), dockerMemoryMb: config.dockerMemoryMb, dockerCpus: config.dockerCpus, dockerPidsLimit: config.dockerPidsLimit, goalExecutionBackend: "host",
     codexSessions: config.codexSessions, analysisEnabled: config.analysisEnabled, allowGitPush: config.allowGitPush, codeGraphEnabled: config.codeGraphEnabled, lspEnabled: config.lspEnabled, artifactExportEnabled: config.artifactExportEnabled, goalsEnabled: config.goalsEnabled,
@@ -224,9 +227,11 @@ export class WorkspacePolicyRegistry {
   }
   effectiveConfig(root: string): CodexProConfig { return this.ensure(root).effective; }
   describe(root: string): Record<string, unknown> {
-    const { policy, effective } = this.ensure(root);
+    const { policy, effective, sha256 } = this.ensure(root);
     return {
       policy_present: Boolean(policy), policy_file: WORKSPACE_POLICY_FILE,
+      policy_sha256: sha256 ?? null,
+      policy_applicability: { access_rules: policy ? "enforced" : "absent", resource_limits: policy ? "enforced" : "absent" },
       configured: safeConfig(this.globalConfig), effective: safeConfig(effective),
       blocked_globs_added: policy?.blockedGlobs ?? [], important_files: policy?.importantFiles ?? [],
       recommended_verification: policy?.recommendedVerification ?? [],

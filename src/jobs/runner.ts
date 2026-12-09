@@ -6,6 +6,7 @@ import type { CodexProConfig } from "../config.js";
 import type { Workspace } from "../guard.js";
 import { boundedJobText, hashWorkerNonce, type JobKind, type JobRecord } from "./types.js";
 import type { JobStore } from "./store.js";
+import { taskPolicyFingerprint } from "../taskStateOps.js";
 
 export interface StructuredJobProducerRegistration {
   kind: JobKind;
@@ -94,6 +95,10 @@ export async function waitForProcessStartIdentity(
   return null;
 }
 
+export function assertStructuredJobBackend(config: CodexProConfig): void {
+  if (config.executionBackend !== "host") throw new Error("Detached verification jobs are host-only; Docker execution is not supported for this worker lifecycle. Use supported synchronous checks or an explicitly selected local host profile.");
+}
+
 function runtimeForJob(config: CodexProConfig, record: JobRecord): CodexProConfig {
   return {
     ...config,
@@ -120,10 +125,16 @@ function runtimeForJob(config: CodexProConfig, record: JobRecord): CodexProConfi
   store: JobStore,
   workspace: Pick<Workspace, "id" | "root">,
   id: string,
-  deps: JobRunnerDeps = {}
+  deps: JobRunnerDeps = {},
+  policyDocumentSha?: string
 ): Promise<JobRecord> {
+  assertStructuredJobBackend(config);
   const current = await store.requireForWorkspace(id, workspace);
   if (!["queued", "interrupted", "paused"].includes(current.state)) throw new Error(`Job cannot launch from state ${current.state}.`);
+  const fingerprint = taskPolicyFingerprint(config, policyDocumentSha);
+  if (current.policyFingerprint ? current.policyFingerprint !== fingerprint : current.state !== "queued" || current.progress.completed > 0 || Boolean(current.worker) || Boolean(current.result)) {
+    throw new Error("Job policy or authorization changed, or original evidence is missing. Start a new verification under the current policy.");
+  }
   const registration = producers.get(current.kind);
   if (!registration) throw new Error(`No structured producer is registered for job kind ${current.kind}.`);
   await store.readPayload(id);
@@ -147,6 +158,8 @@ function runtimeForJob(config: CodexProConfig, record: JobRecord): CodexProConfi
   const startedAt = new Date().toISOString();
   return store.update(id, (record) => {
     if (!["queued", "interrupted", "paused"].includes(record.state)) throw new Error(`Job launch raced with state ${record.state}.`);
+    if (record.policyFingerprint && record.policyFingerprint !== fingerprint) throw new Error("Job policy changed during launch.");
+    record.policyFingerprint = fingerprint;
     record.state = "running";
     record.error = undefined;
     record.worker = { pid: child.pid!, startedAt, nonceHash, startKey };
@@ -249,25 +262,28 @@ export async function cancelJob(store: JobStore, id: string, deps: JobRunnerDeps
   store: JobStore,
   workspace: Pick<Workspace, "id" | "root">,
   id: string,
-  deps: JobRunnerDeps = {}
+  deps: JobRunnerDeps = {},
+  policyDocumentSha?: string
 ): Promise<JobRecord> {
+  assertStructuredJobBackend(config);
   let record = await store.requireForWorkspace(id, workspace);
   record = await reconcileJob(store, id, deps);
   if (!["interrupted", "paused"].includes(record.state)) throw new Error(`Job cannot resume from state ${record.state}.`);
+  const fingerprint = taskPolicyFingerprint(config, policyDocumentSha);
+  if (!record.policyFingerprint || record.policyFingerprint !== fingerprint) throw new Error("Job policy or authorization changed, or original evidence is missing. Start a new verification under the current policy.");
   const registration = producers.get(record.kind);
   if (!registration) throw new Error(`No structured producer is registered for job kind ${record.kind}.`);
   if (!registration.resumable) throw new Error(`Job kind ${record.kind} does not support resume.`);
   await store.readPayload(id);
-  await store.clearOwner(id);
-  await store.clearCancel(id);
   await store.update(id, (current) => {
+    if (!["interrupted", "paused"].includes(current.state) || current.policyFingerprint !== fingerprint) throw new Error("Job resume raced with a state or policy change.");
     current.state = "queued";
     current.worker = undefined;
     current.error = undefined;
     current.progress = { ...current.progress, phase: "resuming", lastProgressAt: new Date().toISOString() };
     return current;
   });
-  return launchStructuredJob(config, store, workspace, id, deps);
+  return launchStructuredJob(config, store, workspace, id, deps, policyDocumentSha);
 }
 
 export function boundedJobRunnerError(error: unknown): string {

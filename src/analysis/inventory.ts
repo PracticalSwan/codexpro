@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fsp from "node:fs/promises";
 import fs from "node:fs";
 import path from "node:path";
-import type { CodexProConfig } from "../config.js";
+import { isGeneratedDiscoveryPath, type CodexProConfig } from "../config.js";
 import { listFiles, textScanByteLimit } from "../fsOps.js";
 import type { PathGuard, Workspace } from "../guard.js";
 import { classifyFileRole, classifyLanguage, isEntrypoint, isGeneratedFile } from "./classify.js";
@@ -66,6 +66,7 @@ export async function inventoryWorkspace(config: CodexProConfig, guard: PathGuar
   for (const candidate of candidates) {
     if (files.length >= maxFiles) break;
     processedCandidates += 1;
+    if (isGeneratedDiscoveryPath(candidate)) continue;
     try {
       const resolved = guard.resolve(workspace, "./" + candidate);
       const stat = await fsp.stat(resolved.absPath, { bigint: true });

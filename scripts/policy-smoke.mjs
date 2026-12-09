@@ -95,6 +95,10 @@ assert(effective.blockedGlobs.includes('private/**'), 'policy blocked glob was n
 assert(JSON.stringify(effective.allowedRoots) === JSON.stringify(config.allowedRoots), 'policy broadened allowed roots');
 assert(effective.authToken === config.authToken, 'policy changed HTTP authority');
 
+// A tighter observed-output ceiling must never be silently raised to fit retained output.
+await assertRejects(() => Promise.resolve(applyWorkspacePolicy(config, { version: 1, limits: { maxOutputBytes: 4000, maxBashObservedOutputBytes: 4000 } })), /observed.output|ceiling|limit/i, 'incompatible output ceilings');
+const boundedOutput = applyWorkspacePolicy(config, { version: 2, limits: { maxOutputBytes: 3999, maxBashObservedOutputBytes: 4000 } });
+assert(boundedOutput.maxOutputBytes === 3999 && boundedOutput.maxBashObservedOutputBytes === 4000, 'valid tighter output ceilings changed');
 const restrictive = { ...config, bashMode: 'off', writeMode: 'off', toolMode: 'minimal', codexSessions: 'off', analysisEnabled: false, goalsEnabled: false, maxReadBytes: 4096 };
 const attemptedBroadening = applyWorkspacePolicy(restrictive, {
   version: 1,
@@ -141,6 +145,8 @@ assert(names.includes('bash'), 'safe bash should remain visible');
 assert(!names.includes('read_codex_session'), 'metadata policy should hide transcript reads');
 const exposed = await client.request('tools/call', { name: 'effective_policy', arguments: {} });
 assert(exposed.structuredContent.policy_present === true, 'effective_policy did not report loaded policy');
+assert(/^[a-f0-9]{64}$/.test(exposed.structuredContent.policy_sha256 ?? ''), 'effective_policy omitted policy document identity');
+assert(exposed.structuredContent.policy_applicability?.access_rules === 'enforced' && exposed.structuredContent.policy_applicability?.resource_limits === 'enforced', 'effective_policy omitted distinct applicability');
 assert(exposed.structuredContent.effective.writeMode === 'handoff' && exposed.structuredContent.effective.maxReadBytes === 8000, 'effective_policy exposed wrong effective values');
 assert(!JSON.stringify(exposed).includes(root), 'effective_policy leaked an absolute workspace path');
 const secondary = await client.request('tools/call', { name: 'open_workspace', arguments: { root: secondaryRoot, include_tree: false } });

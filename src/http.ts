@@ -30,8 +30,11 @@ import { ActivityRegistry } from "./activity/registry.js";
 import { JobStore } from "./jobs/store.js";
 import { diagnosticsSnapshot } from "./diagnosticsOps.js";
 import { redactConfigPaths } from "./pathLabels.js";
-import { WorkspaceRegistry } from "./guard.js";
-import { explainCapabilities } from "./capabilityExplain.js";
+import { WorkspaceManager, WorkspaceRegistry } from "./guard.js";
+import { WorkspacePolicyRegistry, toolRulesForPolicy } from "./policyOps.js";
+import { evaluatePolicyRules } from "./policyRules.js";
+import { resolveAnalysisProviders } from "./analysis/providers.js";
+import { explainCapabilities, type CapabilityExplanationInput } from "./capabilityExplain.js";
 
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
@@ -542,11 +545,11 @@ function buildProfilePayload(config: CodexProConfig, existing: WorkspaceProfile,
   };
 }
 
-function profileResponse(config: CodexProConfig): Record<string, unknown> {
+function profileResponse(config: CodexProConfig, providerStatuses?: CapabilityExplanationInput["providerStatuses"], currentConfig = config): Record<string, unknown> {
   const profile = readWorkspaceProfile(config.defaultRoot);
   const runtime = readRuntimeConnection(config.defaultRoot);
   const effective = profileValues(config, profile);
-  const currentCapabilities = explainCapabilities({ config, registeredTools: toolNamesForMode(config), takesEffect: "current" });
+  const currentCapabilities = explainCapabilities({ config: currentConfig, registeredTools: toolNamesForMode(currentConfig), providerStatuses, takesEffect: "current" });
   return redactStructured({
     ok: true,
     profile_path: profile.profilePath ?? profilePathForRoot(config.defaultRoot),
@@ -554,12 +557,15 @@ function profileResponse(config: CodexProConfig): Record<string, unknown> {
     profile: sanitizeWorkspaceProfile(profile),
     effective,
     current_runtime: {
-      toolMode: config.toolMode,
-      localServiceProbeEnabled: config.localServiceProbeEnabled,
-      writeMode: config.writeMode,
-      bashMode: config.bashMode,
+      accessProfile: currentConfig.accessProfile ?? (currentConfig.bashMode === "full" ? "legacy-full" : "safe"),
+      toolMode: currentConfig.toolMode,
+      localServiceProbeEnabled: currentConfig.localServiceProbeEnabled,
+      writeMode: currentConfig.writeMode,
+      bashMode: currentConfig.bashMode,
     },
     saved_next_launch: {
+      accessProfile: effective.bash === "full" ? "legacy-full" : "safe",
+      accessProfileSelection: "explicit local launch only",
       toolMode: effective.toolMode,
       writeMode: effective.write,
       bashMode: effective.bash,
@@ -624,13 +630,13 @@ For trusted local-only testing, set CODEXPRO_ALLOW_NO_HTTP_TOKEN=1.
 Most users should run: codexpro start`);
 }
 
-function onboardingPage(config: CodexProConfig, nonce: string): string {
+function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?: CapabilityExplanationInput["providerStatuses"], currentConfig = config): string {
   const localMcp = `http://${config.host}:${config.port}/mcp`;
   const localMcpDisplay = config.authToken ? `${localMcp}?codexpro_token=<redacted>` : localMcp;
   const allowedRoots = config.allowedRoots.map((root) => `<li>${escapeHtml(root)}</li>`).join("");
   const authLabel = config.authToken ? "Token protected" : "Disabled";
-  const registeredTools = toolNamesForMode(config);
-  const capabilities = explainCapabilities({ config, registeredTools, takesEffect: "current" });
+  const registeredTools = toolNamesForMode(currentConfig);
+  const capabilities = explainCapabilities({ config: currentConfig, registeredTools, providerStatuses, takesEffect: "current" });
   const runtime = readRuntimeConnection(config.defaultRoot);
   const ownsConnection = runtime.runtimePid === process.pid;
   const transportLabel = ownsConnection ? optionLabel(String(runtime.tunnel || "none")) : "Local MCP";
@@ -1615,6 +1621,7 @@ function onboardingPage(config: CodexProConfig, nonce: string): string {
         <div class="row"><span class="label">Workspace</span><span class="mono">${escapeHtml(config.defaultRoot)}</span></div>
         <div class="row"><span class="label">Transport</span><span>${escapeHtml(transportLabel)} <span class="pill ${transportStatus === "Ready" ? "" : "neutral"}">${escapeHtml(transportStatus)}</span></span><span class="mono">${escapeHtml(config.host)}:${escapeHtml(config.port)}</span></div>
         <div class="row"><span class="label">Authentication</span><span class="pill ${config.authToken ? "" : "warn"}">${escapeHtml(authLabel)}</span></div>
+        <div class="row"><span class="label">Access profile</span><strong>${escapeHtml(config.accessProfile ?? (config.bashMode === "full" ? "legacy-full" : "safe"))}</strong><span>Launch-time selection only; Settings cannot change it.</span></div>
         <div class="row"><span class="label">Tool mode</span><strong>${escapeHtml(optionLabel(config.toolMode))}</strong></div>
         <div class="row"><span class="label">Write mode</span><strong>${escapeHtml(optionLabel(config.writeMode))}</strong></div>
         <div class="row"><span class="label">Bash mode</span><strong>${escapeHtml(optionLabel(config.bashMode))}</strong></div>
@@ -1978,6 +1985,7 @@ async function main(): Promise<void> {
   const app = express();
   const telemetry = new TelemetryRegistry({ maxEvents: 128 });
   let latestRegisteredTools: string[] = [];
+  let policyRegistry = new WorkspacePolicyRegistry(config);
   const logRequests = process.env.CODEXPRO_LOG_REQUESTS === "1";
   const authFailureWindow = new HttpRateWindow(10);
   // Browser Origins must be explicitly trusted, not derived from request Host or
@@ -2266,10 +2274,42 @@ async function main(): Promise<void> {
   const pruneTimer = setInterval(pruneTransports, Math.min(config.httpSessionTtlMs, 60_000));
   pruneTimer.unref();
 
-  function serveOnboarding(_req: Request, res: Response): void {
+  // Settings report the configured default workspace, not another MCP session's selection.
+  // Use the same provider and policy checks as the status tool; never initialize or sync here.
+  let providerProbe: { registry: WorkspacePolicyRegistry; promise: Promise<CapabilityExplanationInput["providerStatuses"]> } | undefined;
+  async function defaultWorkspaceStatus(res: Response) {
+    const registry = policyRegistry;
+    const registeredTools = latestRegisteredTools;
+    let currentConfig: CodexProConfig;
+    try { currentConfig = registry.effectiveConfig(config.defaultRoot); }
+    catch {
+      jsonError(res, 503, "workspace_policy_unavailable", "Applicable workspace policy is invalid or unavailable. Correct the local policy and reconnect.");
+      return undefined;
+    }
+    const providerStatuses = await defaultProviderStatuses(registry);
+    return { currentConfig, providerStatuses, registeredTools };
+  }
+  async function defaultProviderStatuses(registry: WorkspacePolicyRegistry): Promise<CapabilityExplanationInput["providerStatuses"]> {
+    if (!config.analysisEnabled || (!config.codeGraphEnabled && !config.lspEnabled)) return [];
+    if (providerProbe?.registry === registry) return providerProbe.promise;
+    const promise = (async () => {
+      try {
+        const workspace = new WorkspaceManager(config).defaultWorkspace();
+        const policy = registry.ensure(workspace.root);
+        if (!policy.effective.analysisEnabled || !toolNamesForMode(policy.effective).includes("code_intelligence_status") || evaluatePolicyRules(toolRulesForPolicy(policy.policy), "code_intelligence_status", ["*"]).effect === "deny") return [];
+        return await resolveAnalysisProviders(policy.effective, workspace);
+      } catch { return []; }
+    })();
+    providerProbe = { registry, promise };
+    try { return await promise; } finally { if (providerProbe?.promise === promise) providerProbe = undefined; }
+  }
+
+  async function serveOnboarding(_req: Request, res: Response): Promise<void> {
     const nonce = randomUUID();
     res.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'`);
-    res.type("html").send(onboardingPage(config, nonce));
+    const status = await defaultWorkspaceStatus(res);
+    if (!status) return;
+    res.type("html").send(onboardingPage(config, nonce, status.providerStatuses, status.currentConfig));
   }
   app.get("/", serveOnboarding);
   app.get("/setup", serveOnboarding);
@@ -2283,6 +2323,7 @@ async function main(): Promise<void> {
       build: buildIdentity(),
       defaultRoot: config.defaultRoot,
       allowedRoots: config.allowedRoots,
+      accessProfile: config.accessProfile ?? (config.bashMode === "full" ? "legacy-full" : "safe"),
       bashMode: config.bashMode,
       bashTranscript: config.bashTranscript,
       bashSessionId: config.bashSessionId ?? null,
@@ -2301,21 +2342,28 @@ async function main(): Promise<void> {
     const jobs = await new JobStore({ baseDir: config.jobDir, maxJobs: config.maxOperationReceipts, maxOutputBytes: config.maxOperationBytes, maxReadBytes: config.maxProcessReadBytes }).list();
     const activeStructuredJobs = jobs.filter((job) => ["queued", "running", "paused"].includes(job.state)).length;
     const currentRuntime = readRuntimeConnection(config.defaultRoot);
+    const status = await defaultWorkspaceStatus(res);
+    if (!status) return;
     const snapshot = diagnosticsSnapshot(
-      config, telemetry.snapshot(), latestRegisteredTools, toolNamesForMode(config), transports.size,
+      status.currentConfig, telemetry.snapshot(), status.registeredTools, toolNamesForMode(status.currentConfig), transports.size,
       {
         runtimeGenerationId: typeof currentRuntime.runtimeGenerationId === "string" ? currentRuntime.runtimeGenerationId : undefined,
-        runtimeTransportState: String(currentRuntime.transportState ?? "unknown")
+        runtimeTransportState: String(currentRuntime.transportState ?? "unknown"),
+        activeStructuredJobs,
+        registrationObserved: status.registeredTools.length > 0,
+        providerStatuses: status.providerStatuses
       }
     );
     res.json(redactConfigPaths(config, snapshot, { labelUnknownPaths: true }));
   });
 
-  app.get("/admin/profile", (_req, res) => {
-    res.json(profileResponse(config));
+  app.get("/admin/profile", async (_req, res) => {
+    const status = await defaultWorkspaceStatus(res);
+    if (!status) return;
+    res.json(profileResponse(config, status.providerStatuses, status.currentConfig));
   });
 
-  app.post("/admin/profile", sameOriginAdminRequest, adminRateLimit, adminBodyLimit, express.json({ limit: "32kb" }), (req, res) => {
+  app.post("/admin/profile", sameOriginAdminRequest, adminRateLimit, adminBodyLimit, express.json({ limit: "32kb" }), async (req, res) => {
     if (!req.is("application/json")) {
       jsonError(res, 415, "unsupported_media_type", "Profile settings require application/json.");
       return;
@@ -2326,11 +2374,13 @@ async function main(): Promise<void> {
       return;
     }
     try {
+      const status = await defaultWorkspaceStatus(res);
+      if (!status) return;
       const existing = readWorkspaceProfile(config.defaultRoot);
       const payload = buildProfilePayload(config, existing, parsed.data);
       const profilePath = saveWorkspaceProfile(config.defaultRoot, payload);
       res.json({
-        ...profileResponse(config),
+        ...profileResponse(config, status.providerStatuses, status.currentConfig),
         saved: true,
         profile_path: profilePath,
         message: "Saved. Restart CodexPro for these profile settings to apply."
@@ -2371,6 +2421,8 @@ async function main(): Promise<void> {
             initialized = true;
             if (reserved) { pendingInitializations--; reserved = false; }
             transports.set(newSessionId, newRecord!);
+            policyRegistry = sessionPolicyRegistry;
+            latestRegisteredTools = registeredToolNames(server);
           }
         } as any);
 
@@ -2381,14 +2433,15 @@ async function main(): Promise<void> {
           if (closedSessionId) transports.delete(closedSessionId);
         };
 
+        const sessionPolicyRegistry = new WorkspacePolicyRegistry(config);
         const server = createCodexProServer(config, {
           workspaceRegistry,
+          policyRegistry: sessionPolicyRegistry,
           telemetryRegistry: telemetry,
           activityRegistry,
           activeSessionCount: () => transports.size,
           runtimeState,
         });
-        latestRegisteredTools = registeredToolNames(server);
         await server.connect(transport);
       } else {
         sendSessionError(res, sessionId);

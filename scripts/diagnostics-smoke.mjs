@@ -45,6 +45,15 @@ const surface = toolSurfaceDiagnostics(config, ['read', 'write', 'unexpected_too
 assert(surface.missing_tools.includes('bash'), 'tool diagnostics did not identify missing expected tool');
 assert(surface.unexpected_tools.includes('unexpected_tool'), 'tool diagnostics did not identify unexpected registered tool');
 assert(surface.configured.tool_mode === 'full' && surface.configured.write_mode === 'workspace', 'tool diagnostics omitted configured modes');
+const providerConfig = { ...config, analysisEnabled: true, codeGraphEnabled: true };
+const providerTools = ['code_intelligence_status'];
+const graphReady = [{ id: 'codegraph', available: true, detail: 'CodeGraph index is available and current.' }];
+const graphUnavailable = [{ id: 'codegraph', available: false, detail: 'CodeGraph index is stale.' }];
+assert(toolSurfaceDiagnostics(providerConfig, providerTools, providerTools, undefined, graphReady).capability_explanations.find(item => item.id === 'codegraph')?.state === 'available', 'diagnostics omitted observed provider readiness');
+assert(toolSurfaceDiagnostics(providerConfig, providerTools, providerTools, undefined, graphUnavailable).capability_explanations.find(item => item.id === 'codegraph')?.state === 'unavailable', 'diagnostics hid provider failure');
+assert(toolSurfaceDiagnostics(providerConfig, providerTools, providerTools).capability_explanations.find(item => item.id === 'codegraph')?.state === 'degraded', 'unobserved readiness must not be reported as available');
+const graphSnapshot = diagnosticsSnapshot(providerConfig, telemetry.snapshot(), providerTools, providerTools, 0, { providerStatuses: graphReady });
+assert(graphSnapshot.tool_surface.capability_explanations.find(item => item.id === 'codegraph')?.state === 'available', 'HTTP diagnostics dropped provider readiness');
 const surfaceText = JSON.stringify(surface);
 assert(!surfaceText.includes(root), 'tool diagnostics leaked absolute workspace path');
 

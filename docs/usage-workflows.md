@@ -163,7 +163,7 @@ Call `run_checks` with no `check_ids` to discover existing checks. Review the re
 {"changed_paths":["src/service.ts","tests/service.test.ts"],"run":false}
 ```
 
-Then use `start_verification` with the same reviewed changed paths if the checks will outlive the request. Do not supply arbitrary shell commands to these check tools. Retain the returned `job_id`, inspect `job_status`, and read bounded pages with `read_job_output`. Use the producer's supported `resume_job` only after an interrupted/paused job is reconciled. `cancel_job` checks worker ownership before signalling. Avoid duplicate work when a client disconnects or a job is still running.
+Then use `start_verification` with the same reviewed changed paths if the checks will outlive the request. Do not supply arbitrary shell commands to these check tools. Retain the returned `job_id`, inspect `job_status`, and read bounded pages with `read_job_output`. Use the producer's supported `resume_job` only after an interrupted/paused job is reconciled. `cancel_job` checks worker ownership before signalling. Avoid duplicate work when a client disconnects or a job is still running. In the v0.37.0 development candidate, resume requires matching effective configuration and policy evidence; if either has changed or the old evidence is absent, retain prior results and start a new reviewed verification run.
 
 Verification status is passed, failed, not_run or incomplete; a completed request that selected no checks is not a successful verification. A passing build is evidence of that build, not necessarily a test run. Inspect source_evidence and job_status freshness independently of the execution result. Untracked files and assume-unchanged or skip-worktree entries can make Git provenance unknown. Resumed results are conservative when their earlier source state cannot be established.
 
@@ -242,7 +242,7 @@ Confirm the service and endpoint first; the tool does not infer ownership or gua
 
 ## Optional Docker execution
 
-Set `CODEXPRO_EXECUTION_BACKEND=docker` and `CODEXPRO_DOCKER_IMAGE` to an existing local image before launch. See `config.example.env` for resource limits. Default Docker ceilings are 512 MB memory, 1 CPU and 256 PIDs (configurable by the operator). Use only supported workspace-process operations on a verified Docker host. CodexPro does not pull images automatically or broaden the mount; Goals remain host-only.
+Set `CODEXPRO_EXECUTION_BACKEND=docker` and `CODEXPRO_DOCKER_IMAGE` to an existing local image before launch. See `config.example.env` for resource limits. Default Docker ceilings are 512 MB memory, 1 CPU and 256 PIDs (configurable by the operator). Use only supported workspace-process operations on a verified Docker host. CodexPro does not pull images automatically or broaden the mount; Goals remain host-only. In the development candidate, detached Goal and verification-job start/resume tools are unavailable with Docker; use supported synchronous checks or a deliberately selected host profile instead. Inspect or cancel existing records under their normal capability rules.
 
 Check the selected backend and availability first, confirm the image contains the toolchain your project actually needs, and verify output and changes against the mounted workspace. The Docker backend does not automatically reproduce the host environment or grant external network access. An unavailable backend fails closed; do not silently switch to host execution.
 

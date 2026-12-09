@@ -250,6 +250,8 @@ const runtimeCloudflareSecret = 'eyJhbGciOiJIUzI1NiJ9.eyJ0dW5uZWwiOiJodHRwLXNtb2
 const staleCloudflareToken = 'eyJhbGciOiJIUzI1NiJ9.eyJ0dW5uZWwiOiJzdGFsZS1odHRwLXNtb2tlIn0.signature1234567890';
 const runtimeId = profileIdForRoot(root);
 const realAlternateRoot = await fs.realpath(alternateRoot);
+const fakeGraph = path.join(profileHome, 'fake-codegraph.mjs');
+await fs.writeFile(fakeGraph, `console.log(JSON.stringify({initialized:true,version:'1.6.7',projectPath:process.argv[3],pendingChanges:{added:0,modified:0,removed:0},index:{state:'complete',reindexRecommended:false}}));`);
 await fs.mkdir(path.join(profileHome, 'runtime'), { recursive: true });
 await fs.writeFile(path.join(profileHome, 'runtime', `${runtimeId}.json`), JSON.stringify({
   version: 1,
@@ -274,6 +276,11 @@ const child = spawn('node', ['dist/http.js'], {
     CODEXPRO_TOOL_MODE: 'full',
     CODEXPRO_TOOL_CARDS: '0',
     CODEXPRO_WIDGET_DOMAIN: 'https://widgets.codexpro.test',
+    CODEXPRO_ANALYSIS: '1',
+    CODEXPRO_CODEGRAPH: '1',
+    CODEXPRO_CODEGRAPH_EXECUTABLE: process.execPath,
+    CODEXPRO_CODEGRAPH_ARGS: JSON.stringify([fakeGraph]),
+    CODEXPRO_LSP: '0',
     CODEXPRO_HOME: profileHome,
     CODEXPRO_OPERATION_DIR: path.join(profileHome, 'operations')
   },
@@ -352,6 +359,7 @@ try {
 
   const initialDiagnostics = await fetch(`${baseUrl}/admin/diagnostics?codexpro_token=${encodeURIComponent(token)}`);
   const initialDiagnosticsJson = await initialDiagnostics.json();
+  if (initialDiagnosticsJson.tool_surface?.registration_observed !== false || initialDiagnosticsJson.tool_surface?.capability_explanations?.find(c=>c.id==='codegraph')?.state !== 'available') throw new Error('initial diagnostics must distinguish verified CodeGraph readiness from unobserved MCP registration');
   if (initialDiagnostics.status !== 200 || initialDiagnosticsJson.connection?.state !== 'no_requests') {
     throw new Error(`expected initial diagnostics with no MCP requests, got ${initialDiagnostics.status} ${JSON.stringify(initialDiagnosticsJson)}`);
   }
@@ -477,6 +485,7 @@ try {
 
   const profileBefore = await fetch(`${baseUrl}/admin/profile?codexpro_token=${encodeURIComponent(token)}`);
   const profileBeforeJson = await profileBefore.json();
+  if (profileBeforeJson.capability_explanations?.find(c => c.id === 'codegraph')?.state !== 'available') throw new Error('profile did not report observed CodeGraph readiness');
   if (profileBefore.status !== 200 || profileBeforeJson.exists !== false) {
     throw new Error(`expected empty admin profile response, got ${profileBefore.status} ${JSON.stringify(profileBeforeJson)}`);
   }
@@ -524,6 +533,15 @@ try {
     headers: { Authorization: `Bearer ${token}` }
   });
   if ((await profileAfterNonJson.json()).exists !== false) throw new Error('non-JSON request created a profile');
+  for (const accessProfile of ['full', 'unrestricted']) {
+    const denied = await fetch(`${baseUrl}/admin/profile`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json', origin: baseUrl },
+      body: JSON.stringify({ accessProfile })
+    });
+    if (denied.status !== 400) throw new Error(`remote profile elevation was accepted: ${accessProfile}`);
+  }
+  const afterElevation = await fetch(`${baseUrl}/admin/profile`, { headers: { Authorization: `Bearer ${token}` } });
+  if ((await afterElevation.json()).exists !== false) throw new Error('rejected profile selection created saved settings');
 
   const sameOriginProbe = await fetch(`${baseUrl}/admin/profile?codexpro_token=${encodeURIComponent(token)}`, {
     method: 'POST',
@@ -596,6 +614,7 @@ try {
     })
   });
   const profileSaveJson = await profileSave.json();
+  if (profileSaveJson.capability_explanations?.find(c=>c.id==='codegraph')?.state !== 'available') throw new Error('saving next-launch settings must retain current CodeGraph readiness');
   if (profileSave.status !== 200 || profileSaveJson.saved !== true) {
     throw new Error(`expected admin profile save to pass, got ${profileSave.status} ${JSON.stringify(profileSaveJson)}`);
   }
@@ -715,6 +734,7 @@ try {
       throw new Error(`connection_diagnostics did not observe live MCP traffic: ${JSON.stringify(connection.structuredContent)}`);
     }
     const surface = await callTool(diagnosticClient, 'tool_surface_diagnostics');
+    if (surface.structuredContent.capability_explanations?.find(c => c.id === 'codegraph')?.state !== 'available') throw new Error('MCP diagnostics did not report observed CodeGraph readiness');
     if ('deadline' in connection.structuredContent || 'deadline' in surface.structuredContent) throw new Error('obsolete deadline exposed by diagnostics');
     if (surface.structuredContent.matches_expected !== true) {
       throw new Error(`tool_surface_diagnostics mismatch: ${JSON.stringify(surface.structuredContent)}`);
@@ -726,6 +746,7 @@ try {
   });
   const liveDiagnostics = await fetch(`${baseUrl}/admin/diagnostics?codexpro_token=${encodeURIComponent(token)}`);
   const liveDiagnosticsJson = await liveDiagnostics.json();
+  if (liveDiagnosticsJson.tool_surface?.capability_explanations?.find(c => c.id === 'codegraph')?.state !== 'available') throw new Error('HTTP diagnostics did not report observed CodeGraph readiness');
   if (liveDiagnostics.status !== 200 || liveDiagnosticsJson.connection?.request_arrivals < 1 || liveDiagnosticsJson.tool_surface?.registered_tools?.length < 1) {
     throw new Error(`admin diagnostics did not reflect live MCP activity: ${liveDiagnostics.status} ${JSON.stringify(liveDiagnosticsJson)}`);
   }
@@ -1102,6 +1123,8 @@ const cliChild = spawn(process.execPath, [
   '--no-auth',
   '--port',
   String(cliPort),
+  '--access-profile',
+  'full',
   '--codex-sessions',
   'metadata',
   '--codex-dir',
@@ -1121,7 +1144,8 @@ const cliChild = spawn(process.execPath, [
   stdio: ['ignore', 'pipe', 'pipe']
 });
 try {
-  await waitForHealthJson(`http://127.0.0.1:${cliPort}/healthz`);
+  const cliHealth = await waitForHealthJson(`http://127.0.0.1:${cliPort}/healthz`);
+  if (cliHealth.accessProfile !== 'full') throw new Error('explicit local Full launch not reported by healthz');
   // Tokenless mode must not trust a browser-supplied rebinding Host.
   const { request } = await import('node:http');
   for (const route of ['/healthz', '/mcp', '/admin/profile']) {
@@ -1138,6 +1162,7 @@ try {
   await withClient(`http://127.0.0.1:${cliPort}/mcp`, async (client) => {
     const config = await callTool(client, 'server_config');
     if (config.structuredContent.toolCards !== true) throw new Error('HTTP card-enabled fixture did not enable cards');
+    if (config.structuredContent.accessProfile !== 'full') throw new Error('explicit local Full launch not forwarded to MCP server');
     const tools = (await client.listTools()).tools;
     const bash = tools.find(t => t.name === 'bash');
     const workspace = tools.find(t => t.name === 'open_current_workspace');

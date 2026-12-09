@@ -3,7 +3,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { minimatch } from "minimatch";
-import type { CodexProConfig } from "./config.js";
+import { isGeneratedDiscoveryPath, type CodexProConfig } from "./config.js";
 import type { Workspace } from "./guard.js";
 import { CodexProError, displayPath, normalizeRelPath, PathGuard } from "./guard.js";
 import { introducedSecretFindings, redactSensitiveText } from "./redact.js";
@@ -255,7 +255,7 @@ export async function repoTree(config: CodexProConfig, guard: PathGuard, workspa
     let dirents = await fsp.readdir(absDir, { withFileTypes: true });
     dirents = dirents
       .filter((entry) => options.includeHidden || !isHiddenName(entry.name))
-      .filter((entry) => !guard.isBlockedRelativePath(normalizeRelPath(path.join(relDir, entry.name)), workspace))
+      .filter((entry) => { const rel = normalizeRelPath(path.join(relDir, entry.name)); return !guard.isBlockedRelativePath(rel, workspace) && !isGeneratedDiscoveryPath(rel, target.relPath); })
       .sort((a, b) => {
         if (a.isDirectory() && !b.isDirectory()) return -1;
         if (!a.isDirectory() && b.isDirectory()) return 1;
@@ -299,7 +299,7 @@ export async function listFiles(
 
   async function addFile(absFile: string): Promise<void> {
     const rel = displayPath(absFile, workspace.root);
-    if (guard.isBlockedRelativePath(rel, workspace)) return;
+    if (guard.isBlockedRelativePath(rel, workspace) || isGeneratedDiscoveryPath(rel, target.relPath)) return;
     if (!options.includeHidden && rel.split("/").some(isHiddenName)) return;
     if (options.glob && !minimatch(rel, options.glob, { dot: true })) return;
     files.push(rel);
@@ -319,7 +319,7 @@ export async function listFiles(
       if (files.length >= options.maxFiles) return;
       const abs = path.join(absDir, entry.name);
       const rel = displayPath(abs, workspace.root);
-      if (guard.isBlockedRelativePath(rel, workspace)) continue;
+      if (guard.isBlockedRelativePath(rel, workspace) || isGeneratedDiscoveryPath(rel, target.relPath)) continue;
       if (!options.includeHidden && rel.split("/").some(isHiddenName)) continue;
       if (entry.isDirectory()) await walk(abs);
       else if (entry.isFile()) await addFile(abs);

@@ -160,8 +160,9 @@ function effectiveBashTranscript(mode: BashTranscriptMode, result: Awaited<Retur
 }
 
 function bashTextResult(mode: "compact" | "full", result: Awaited<ReturnType<typeof runBash>>): string {
+  const advisoryText = result.safetyAdvisories?.length ? `\nSafety advisories (not an authorization grant): ${result.safetyAdvisories.map(finding => finding.category).join(", ")}. See structured findings.` : "";
   if (mode === "full") {
-    return `# Bash\n\n\`\`\`bash\n$ ${result.command}\n\`\`\`\n\nCWD: ${result.cwd}\nExit: ${result.exitCode}${result.signal ? ` (${result.signal})` : ""}\nDuration: ${result.durationMs} ms\nTermination: ${result.terminationReason}${result.truncated ? " (output truncated)" : ""}\n\n## stdout\n\n\`\`\`text\n${result.stdout || ""}\n\`\`\`\n\n## stderr\n\n\`\`\`text\n${result.stderr || ""}\n\`\`\``;
+    return `# Bash\n\n\`\`\`bash\n$ ${result.command}\n\`\`\`\n\nCWD: ${result.cwd}\nExit: ${result.exitCode}${result.signal ? ` (${result.signal})` : ""}\nDuration: ${result.durationMs} ms\nTermination: ${result.terminationReason}${result.truncated ? " (output truncated)" : ""}${advisoryText}\n\n## stdout\n\n\`\`\`text\n${result.stdout || ""}\n\`\`\`\n\n## stderr\n\n\`\`\`text\n${result.stderr || ""}\n\`\`\``;
   }
 
   const stdoutLines = countTextLines(result.stdout);
@@ -175,6 +176,7 @@ function bashTextResult(mode: "compact" | "full", result: Awaited<ReturnType<typ
     `Exit: ${result.exitCode}${result.signal ? ` (${result.signal})` : ""}`,
     `Duration: ${result.durationMs} ms`,
     `Termination: ${result.terminationReason}${result.truncated ? " (output truncated)" : ""}`,
+    ...(advisoryText ? [advisoryText.trim()] : []),
     `Output: stdout ${stdoutLines} line${stdoutLines === 1 ? "" : "s"}, stderr ${stderrLines} line${stderrLines === 1 ? "" : "s"}.`,
     "",
     "Raw stdout/stderr are available in the structured tool result. Inspect this result rather than rerunning. For future commands, set transcript: full to include detailed output in chat."
@@ -684,6 +686,8 @@ const BASH_DEPENDENT_TOOL_NAMES = new Set<string>([
   "resume_job"
 ]);
 
+const HOST_ONLY_EXECUTION_TOOLS = new Set<string>(["start_checks", "start_verification", "resume_job", "start_goal", "resume_goal"]);
+
 const GOAL_TOOL_NAMES = new Set<string>([
   "goal_status", "list_goals", "propose_goal", "approve_goal", "start_goal",
   "pause_goal", "resume_goal", "cancel_goal", "review_goal", "project_goal"
@@ -708,6 +712,9 @@ export function toolNamesForMode(config: CodexProConfig): string[] {
       const toolIndex = names.indexOf(bashTool);
       if (toolIndex !== -1) names.splice(toolIndex, 1);
     }
+  }
+  if (config.executionBackend !== "host") {
+    for (const name of HOST_ONLY_EXECUTION_TOOLS) { const index = names.indexOf(name); if (index !== -1) names.splice(index, 1); }
   }
   if (config.writeMode !== "workspace") {
     for (const writeTool of ["write", "edit", "prepare_change_set", "apply_change_set", "revert_operation", "restore_checkpoint", "apply_patch", "import_file", "extract_archive", "git_stage", "git_commit", "git_push"]) {
@@ -771,6 +778,7 @@ function shouldRegisterTool(config: CodexProConfig, name: string): boolean {
   if (name === "simulate_contract") return config.toolMode === "full";
   if (config.connectionTest && CONNECTION_TEST_HIDDEN_TOOLS.has(name)) return false;
   if (BASH_DEPENDENT_TOOL_NAMES.has(name) && config.bashMode === "off") return false;
+  if (HOST_ONLY_EXECUTION_TOOLS.has(name) && config.executionBackend !== "host") return false;
   if (["write", "edit", "prepare_change_set", "apply_change_set", "revert_operation", "restore_checkpoint", "apply_patch", "import_file", "extract_archive", "git_stage", "git_commit", "git_push"].includes(name) && config.writeMode !== "workspace") return false;
   if (name === "git_push" && !config.allowGitPush) return false;
   if (name === "codegraph_sync" && (!config.codeGraphEnabled || config.writeMode !== "workspace")) return false;
@@ -1431,13 +1439,14 @@ export function createCodexProServer(
   globalConfig: CodexProConfig,
   options: {
     workspaceRegistry?: WorkspaceRegistry;
+    policyRegistry?: WorkspacePolicyRegistry;
     telemetryRegistry?: TelemetryRegistry;
     activityRegistry?: ActivityRegistry;
     activeSessionCount?: () => number;
     runtimeState?: CodexProRuntimeState;
   } = {}
 ): McpServer {
-  const policyRegistry = new WorkspacePolicyRegistry(globalConfig);
+  const policyRegistry = options.policyRegistry ?? new WorkspacePolicyRegistry(globalConfig);
   const config = policyRegistry.effectiveConfig(globalConfig.defaultRoot);
   const configForWorkspace = (workspace: Workspace): CodexProConfig => policyRegistry.effectiveConfig(workspace.root);
   const workspaces = new WorkspaceManager(config, options.workspaceRegistry, (workspace) => policyRegistry.ensure(workspace.root));
@@ -1779,7 +1788,7 @@ export function createCodexProServer(
         ? { available: execution.available, executable: execution.available ? "/bin/sh" : null, runtime: "docker" as const, source: "docker" as const, ...(execution.detail ? { error: execution.detail } : {}) }
         : resolveBashRuntime(config);
       const gitRuntime = gitRuntimeInfo(config);
-      const searchBackend = searchBackendInfo();
+      const searchBackend = searchBackendInfo(config);
       const goalPlatform = goalPlatformStatus(config.goalDir);
       const safeConfig = {
         packageName: CODEXPRO_PACKAGE_NAME,
@@ -1791,6 +1800,7 @@ export function createCodexProServer(
         port: config.port,
         widgetDomain: config.widgetDomain,
         authEnabled: Boolean(config.authToken),
+        accessProfile: config.accessProfile ?? (config.bashMode === "full" ? "legacy-full" : "safe"),
         bashMode: config.bashMode,
         bashRuntime,
         fullAccessSafety: { enabled: config.bashMode === "full", directCommands: true, arbitrarySubprocessContainment: false, scratchArtifacts: scratchAvailable(config) },
@@ -1978,7 +1988,7 @@ export function createCodexProServer(
         authorizeCheck(workspace)(check);
       }
     }
-    const record = await resumeJob(workspaceConfig, jobStore, workspace, args.job_id);
+    const record = await resumeJob(workspaceConfig, jobStore, workspace, args.job_id, {}, policyRegistry.ensure(workspace.root).sha256);
     const job = publicJobRecord(record);
     return textResult(`# Resume Job\n\nState: ${record.state}`, { workspace_id: workspace.id, job_id: record.id, job });
   });
@@ -2095,7 +2105,7 @@ export function createCodexProServer(
         sessionId: args.session_id
       }, workspaceConfig, guard);
       return textResult(
-        `# Workspace Process Started\n\nProcess: ${processRecord.id}\nState: ${processRecord.state}\nCWD: ${processRecord.cwd}\nOperation: ${processRecord.operationId}`,
+        `# Workspace Process Started\n\nProcess: ${processRecord.id}\nState: ${processRecord.state}\nCWD: ${processRecord.cwd}\nOperation: ${processRecord.operationId}${processRecord.safetyAdvisories?.length ? `\nSafety advisories (not an authorization grant): ${processRecord.safetyAdvisories.map(finding => finding.category).join(", ")}.` : ""}`,
         { workspace_id: workspace.id, process: processRecord, execution_hint: executionHint }
       );
     }
@@ -2283,7 +2293,7 @@ export function createCodexProServer(
     const workspace = workspaces.getWorkspace(args.workspace_id);
     const workspaceConfig = configForWorkspace(workspace);
     assertBashSession(workspaceConfig, args.session_id);
-    const record = await startChecksJob({ config: workspaceConfig, guard, workspace, store: jobStore, checkIds: args.check_ids, timeoutMs: args.timeout_ms, authorize: authorizeCheck(workspace) });
+    const record = await startChecksJob({ config: workspaceConfig, guard, workspace, store: jobStore, checkIds: args.check_ids, timeoutMs: args.timeout_ms, authorize: authorizeCheck(workspace), policyDocumentSha: policyRegistry.ensure(workspace.root).sha256 });
     const payload = await jobStore.readPayload(record.id);
     const selected = Array.isArray(payload.selectedChecks) ? payload.selectedChecks.map((check: any) => check?.id).filter(Boolean) : [];
     const job = publicJobRecord(record);
@@ -2299,7 +2309,7 @@ export function createCodexProServer(
     const workspace = workspaces.getWorkspace(args.workspace_id);
     const workspaceConfig = configForWorkspace(workspace);
     assertBashSession(workspaceConfig, args.session_id);
-    const record = await startVerificationJob({ config: workspaceConfig, guard, workspace, store: jobStore, changedPaths: args.changed_paths, timeoutMs: args.timeout_ms, authorize: authorizeCheck(workspace) });
+    const record = await startVerificationJob({ config: workspaceConfig, guard, workspace, store: jobStore, changedPaths: args.changed_paths, timeoutMs: args.timeout_ms, authorize: authorizeCheck(workspace), policyDocumentSha: policyRegistry.ensure(workspace.root).sha256 });
     const payload = await jobStore.readPayload(record.id);
     const selected = Array.isArray(payload.selectedChecks) ? payload.selectedChecks.map((check: any) => check?.id).filter(Boolean) : [];
     const job = publicJobRecord(record);
@@ -2338,7 +2348,14 @@ export function createCodexProServer(
     async (args) => {
       const workspace = workspaces.getWorkspace(args.workspace_id);
       const effective = configForWorkspace(workspace);
-      const result = toolSurfaceDiagnostics(effective, registeredToolNames(server), toolNamesForMode(effective), telemetry.snapshot());
+      let providerStatuses: Awaited<ReturnType<typeof resolveAnalysisProviders>> = [];
+      if (effective.analysisEnabled) {
+        // A diagnostic must not probe a provider through a workspace-denied status route.
+        let mayProbe = false;
+        try { assertWorkspaceToolPolicy(workspace, "code_intelligence_status", {}); mayProbe = true; } catch { /* readiness remains unverified */ }
+        if (mayProbe) providerStatuses = await resolveAnalysisProviders(effective, workspace);
+      }
+      const result = toolSurfaceDiagnostics(effective, registeredToolNames(server), toolNamesForMode(effective), telemetry.snapshot(), providerStatuses);
       return textResult(`# Tool Surface Diagnostics\n\n${JSON.stringify(result, null, 2)}`, { ...result });
     }
   );
@@ -2418,7 +2435,7 @@ export function createCodexProServer(
         ? { available: executionStatus.available, executable: executionStatus.available ? "/bin/sh" : null, runtime: "docker" as const, source: "docker" as const, ...(executionStatus.detail ? { error: executionStatus.detail } : {}) }
         : resolveBashRuntime(workspaceConfig);
       const gitRuntime = gitRuntimeInfo();
-      const searchBackend = searchBackendInfo();
+      const searchBackend = searchBackendInfo(workspaceConfig);
       let bashToolchain: ReturnType<typeof probeBashToolchain> | undefined;
 
       const check = (name: string, status: SelfTestStatus, detail: string) => {
@@ -3816,7 +3833,7 @@ export function createCodexProServer(
       assertBashSession(workspaceConfig, args.session_id);
       const store = goalStoreFor(workspace);
       await authorizeGoalTasks(workspace, (await store.require(String(args.goal_id))).tasks);
-      const record = await startGoal(workspaceConfig, store, workspace, String(args.goal_id));
+      const record = await startGoal(workspaceConfig, store, workspace, String(args.goal_id), policyRegistry.ensure(workspace.root).sha256);
       return textResult(`# Goal Started\n\n${record.id} is running in isolated execution. Source projection is not automatic.`, publicGoalRecord(record));
     }
   );
@@ -3833,7 +3850,9 @@ export function createCodexProServer(
           assertBashSession(configForWorkspace(workspace), args.session_id);
           await authorizeGoalTasks(workspace, (await goalStoreFor(workspace).require(String(args.goal_id))).tasks);
         }
-        const record = await action(goalStoreFor(workspace), String(args.goal_id));
+        const record = name === "resume_goal"
+          ? await resumeGoal(goalStoreFor(workspace), String(args.goal_id), configForWorkspace(workspace), workspace, policyRegistry.ensure(workspace.root).sha256)
+          : await (name === "pause_goal" ? pauseGoal : cancelGoal)(goalStoreFor(workspace), String(args.goal_id));
         return textResult(`# ${title}\n\nState: ${record.state}`, publicGoalRecord(record));
       }
     );

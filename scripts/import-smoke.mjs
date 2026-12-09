@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
-import os from 'node:os';
+import assert from 'node:assert/strict';
+import { createScratch, removeScratch } from '../dist/scratchSafety.js';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -68,7 +69,8 @@ class McpStdioClient {
 
 function startFixtureServer(payload, options = {}) {
   return new Promise((resolve) => {
-    const server = http.createServer((req, res) => {
+    const server = http.createServer(async (req, res) => {
+      try { await options.beforeSend?.(); } catch { res.writeHead(500); res.end(); return; }
       if (options.redirectTo) {
         res.statusCode = 302;
         res.setHeader('Location', options.redirectTo);
@@ -97,7 +99,8 @@ function startFixtureServer(payload, options = {}) {
   });
 }
 
-const root = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-import-smoke-'));
+const scratch = await createScratch();
+const root = scratch.root;
 const {
   assertSafeImportUrl,
   detectMimeType,
@@ -187,6 +190,26 @@ try {
       env
     });
     if (!overwritten.overwritten) throw new Error('overwrite path did not report overwritten');
+
+    const full=loadConfig(['--root',root,'--access-profile','full','--bash','off','--write','workspace']);
+    const fullGuard=new PathGuard(full), fullWorkspace=new WorkspaceManager(full).defaultWorkspace();
+    await fs.mkdir(path.join(root,'dist'));
+    const fullReference={download_url:fixture.url,file_id:'file_full_fixture',mime_type:'image/png'};
+    const ordinary=await importAttachmentFile(full,fullGuard,fullWorkspace,{file:fullReference,destination:'dist/ordinary.png',env});
+    assert.equal(ordinary.sha256,pngSha);
+    await assert.rejects(()=>importAttachmentFile(full,fullGuard,fullWorkspace,{file:fullReference,destination:'dist/.env',env}),/blocked|protected/i);
+    const existing=path.join(root,'dist','existing.bin'), created=path.join(root,'dist','created.bin');
+    await fs.writeFile(existing,'original fixture');
+    let raceTarget=existing;
+    const racing=await startFixtureServer(png,{beforeSend:()=>fs.writeFile(raceTarget,'concurrent fixture')});
+    try {
+      const reference={download_url:racing.url,file_id:'file_race'};
+      for(const target of [existing,created]){
+        raceTarget=target;
+        await assert.rejects(()=>importAttachmentFile(full,fullGuard,fullWorkspace,{file:reference,destination:path.relative(root,target),overwrite:true,env}),/changed|identity|target/i);
+        assert.equal(await fs.readFile(target,'utf8'),'concurrent fixture');
+      }
+    } finally {await racing.close();}
 
     const redirected = await importAttachmentFile(config, guard, workspace, {
       file: {
@@ -287,5 +310,5 @@ try {
 
   console.log('✓ import smoke test passed');
 } finally {
-  await fs.rm(root, { recursive: true, force: true });
+  await removeScratch(scratch);
 }

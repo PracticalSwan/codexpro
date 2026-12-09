@@ -52,6 +52,13 @@ try {
   await assert.rejects(()=>cancelGoal(store,proposed.id),/projection.*progress/i);
   await release();
   await assert.rejects(()=>projectGoal({config,guard,store,workspace,operationManager:operations,id:proposed.id,expectedSourceHead:record.sourceHead,expectedSourceFingerprint:record.sourceFingerprint,reviewFingerprint:review.reviewFingerprint,authorize:false}),/authorize/i);
+  for(const state of ["started","failed","completed"]){
+    const replayOnly={execute:async()=>({receipt:{id:"op_fixture",state},reused:true})};
+    await assert.rejects(()=>projectGoal({config,guard,store,workspace,operationManager:replayOnly,id:proposed.id,expectedSourceHead:record.sourceHead,expectedSourceFingerprint:record.sourceFingerprint,reviewFingerprint:review.reviewFingerprint,authorize:true}),/projection.*evidence/i);
+    assert.equal((await store.require(proposed.id)).state,"awaiting_projection");
+    await assert.rejects(()=>fs.readFile(path.join(root,"goal.txt")),/ENOENT/);
+    assert.equal(await fs.readFile(path.join(record.isolation.root,"goal.txt"),"utf8"),"goal\n");
+  }
   const projected=await projectGoal({config,guard,store,workspace,operationManager:operations,id:proposed.id,expectedSourceHead:record.sourceHead,expectedSourceFingerprint:record.sourceFingerprint,reviewFingerprint:review.reviewFingerprint,authorize:true});
   assert.equal(projected.state,"projected");
   assert.equal((await fs.readFile(path.join(root,"goal.txt"),"utf8")).replaceAll("\r\n","\n"),"goal\n");

@@ -21,6 +21,19 @@ for (const command of [
   'powershell.exe -NoProfile -Command "Write-Output hello"'
 ]) assert.doesNotThrow(() => assertBashCommandAllowed(config, command), command);
 
+// Explicit Full reports bounded advisory findings without relaxing any rejection.
+const explicitFull = loadConfig(['--root',process.cwd(),'--access-profile','full','--bash','full','--write','workspace']);
+assert.deepEqual(assertBashCommandAllowed(explicitFull,'git status --short'),[]);
+const allowedComplex = assertBashCommandAllowed(explicitFull,'bash -c "printf fixture" | cat');
+assert.ok(allowedComplex.some(f=>f.category==='shell_wrapper'));
+assert.ok(allowedComplex.some(f=>f.category==='compound_command'));
+assert.ok(allowedComplex.every(f=>f.severity==='advisory' && f.requiresAdditionalAuthorization===false));
+assert.ok(allowedComplex.every(f=>!f.reason.includes('fixture')));
+assert.deepEqual(assertBashCommandAllowed(config,'bash -c "printf fixture" | cat'),[]);
+assert.throws(()=>assertBashCommandAllowed(explicitFull,'bash -c "rm -rf fixture"'),/Full Access safety/i);
+assert.throws(()=>assertBashCommandAllowed({...explicitFull,bashMode:'off'},'printf fixture'),/disabled/i);
+assert.throws(()=>assertBashCommandAllowed({...explicitFull,bashMode:'safe'},'bash -c "printf fixture" | cat'),/safe/i);
+
 // Classifier inputs only: no destructive command is executed.
 const guardCases = [
   [

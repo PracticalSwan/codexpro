@@ -28,6 +28,8 @@ The client is responsible for choosing appropriate tools and asking for authoriz
 
 The settings are independent: a larger tool surface does not automatically grant Bash, writes, Git push or access to additional roots.
 
+**Development candidate (v0.37.0, not yet released):** explicit local `codexpro start --access-profile safe|full` selects an access profile for that launch only. Safe retains restricted access; Full permits native inspection of ordinary generated and dependency files inside exact configured roots, while protected state and workspace policy remain enforced. Full searches use the existing bounded per-file guarded walker; broad discovery still excludes generated directories by default. Specialized dependency inspection checks package evidence against the same path guard. Native Full Git writes require the exact authorized Git root and explicit literal file targets, and commit rechecks every staged path. Content-producing Git reads verify a bounded changed-path inventory before rendering patches; a broad patch containing a protected path is refused, and an explicitly allowed file can still be inspected. Git status/history metadata is not equivalent to native filesystem content access. Historical content inspection uses verified repository scope and commit identity. The legacy `--bash full` setting alone retains legacy file scope. Explicit Full returns informational advisories on accepted commands; it does not override hard denials or confer permission for high-impact actions. The selected profile is not persisted, and Unrestricted is not supported. `settings show` reports next-launch defaults; `status` reports the active profile. The installed release remains authoritative until qualification.
+
 | Mode | Intended use | Boundary |
 | --- | --- | --- |
 | Minimal | Low-overhead editing and inspection | Core tools only; no expectation of advanced orchestration |
@@ -192,7 +194,7 @@ These tools avoid launching full applications for routine evidence collection. F
 
 `save_task_snapshot` stores a strict task goal, inspected files, verification, decisions and remaining work; `load_task_snapshot` restores that evidence. It does not store arbitrary prompts or private reasoning. `workspace_snapshot` and `workspace_events` report bounded workspace state and changes. A snapshot is not a backup.
 
-`code_intelligence_status` distinguishes built-in analysis from configured CodeGraph/LSP providers. `codegraph_sync` is for an existing index; CodexPro does not silently install an absent provider. A stale or missing index does not mean source files are absent. Use direct reads when coverage is incomplete.
+`code_intelligence_status` distinguishes built-in analysis from configured CodeGraph/LSP providers. `codegraph_sync` is for an existing index; CodexPro does not silently install an absent provider. Provider readiness is distinct from permission to synchronize the index; read-only sessions can report a healthy provider. A stale or missing index does not mean source files are absent. Use direct reads when coverage is incomplete.
 
 Codex session tools are local history readers, not controls for a live agent. Metadata mode lists sessions; read mode permits bounded transcript/search access. Confirm the selected session and current repository state separately.
 
@@ -205,7 +207,7 @@ For diagnosis, compare `server_config` (effective runtime settings), `tool_surfa
 - Artifact export, Goals, Git push, unrestricted environment inheritance and local-service probing are separately gated.
 - Bash supports automatic, compact and full transcripts. The per-call override changes presentation, not execution.
 - Selected tools provide rich cards; rendering and retention are controlled by the MCP client.
-- Docker execution is optional and bounded to supported workspace-process operations; Goals remain host-only.
+- Docker execution is optional and bounded to supported workspace-process operations. In the development candidate, detached Goal and verification-job start/resume are host-only and unavailable under Docker selection; existing record inspection and cancellation remain subject to their ordinary gates.
 - Enable only needed capabilities. The launcher supports `--analysis on|off` (on by default) and `--codegraph`, `--lsp`, `--artifact-export`, `--goals`, `--allow-git-push`, `--local-service-probe` and `--inherit-env` with explicit on/off values. The latter options default off unless configured. The tool surface and effective policy still apply.
 - [Testing Labs](docs/testing-labs.md) provide bounded counterfactual test variants and reproducible offline contract fixtures; they do not replace real project tests.
 

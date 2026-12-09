@@ -1,8 +1,9 @@
 import type { GoalRecord, GoalTask } from "./types.js";
 import type { GoalStore } from "./store.js";
+import type { SafetyAdvisory } from "../fullAccessSafety.js";
 import { boundedGoalError } from "./types.js";
 
-export interface GoalTaskExecution { ok: boolean; summary: string; operationId?: string; durationMs?: number; exitCode?: number | null; }
+export interface GoalTaskExecution { ok: boolean; summary: string; operationId?: string; durationMs?: number; exitCode?: number | null; safetyAdvisories?: SafetyAdvisory[]; }
 export type GoalTaskExecutor = (goal: GoalRecord, task: GoalTask) => Promise<GoalTaskExecution>;
 
 export class GoalScheduler {
@@ -36,14 +37,17 @@ export class GoalScheduler {
         const succeeded=new Set(goal.tasks.filter((task)=>task.state==="succeeded").map((task)=>task.id));
         const ready=goal.tasks.filter((task)=>task.state==="pending"&&task.dependsOn.every((dep)=>succeeded.has(dep))).slice(0,Math.min(this.maxWorkers,goal.maxWorkers));
         if(!ready.length) return this.failGoal(goalId,"No dependency-ready tasks remain; the Goal DAG cannot make progress.");
-        await this.store.update(goalId,(record)=>{
-          const readyIds=new Set(ready.map((task)=>task.id));
-          if(record.control!=="run") return record;
+        const readyIds=new Set(ready.map((task)=>task.id));
+        const claimed=await this.store.update(goalId,(record)=>{
+          if(record.control!=="run"||record.state!=="running") return record;
           for(const task of record.tasks) if(readyIds.has(task.id)&&task.state==="pending") task.state="running";
           return record;
         });
-        const executions=await Promise.all(ready.map(async(task)=>{
-          try { return { id:task.id, result:await this.executeTask(await this.store.require(goalId),task) }; }
+        if(claimed.control!=="run"||claimed.state!=="running") continue;
+        const claimedTasks=claimed.tasks.filter(task=>readyIds.has(task.id)&&task.state==="running");
+        if(!claimedTasks.length) continue;
+        const executions=await Promise.all(claimedTasks.map(async(task)=>{
+          try { return { id:task.id, result:await this.executeTask(claimed,task) }; }
           catch(error) { return { id:task.id, error }; }
         }));
         await this.store.update(goalId,(record)=>{
@@ -53,7 +57,7 @@ export class GoalScheduler {
             if("error" in execution){ task.state="failed"; record.error=boundedGoalError(execution.error); continue; }
             const result=execution.result;
             task.operationId=result.operationId;
-            task.verification={ok:result.ok,summary:result.summary.slice(0,480),...(result.durationMs!==undefined?{durationMs:result.durationMs}:{}),...(result.exitCode!==undefined?{exitCode:result.exitCode}:{})};
+            task.verification={ok:result.ok,summary:result.summary.slice(0,480),...(result.durationMs!==undefined?{durationMs:result.durationMs}:{}),...(result.exitCode!==undefined?{exitCode:result.exitCode}:{}),...(result.safetyAdvisories?{safetyAdvisories:result.safetyAdvisories}:{})};
             task.state=result.ok?"succeeded":"failed";
             if(!result.ok) record.error=`Task failed: ${task.id}`;
           }

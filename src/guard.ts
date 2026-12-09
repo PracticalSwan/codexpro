@@ -93,6 +93,22 @@ function closestExistingParent(absPath: string): string {
   return current;
 }
 
+function protectedRuntimePaths(config: CodexProConfig, ownGoalWorktree = false): string[] {
+  // Capture the operator state home at launch; detached workers sanitize the environment.
+  const home = config.stateHome ?? path.resolve(expandHome(process.env.CODEXPRO_HOME || path.join(os.homedir(), ".codexpro")));
+  return [config.codexDir, config.operationDir, config.checkpointDir, config.activityDir,
+    config.projectTrustDir, ...(ownGoalWorktree ? [] : [config.goalDir]), config.jobDir, config.batchDir,
+    ...["profiles", "runtime", "secrets", "hooks", "bin", "user-preferences.json"].map(name => path.join(home, name))].map(dir => path.resolve(dir));
+}
+
+function isProtectedRuntimePath(config: CodexProConfig, target: string, canonical = false, ownGoalWorktree = false): boolean {
+  return protectedRuntimePaths(config, ownGoalWorktree).some(dir => {
+    if (isSubpath(target, dir)) return true;
+    const real = canonical ? maybeRealpath(dir) : undefined;
+    return real !== undefined && isSubpath(target, real);
+  });
+}
+
 export class WorkspaceManager {
   private readonly workspaces = new Map<string, Workspace>();
   private selectedWorkspaceId?: string;
@@ -105,13 +121,38 @@ export class WorkspaceManager {
 
   defaultWorkspace(): Workspace {
     const existing = [...this.workspaces.values()].find((workspace) => workspace.root === this.config.defaultRoot);
-    return existing ?? this.openWorkspace(this.config.defaultRoot, { select: false });
+    if (existing) {
+      this.validateKnownWorkspace(existing);
+      return existing;
+    }
+    return this.openWorkspace(this.config.defaultRoot, { select: false });
   }
 
   selectDefaultWorkspace(): Workspace {
     const workspace = this.defaultWorkspace();
     this.selectedWorkspaceId = workspace.id;
     return workspace;
+  }
+
+  private assertAllowedRoot(realRoot: string): void {
+    const allowed = this.config.allowedRoots.some(allowedRoot => this.config.accessProfile === "full"
+      ? path.relative(allowedRoot, realRoot) === ""
+      : isSubpath(realRoot, allowedRoot));
+    if (!allowed && this.config.accessProfile === "full") throw new CodexProError("Full access requires an explicitly configured workspace root. Read subdirectories through the existing workspace; additional projects must be authorized locally.");
+    if (!allowed) throw new CodexProError(`Workspace root is outside allowed roots: ${realRoot}\nAllowed roots:\n${this.config.allowedRoots.map((r) => `- ${r}`).join("\n")}`);
+    if (this.config.accessProfile === "full" && isProtectedRuntimePath(this.config, realRoot, true)) {
+      throw new CodexProError("Protected runtime state cannot be selected as a Full workspace root.");
+    }
+  }
+
+  private validateKnownWorkspace(workspace: Workspace): void {
+    this.assertAllowedRoot(workspace.root);
+    if (this.config.accessProfile === "full") {
+      const real = maybeRealpath(workspace.root);
+      if (!real || path.relative(real, workspace.root) !== "" || !fs.statSync(real).isDirectory()) {
+        throw new CodexProError("Full workspace root identity is no longer valid. Reopen an authorized workspace.");
+      }
+    }
   }
 
   openWorkspace(rootInput?: string, options: { select?: boolean } = {}): Workspace {
@@ -125,25 +166,21 @@ export class WorkspaceManager {
       throw new CodexProError(`Workspace root is not a directory: ${resolved}`);
     }
     const realRoot = fs.realpathSync.native(resolved);
-    const allowed = this.config.allowedRoots.some((allowedRoot) => isSubpath(realRoot, allowedRoot));
-    if (!allowed) {
-      throw new CodexProError(
-        `Workspace root is outside allowed roots: ${realRoot}\nAllowed roots:\n${this.config.allowedRoots.map((r) => `- ${r}`).join("\n")}`
-      );
-    }
+    this.assertAllowedRoot(realRoot);
 
     const existing = this.registry.findByRoot(realRoot);
     if (existing) {
-      this.workspaces.set(existing.id, existing);
       this.onOpen?.(existing);
+      this.workspaces.set(existing.id, existing);
       if (options.select !== false) this.selectedWorkspaceId = existing.id;
       return existing;
     }
 
     const id = workspaceIdForRoot(realRoot);
-    const workspace = this.registry.register({ id, root: realRoot, openedAt: new Date().toISOString() });
+    const candidate = { id, root: realRoot, openedAt: new Date().toISOString() };
+    this.onOpen?.(candidate);
+    const workspace = this.registry.register(candidate);
     this.workspaces.set(id, workspace);
-    this.onOpen?.(workspace);
     if (options.select !== false) this.selectedWorkspaceId = id;
     return workspace;
   }
@@ -152,12 +189,19 @@ export class WorkspaceManager {
     if (!id) {
       if (this.selectedWorkspaceId) {
         const selected = this.workspaces.get(this.selectedWorkspaceId);
-        if (selected) return selected;
+        if (selected) {
+          this.validateKnownWorkspace(selected);
+          return selected;
+        }
       }
       return this.selectDefaultWorkspace();
     }
     const workspace = this.workspaces.get(id) ?? this.registry.get(id);
-    if (workspace) this.workspaces.set(id, workspace);
+    if (workspace) {
+      this.validateKnownWorkspace(workspace);
+      if (!this.workspaces.has(id)) this.onOpen?.(workspace);
+      this.workspaces.set(id, workspace);
+    }
     if (!workspace) {
       const configuredRoot = this.config.allowedRoots.find((allowedRoot) => workspaceIdForRoot(allowedRoot) === id);
       if (configuredRoot) return this.openWorkspace(configuredRoot, { select: false });
@@ -182,8 +226,15 @@ export class PathGuard {
   private blockedPatterns: Array<{ full: Minimatch; basename: Minimatch }> = [];
   constructor(
     private readonly config: CodexProConfig,
-    private readonly configForWorkspace?: (workspace: Workspace) => CodexProConfig
+    private readonly configForWorkspace?: (workspace: Workspace) => CodexProConfig,
+    // Only the internal detached Goal executor may supply its verified, exact worktree.
+    private readonly ownedGoalIsolationRoot?: string
   ) {}
+
+  private isProtectedRuntimePath(config: CodexProConfig, workspace: Workspace, target: string, canonical = false): boolean {
+    const owned = this.ownedGoalIsolationRoot !== undefined && path.relative(workspace.root, this.ownedGoalIsolationRoot) === "" && isSubpath(target, this.ownedGoalIsolationRoot);
+    return isProtectedRuntimePath(config, target, canonical, owned);
+  }
 
   private effectiveConfig(workspace?: Workspace): CodexProConfig {
     return workspace && this.configForWorkspace ? this.configForWorkspace(workspace) : this.config;
@@ -196,7 +247,15 @@ export class PathGuard {
     const matchPaths = nocase
       ? [...new Set([rel, rel.split("/").map((segment) => segment.split(":", 1)[0]).join("/")])]
       : [rel];
-    const globs = this.effectiveConfig(workspace).blockedGlobs;
+    const effective = this.effectiveConfig(workspace);
+    if (workspace && effective.accessProfile === "full") {
+      const target = path.resolve(workspace.root, rel);
+      // Custom runtime directories must not become readable just because Full exposes
+      // the generated directory containing them. The canonical target is checked again
+      // by resolve(), including for an in-workspace symlink alias.
+      if (this.isProtectedRuntimePath(effective, workspace, target)) return true;
+    }
+    const globs = effective.blockedGlobs;
     const key = JSON.stringify(globs);
     if (key !== this.blockedPatternKey) {
       this.blockedPatterns = globs.map(glob => ({
@@ -226,7 +285,7 @@ export class PathGuard {
   // Preserve ordinary in-place edits only when every inode alias is accounted
   // for in the same canonical directory and passes the workspace policy.
   private assertVerifiedHardlinks(workspace: Workspace, absPath: string, inputPath: string): void {
-    const denied = () => new CodexProError(`Refusing to write through an unverified or blocked hardlink alias: ${inputPath}`);
+    const denied = () => new CodexProError(`Refusing access through an unverified or blocked hardlink alias: ${inputPath}`);
     try {
       const target = fs.realpathSync.native(absPath);
       const initial = fs.lstatSync(target, { bigint: true });
@@ -288,6 +347,11 @@ export class PathGuard {
     }
 
     this.assertNotBlocked(relPath, workspace);
+    const effective = this.effectiveConfig(workspace);
+    if (effective.accessProfile === "full" && (this.isProtectedRuntimePath(effective, workspace, absPath, true) ||
+      (realTarget && this.isProtectedRuntimePath(effective, workspace, realTarget, true)))) {
+      throw new CodexProError(`Path is blocked by safety rules (protected runtime state): ${inputPath}`);
+    }
 
     if (realTarget) {
       if (!isSubpath(realTarget, workspace.root)) {
@@ -295,6 +359,11 @@ export class PathGuard {
       }
       const realRel = displayPath(realTarget, workspace.root);
       this.assertNotBlocked(realRel, workspace);
+      if (!options.forWrite && effective.accessProfile === "full") {
+        const info = fs.lstatSync(realTarget);
+        if (!info.isDirectory() && !info.isFile()) throw new CodexProError(`Refusing non-regular filesystem entry: ${inputPath}`);
+        if (info.isFile() && info.nlink > 1) this.assertVerifiedHardlinks(workspace, realTarget, inputPath);
+      }
     }
 
     if (options.forWrite) {
@@ -318,6 +387,9 @@ export class PathGuard {
       if (realParent) {
         const realParentRel = displayPath(realParent, workspace.root);
         this.assertNotBlocked(realParentRel, workspace);
+        if (effective.accessProfile === "full" && this.isProtectedRuntimePath(effective, workspace, realParent, true)) {
+          throw new CodexProError(`Write path resolves through protected runtime state: ${inputPath}`);
+        }
       }
     }
 

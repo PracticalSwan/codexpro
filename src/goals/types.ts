@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { hasSecretValue, redactSensitiveText } from "../redact.js";
+import type { SafetyAdvisory } from "../fullAccessSafety.js";
 
 export type GoalState = "proposed" | "approved" | "running" | "paused" | "awaiting_review" | "awaiting_projection" | "projected" | "canceled" | "failed";
 export type GoalTaskState = "pending" | "running" | "succeeded" | "failed" | "canceled";
@@ -14,7 +15,7 @@ export interface GoalTask {
   dependsOn: string[];
   state: GoalTaskState;
   operationId?: string;
-  verification?: { ok: boolean; summary: string; durationMs?: number; exitCode?: number | null };
+  verification?: { ok: boolean; summary: string; durationMs?: number; exitCode?: number | null; safetyAdvisories?: SafetyAdvisory[] };
 }
 
 export interface GoalIsolation {
@@ -39,6 +40,7 @@ export interface GoalRecord {
   updatedAt: string;
   sourceHead?: string;
   sourceFingerprint?: string;
+  policyFingerprint?: string;
   sourceDirtyPaths?: string[];
   isolation?: GoalIsolation;
   reviewFingerprint?: string;

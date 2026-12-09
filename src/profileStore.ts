@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { BashMode, BashRuntimePreference, BashTranscriptMode, CodexSessionsMode, ToolMode, WriteMode } from "./config.js";
+import type { AccessProfile, BashMode, BashRuntimePreference, BashTranscriptMode, CodexSessionsMode, ToolMode, WriteMode } from "./config.js";
 import { expandHome } from "./config.js";
 
 export type TunnelMode = "openai" | "none" | "cloudflare" | "cloudflare-named" | "ngrok" | "tailscale";
@@ -68,6 +68,7 @@ export interface RuntimeConnection {
   localStatusUrl?: string;
   runtimePid?: number | null;
   runtimePidStartKey?: string | null;
+  accessProfile?: AccessProfile;
   tunnel?: TunnelMode | string;
   mode?: ConnectorMode | string;
   bash?: BashMode | string;

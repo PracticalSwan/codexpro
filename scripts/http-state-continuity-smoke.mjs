@@ -81,6 +81,22 @@ const child = spawn(process.execPath, ["dist/http.js"], {
 
 try {
   await waitForListening(child);
+  // A fresh session must not describe global authority as effective when the applicable policy is invalid.
+  await fs.writeFile(path.join(root, ".codexpro-policy.json"), "{invalid-json");
+  {
+    const base = `http://127.0.0.1:${port}`;
+    for (const route of ["/admin/diagnostics", "/admin/profile"]) {
+      const response = await fetch(`${base}${route}`, { headers: { Authorization: `Bearer ${token}` } });
+      assert.equal(response.status, 503, `invalid policy reported as healthy at ${route}`);
+      assert.equal((await response.json()).error?.code, "workspace_policy_unavailable");
+    }
+    const setup = await fetch(`${base}/setup`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(setup.status, 503);
+    const save = await fetch(`${base}/admin/profile`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ tunnel: "none" }) });
+    assert.equal(save.status, 503);
+    assert.deepEqual(await fs.readdir(path.join(home, "profiles")).catch(error => { if (error.code === "ENOENT") return []; throw error; }), []);
+  }
+  await fs.writeFile(path.join(root, ".codexpro-policy.json"), JSON.stringify({ version: 2 }));
   const url = `http://127.0.0.1:${port}/mcp`;
   let processId;
   let eventCursor;

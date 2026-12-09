@@ -62,11 +62,14 @@ async function readJson(filePath: string, maxBytes = 512_000): Promise<any | nul
   } catch { return null; }
 }
 
-async function resolveEntry(root: string, entry: unknown): Promise<string | null> {
+type FileAllowed = (file: string) => boolean;
+const alwaysAllowed: FileAllowed = () => true;
+
+async function resolveEntry(root: string, entry: unknown, allowed: FileAllowed = alwaysAllowed): Promise<string | null> {
   if (typeof entry !== "string" || !entry || entry.startsWith("#")) return null;
   const candidate = path.resolve(root, entry);
   const relative = safeRel(root, candidate);
-  if (!relative) return null;
+  if (!relative || !allowed(candidate)) return null;
   try {
     const stat = await fsp.lstat(candidate);
     if (stat.isSymbolicLink()) return null;
@@ -76,6 +79,7 @@ async function resolveEntry(root: string, entry: unknown): Promise<string | null
     if (stat.isDirectory()) {
       for (const suffix of ["index.js", "index.mjs", "index.cjs", "index.d.ts"]) {
         const nested = path.join(candidate, suffix);
+        if (!allowed(nested)) continue;
         const nestedStat = await fsp.lstat(nested).catch(() => null);
         if (nestedStat?.isFile() && !nestedStat.isSymbolicLink()) {
           const nestedCanonical = await fsp.realpath(nested).catch(() => "");
@@ -87,7 +91,7 @@ async function resolveEntry(root: string, entry: unknown): Promise<string | null
   return null;
 }
 
-async function searchSymbols(root: string, query: string, maxMatches: number, maxBytes: number): Promise<{ matches: DependencySymbolMatch[]; truncated: boolean }> {
+async function searchSymbols(root: string, query: string, maxMatches: number, maxBytes: number, allowed: FileAllowed = alwaysAllowed): Promise<{ matches: DependencySymbolMatch[]; truncated: boolean }> {
   const matches: DependencySymbolMatch[] = [];
   let visited = 0;
   let scanned = 0;
@@ -99,6 +103,7 @@ async function searchSymbols(root: string, query: string, maxMatches: number, ma
       if (matches.length >= maxMatches || visited >= 512 || scanned >= maxBytes) { truncated = true; return; }
       if (entry.name === "node_modules" || entry.isSymbolicLink()) continue;
       const child = path.join(dir, entry.name);
+      if (!allowed(child)) continue;
       if (entry.isDirectory()) { await walk(child, evidence, onlyTypes); continue; }
       if (!entry.isFile()) continue;
       const extension = entry.name.endsWith(".d.ts") ? ".d.ts" : path.extname(entry.name).toLowerCase();
@@ -148,12 +153,13 @@ function exportCandidates(exportsValue: unknown): { runtime: string[]; types: st
   return { runtime: [...new Set(runtime)], types: [...new Set(types)] };
 }
 
-async function unsupportedPnpLayout(workspaceRoot: string): Promise<boolean> {
+async function unsupportedPnpLayout(workspaceRoot: string, allowed: FileAllowed = alwaysAllowed): Promise<boolean> {
   for (const name of [".pnp.cjs", ".pnp.js"]) {
     const stat = await fsp.lstat(path.join(workspaceRoot, name)).catch(() => null);
     if (stat?.isFile() && !stat.isSymbolicLink()) return true;
   }
   const yarnConfig = path.join(workspaceRoot, ".yarnrc.yml");
+  if (!allowed(yarnConfig)) return true;
   const stat = await fsp.lstat(yarnConfig).catch(() => null);
   if (!stat || !stat.isFile() || stat.isSymbolicLink() || stat.size > 128_000) return false;
   const text = await fsp.readFile(yarnConfig, "utf8").catch(() => "");
@@ -195,6 +201,10 @@ export async function inspectDependency(config: CodexProConfig, guard: PathGuard
   const ownerRel = options.packagePath?.trim() || ".";
   const ownerResolved = guard.resolve(workspace, ownerRel);
   const ownerPath = (await fsp.stat(ownerResolved.absPath)).isDirectory() ? path.join(ownerResolved.absPath, "package.json") : ownerResolved.absPath;
+  guard.resolve(workspace, ownerPath);
+  const allowed: FileAllowed = config.accessProfile === "full" ? file => {
+    try { guard.resolve(workspace, file); return true; } catch { return false; }
+  } : alwaysAllowed;
   const ownerMeta = await readJson(ownerPath, Math.min(config.maxReadBytes, 512_000));
   if (!ownerMeta || typeof ownerMeta !== "object") throw new CodexProError("Owning workspace package.json could not be read.");
   const ownerName = typeof ownerMeta.name === "string" ? ownerMeta.name : path.basename(path.dirname(ownerPath));
@@ -228,7 +238,7 @@ export async function inspectDependency(config: CodexProConfig, guard: PathGuard
   }
   if (!declaredSection) { base.warnings.push("declared_not_installed: package is not directly declared by the selected workspace package."); return base; }
   const workspaceRoot = await fsp.realpath(workspace.root);
-  if (await unsupportedPnpLayout(workspaceRoot)) {
+  if (await unsupportedPnpLayout(workspaceRoot, allowed)) {
     base.warnings.push("unsupported_pnp_layout: Plug'n'Play resolution is intentionally not inspected by this node_modules-only seam.");
     return base;
   }
@@ -244,6 +254,7 @@ export async function inspectDependency(config: CodexProConfig, guard: PathGuard
   }
   if (!packageRoot) { base.warnings.push("declared_not_installed: no workspace-local node_modules installation was found."); return base; }
   if (!safeRel(workspaceRoot, packageRoot)) { base.warnings.push("dependency_root_escape: installed package resolves outside the workspace."); return base; }
+  if (!allowed(packageRoot) || !allowed(path.join(packageRoot, "package.json"))) { base.warnings.push("dependency_path_blocked: installed package is not available under the effective path policy."); return base; }
   const metadata = await readJson(path.join(packageRoot, "package.json"), Math.min(config.maxReadBytes, 512_000));
   if (!metadata || metadata.name !== requested) { base.warnings.push("installed package metadata did not match the requested package name."); return base; }
   const subset = packageJsonSubset(metadata);
@@ -252,13 +263,14 @@ export async function inspectDependency(config: CodexProConfig, guard: PathGuard
   base.packageRoot = safeRel(workspaceRoot, packageRoot) ?? null;
   base.exportKeys = exportKeys(metadata.exports);
   const exportCandidatesForPackage = exportCandidates(metadata.exports);
-  base.resolvedEntrypoint = await resolveEntry(packageRoot, exportCandidatesForPackage.runtime[0] ?? metadata.module ?? metadata.main);
-  base.typesEntrypoint = await resolveEntry(packageRoot, metadata.types ?? metadata.typings ?? exportCandidatesForPackage.types[0]);
+  base.resolvedEntrypoint = await resolveEntry(packageRoot, exportCandidatesForPackage.runtime[0] ?? metadata.module ?? metadata.main, allowed);
+  base.typesEntrypoint = await resolveEntry(packageRoot, metadata.types ?? metadata.typings ?? exportCandidatesForPackage.types[0], allowed);
   if (exportCandidatesForPackage.runtime.length > 1) base.warnings.push("exports map exposes conditional runtime entrypoints; the first deterministic candidate is reported with alternatives retained only as export keys.");
   if (metadata.exports && !base.resolvedEntrypoint) base.warnings.push("exports map is conditional or does not expose one unambiguous local entrypoint.");
   if (options.includeReadme !== false) {
     for (const name of ["README.md", "README", "readme.md"]) {
       const readmePath = path.join(packageRoot, name);
+      if (!allowed(readmePath)) continue;
       const readmeStat = await fsp.lstat(readmePath).catch(() => null);
       if (!readmeStat || !readmeStat.isFile() || readmeStat.isSymbolicLink()) {
         if (readmeStat?.isSymbolicLink()) base.warnings.push("readme_symlink_omitted: README symlinks are not followed.");
@@ -284,7 +296,7 @@ export async function inspectDependency(config: CodexProConfig, guard: PathGuard
     }
   }
   if (options.symbol?.trim()) {
-    const result = await searchSymbols(packageRoot, options.symbol.trim().slice(0, 120), Math.max(1, Math.min(options.maxMatches ?? 16, 32)), Math.min(config.maxReadBytes, 2_000_000));
+    const result = await searchSymbols(packageRoot, options.symbol.trim().slice(0, 120), Math.max(1, Math.min(options.maxMatches ?? 16, 32)), Math.min(config.maxReadBytes, 2_000_000), allowed);
     base.symbol = { query: options.symbol.trim().slice(0, 160), status: result.matches.length ? "found" : "not_found", matches: result.matches };
     base.truncated ||= result.truncated;
   }

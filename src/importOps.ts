@@ -11,7 +11,7 @@ import { URL } from "node:url";
 import type { CodexProConfig } from "./config.js";
 import type { Workspace } from "./guard.js";
 import { CodexProError, PathGuard } from "./guard.js";
-import { withFileWriteLocks } from "./fsOps.js";
+import { canonicalWriteKey, withFileWriteLocks } from "./fsOps.js";
 
 export interface AttachmentFileReference {
   download_url: string;
@@ -286,9 +286,20 @@ async function downloadToTempFile(
   throw new CodexProError("Attachment download exceeded redirect limit.");
 }
 
-async function finalizeImportFile(tempPath: string, destinationAbs: string, overwrite: boolean): Promise<boolean> {
+async function importTargetIdentity(target: string): Promise<fs.BigIntStats | null> {
+  try { return await fsp.lstat(target,{bigint:true}); }
+  catch(error){ if((error as NodeJS.ErrnoException).code==="ENOENT") return null; throw error; }
+}
+function sameImportTarget(before: fs.BigIntStats | null, after: fs.BigIntStats | null): boolean {
+  if(!before||!after) return before===after;
+  return after.isFile() && before.dev===after.dev && before.ino===after.ino && before.birthtimeNs===after.birthtimeNs &&
+    before.nlink===after.nlink && before.size===after.size && before.mtimeNs===after.mtimeNs && before.ctimeNs===after.ctimeNs;
+}
+
+async function finalizeImportFile(tempPath: string, destinationAbs: string, overwrite: boolean, verifyDestination:()=>Promise<void>): Promise<boolean> {
   const parent = path.dirname(destinationAbs);
   await fsp.mkdir(parent, { recursive: true });
+  await verifyDestination();
   if (!overwrite) {
     try {
       await fsp.link(tempPath, destinationAbs);
@@ -335,6 +346,15 @@ export async function importAttachmentFile(
   if (!destination) throw new CodexProError("destination is required.");
   const overwrite = options.overwrite === true;
   const resolved = guard.resolve(workspace, destination, { forWrite: true });
+  const initialTarget=await importTargetIdentity(resolved.absPath);
+  if(initialTarget&&!overwrite) throw new CodexProError(`Destination already exists and overwrite=false: ${resolved.relPath}`);
+  if(initialTarget&&(!initialTarget.isFile()||initialTarget.ino===0n||initialTarget.nlink!==1n)) throw new CodexProError("Import overwrite requires a verified single-link regular file.");
+  const initialKey=await canonicalWriteKey(resolved.absPath);
+  const verifyDestination=async()=>{
+    const checked=guard.resolve(workspace,destination,{forWrite:true});
+    if(path.relative(checked.absPath,resolved.absPath)!==""||await canonicalWriteKey(checked.absPath)!==initialKey||
+       !sameImportTarget(initialTarget,await importTargetIdentity(checked.absPath))) throw new CodexProError("Import destination changed during download; review the current target before retrying.");
+  };
   const maxBytes = config.maxImportBytes;
   const allowLoopback = boolFrom(env.CODEXPRO_IMPORT_ALLOW_LOOPBACK, false);
   const allowedHosts = importAllowedHosts(env);
@@ -374,12 +394,10 @@ export async function importAttachmentFile(
 
     const declared = reference.mime_type ?? downloaded.contentType;
     const status = mimeTypeStatus(declared, detected);
-    const existedBefore = fs.existsSync(resolved.absPath);
+    const existedBefore = Boolean(initialTarget);
     const replaced = await withFileWriteLocks([resolved.absPath], async () => {
-      if (!overwrite && existedBefore) {
-        throw new CodexProError(`Destination already exists and overwrite=false: ${resolved.relPath}`);
-      }
-      return finalizeImportFile(tempPath, resolved.absPath, overwrite);
+      await verifyDestination();
+      return finalizeImportFile(tempPath, resolved.absPath, overwrite && existedBefore,verifyDestination);
     });
     tempPath = "";
 

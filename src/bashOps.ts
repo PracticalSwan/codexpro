@@ -10,7 +10,7 @@ import { CodexProError, PathGuard } from "./guard.js";
 import { redactSensitiveText } from "./redact.js";
 import { resolveExecutionBackend } from "./execution/index.js";
 import { terminateHostProcessTree } from "./execution/hostBackend.js";
-import { assertFullAccessSafety } from "./fullAccessSafety.js";
+import { assertFullAccessSafety, type SafetyAdvisory } from "./fullAccessSafety.js";
 
 export type BashRuntimeKind = "native-bash" | "wsl" | "unix-bash" | "docker" | "unavailable";
 
@@ -56,6 +56,7 @@ export interface BashResult {
   bashRuntime: BashRuntimeKind;
   bashRuntimeSource: BashRuntimeInfo["source"];
   bashSessionId?: string;
+  safetyAdvisories?: SafetyAdvisory[];
 }
 
 const SAFE_ALLOWED_PREFIXES = [
@@ -170,12 +171,12 @@ function isAllowedPackageScript(command: string): boolean {
   return packageScriptPattern.test(command);
 }
 
-export function assertBashCommandAllowed(config: CodexProConfig, command: string): void {
+export function assertBashCommandAllowed(config: CodexProConfig, command: string): SafetyAdvisory[] {
   if (config.bashMode === "off") {
     throw new CodexProError("bash tool is disabled. Start with CODEXPRO_BASH_MODE=safe or CODEXPRO_BASH_MODE=full to enable it.");
   }
-  assertFullAccessSafety(command);
-  if (config.bashMode === "full") return;
+  const findings = assertFullAccessSafety(command);
+  if (config.bashMode === "full") return config.accessProfile === "full" ? findings : [];
 
   const raw = command.trim();
   const normalized = compact(command);
@@ -194,6 +195,7 @@ export function assertBashCommandAllowed(config: CodexProConfig, command: string
         "Use CODEXPRO_BASH_MODE=full for trusted local automation."
     );
   }
+  return [];
 }
 
 export function assertBashSession(config: CodexProConfig, sessionId?: string): string | undefined {
@@ -522,7 +524,7 @@ export async function runBash(
 ): Promise<BashResult> {
   if (!command?.trim()) throw new CodexProError("command is required.");
   const bashSessionId = assertBashSession(config, options.sessionId);
-  assertBashCommandAllowed(config, command);
+  const safetyAdvisories = assertBashCommandAllowed(config, command);
   const cwdResolved = guard.resolve(workspace, options.cwd ?? ".");
   const cwd = cwdResolved.absPath;
   const timeoutMs = Math.max(1_000, Math.min(options.timeoutMs ?? 30_000, config.maxBashTimeoutMs));
@@ -657,7 +659,8 @@ export async function runBash(
         bashExecutable,
         bashRuntime: bashRuntime.runtime,
         bashRuntimeSource: bashRuntime.source,
-        ...(bashSessionId ? { bashSessionId } : {})
+        ...(bashSessionId ? { bashSessionId } : {}),
+        ...(config.accessProfile === "full" && config.bashMode === "full" ? { safetyAdvisories } : {})
       });
     });
   });

@@ -16,7 +16,7 @@ import {
 import type { ChangeAnalysis } from "../analysis/types.js";
 import type { JobRecord } from "./types.js";
 import type { JobStore } from "./store.js";
-import { launchStructuredJob, registerStructuredJobProducer } from "./runner.js";
+import { assertStructuredJobBackend, launchStructuredJob, registerStructuredJobProducer } from "./runner.js";
 import { runStructuredJobWorker, type StructuredJobWorkerContext } from "./worker.js";
 
 export type VerificationJobMode = "checks" | "verify";
@@ -112,10 +112,12 @@ async function createAndLaunch(input: {
   workspace: Workspace;
   store: JobStore;
   payload: VerificationJobPayload;
+  policyDocumentSha?: string;
 }): Promise<JobRecord> {
+  assertStructuredJobBackend(input.config);
   const job = await input.store.create({ workspace: input.workspace, kind: "verification", progress: { phase: "queued", completed: 0, total: input.payload.selectedChecks.length } });
   await input.store.savePayload(job.id, input.payload as unknown as Record<string, unknown>);
-  return launchStructuredJob(input.config, input.store, input.workspace, job.id);
+  return launchStructuredJob(input.config, input.store, input.workspace, job.id, {}, input.policyDocumentSha);
 }
 export async function startChecksJob(input: {
   config: CodexProConfig;
@@ -125,6 +127,7 @@ export async function startChecksJob(input: {
   checkIds: string[];
   timeoutMs?: number;
   authorize?: (check: TrustedCheck) => void;
+  policyDocumentSha?: string;
 }): Promise<JobRecord> {
   const discovered = await discoverTrustedChecks(input.config, input.guard, input.workspace);
   const selectedChecks = selectTrustedChecks(discovered, input.checkIds);
@@ -133,6 +136,7 @@ export async function startChecksJob(input: {
     config: input.config,
     workspace: input.workspace,
     store: input.store,
+    policyDocumentSha: input.policyDocumentSha,
     payload: { mode: "checks", selectedChecks, ...(input.timeoutMs ? { timeoutMs: input.timeoutMs } : {}) }
   });
 }
@@ -145,6 +149,7 @@ export async function startVerificationJob(input: {
   changedPaths: string[];
   timeoutMs?: number;
   authorize?: (check: TrustedCheck) => void;
+  policyDocumentSha?: string;
 }): Promise<JobRecord> {
   const prepared = await prepareVerification({ config: input.config, guard: input.guard, workspace: input.workspace, changedPaths: input.changedPaths });
   for (const check of prepared.selectedChecks) input.authorize?.(check);
@@ -152,6 +157,7 @@ export async function startVerificationJob(input: {
     config: input.config,
     workspace: input.workspace,
     store: input.store,
+    policyDocumentSha: input.policyDocumentSha,
     payload: {
       mode: "verify",
       selectedChecks: prepared.selectedChecks,

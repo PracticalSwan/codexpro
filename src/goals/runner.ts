@@ -9,10 +9,11 @@ import { runChecks } from "../checksOps.js";
 import { OperationStore } from "../operations/store.js";
 import { OperationManager } from "../operations/manager.js";
 import type { GoalStore } from "./store.js";
-import { createIsolatedExecution, sourceGitState } from "./isolation.js";
+import { createIsolatedExecution, sourceGitState, verifyFullGoalIsolation } from "./isolation.js";
 import type { GoalProposalInput, GoalRecord, GoalTask } from "./types.js";
 import { boundedGoalError, normalizeGoalTasks, proposalFingerprint } from "./types.js";
 import type { GoalTaskExecutor } from "./scheduler.js";
+import { taskPolicyFingerprint } from "../taskStateOps.js";
 
 function safeLine(value: unknown, label: string, max: number, optional=false): string | undefined {
   const text=String(value??"").replace(/[\r\n\0]+/g," ").trim();
@@ -79,7 +80,8 @@ function launchWorker(store:GoalStore,id:string):void{
   child.unref();
 }
 
-export async function startGoal(config:CodexProConfig,store:GoalStore,workspace:Workspace,id:string):Promise<GoalRecord>{
+export async function startGoal(config:CodexProConfig,store:GoalStore,workspace:Workspace,id:string,policyDocumentSha?:string):Promise<GoalRecord>{
+  if(config.executionBackend!=="host") throw new Error("Durable Goals are host-only; Docker execution is not supported for detached Goal worktrees.");
   let runtime!:CodexProConfig;
   const claimed=await store.update(id,async(record)=>{
     if(record.workspaceId!==workspace.id||path.resolve(record.workspaceRoot).toLowerCase()!==path.resolve(workspace.root).toLowerCase()) throw new Error("Goal does not belong to this workspace.");
@@ -90,6 +92,7 @@ export async function startGoal(config:CodexProConfig,store:GoalStore,workspace:
     const isolation=await createIsolatedExecution(store,workspace,record.id,source);
     runtime=runtimeForGoal(config,isolation.root);
     record.sourceHead=source.head; record.sourceFingerprint=source.fingerprint; record.sourceDirtyPaths=source.dirtyPaths;
+    record.policyFingerprint=taskPolicyFingerprint(config,policyDocumentSha);
     record.isolation=isolation; record.control="run"; record.state="running"; record.error=undefined;
     return record;
   });
@@ -107,9 +110,14 @@ export async function pauseGoal(store:GoalStore,id:string):Promise<GoalRecord>{
   });
 }
 
-export async function resumeGoal(store:GoalStore,id:string):Promise<GoalRecord>{
+export async function resumeGoal(store:GoalStore,id:string,config:CodexProConfig,workspace:Workspace,policyDocumentSha?:string):Promise<GoalRecord>{
+  if(config.executionBackend!=="host") throw new Error("Durable Goals are host-only; Docker execution is not supported for detached Goal worktrees.");
   const record=await store.update(id,(current)=>{
     if(current.state!=="paused") throw new Error(`Goal cannot resume from state ${current.state}.`);
+    if(current.workspaceId!==workspace.id||path.relative(current.workspaceRoot,workspace.root)!=="") throw new Error("Goal does not belong to this workspace.");
+    if(!current.policyFingerprint||current.policyFingerprint!==taskPolicyFingerprint(config,policyDocumentSha)) {
+      throw new Error("Goal policy or authorization changed, or its original evidence is missing. Keep this Goal paused; review and create a new approved Goal under the current policy.");
+    }
     current.control="run"; current.state="running"; return current;
   });
   if(!(await store.schedulerOwnerAlive(id))) launchWorker(store,id);
@@ -128,10 +136,27 @@ export async function cancelGoal(store:GoalStore,id:string):Promise<GoalRecord>{
   });
 }
 
+function replayedVerification(receipt: import("../operations/types.js").OperationReceipt, kind: "command" | "check") {
+  const evidence=receipt.summary;
+  const ok=receipt.state==="completed"&&evidence?.exitCode===0&&evidence.reason==="normal"&&
+    (kind==="command"||(evidence.items===1&&evidence.note==="goal-check-passed"));
+  return {ok,summary:ok?"prior verification passed; not repeated":`prior operation ${receipt.state}; success not verified; not repeated`,operationId:receipt.id,
+    ...(evidence?.durationMs!==undefined?{durationMs:evidence.durationMs}:{}),
+    ...(evidence?.exitCode!==undefined?{exitCode:evidence.exitCode}:{})};
+}
+
 export function createGoalTaskExecutor(config:CodexProConfig,store:GoalStore,goal:GoalRecord):GoalTaskExecutor{
   if(!goal.isolation) throw new Error("Goal isolation is not initialized.");
   const workspace:Workspace={id:goal.id,root:goal.isolation.root,openedAt:goal.isolation.createdAt};
-  const guard=new PathGuard(config);
+  let ownedGoalRoot: string | undefined;
+  if (config.accessProfile === "full") {
+    ownedGoalRoot = verifyFullGoalIsolation(config, store, goal);
+    if (path.relative(config.defaultRoot, ownedGoalRoot) !== "" ||
+        config.allowedRoots.length !== 1 || path.relative(config.allowedRoots[0], ownedGoalRoot) !== "") {
+      throw new Error("Goal runtime scope does not match its verified isolation.");
+    }
+  }
+  const guard=new PathGuard(config, undefined, ownedGoalRoot);
   const operations=new OperationManager(new OperationStore({baseDir:config.operationDir,maxReceipts:config.maxOperationReceipts}),workspace.id);
   return async(_current:GoalRecord,task:GoalTask)=>{
     const started=Date.now();
@@ -139,19 +164,19 @@ export function createGoalTaskExecutor(config:CodexProConfig,store:GoalStore,goa
       const execution=await operations.execute(
         {kind:"goal_task_command",idempotencyKey:`${goal.id}:${task.id}`},
         ()=>runBash(config,guard,workspace,String(task.command??""),{timeoutMs:config.maxOperationDurationMs}),
-        (result)=>({durationMs:result.durationMs,exitCode:result.exitCode})
+        (result)=>({durationMs:result.durationMs,exitCode:result.exitCode,reason:result.terminationReason})
       );
       const result=execution.result;
-      if(!result) return {ok:execution.receipt.state==="completed",summary:`operation ${execution.receipt.state}`,operationId:execution.receipt.id};
-      return {ok:result.exitCode===0&&result.terminationReason==="normal",summary:`exit ${result.exitCode}; ${result.terminationReason}`,operationId:execution.receipt.id,durationMs:result.durationMs,exitCode:result.exitCode};
+      if(!result) return replayedVerification(execution.receipt,"command");
+      return {ok:result.exitCode===0&&result.terminationReason==="normal",summary:`exit ${result.exitCode}; ${result.terminationReason}`,operationId:execution.receipt.id,durationMs:result.durationMs,exitCode:result.exitCode,...(result.safetyAdvisories?{safetyAdvisories:result.safetyAdvisories}:{})};
     }
     const execution=await operations.execute(
       {kind:"goal_task_check",idempotencyKey:`${goal.id}:${task.id}`},
       ()=>runChecks({config,guard,workspace,checkIds:[String(task.checkId??"")],timeoutMs:config.maxOperationDurationMs}),
-      (result)=>({items:result.results.length,durationMs:result.results.reduce((sum,item)=>sum+item.durationMs,0)})
+      (result)=>({items:result.results.length,durationMs:result.results.reduce((sum,item)=>sum+item.durationMs,0),exitCode:result.results[0]?.exitCode??null,reason:result.results[0]?.terminationReason,note:result.ok&&result.complete&&result.results.length===1?"goal-check-passed":"goal-check-failed"})
     );
     const result=execution.result;
-    if(!result) return {ok:execution.receipt.state==="completed",summary:`operation ${execution.receipt.state}`,operationId:execution.receipt.id};
-    return {ok:result.ok,summary:result.ok?"check passed":"check failed",operationId:execution.receipt.id,durationMs:Date.now()-started,exitCode:result.results[0]?.exitCode??null};
+    if(!result) return replayedVerification(execution.receipt,"check");
+    return {ok:result.ok,summary:result.ok?"check passed":"check failed",operationId:execution.receipt.id,durationMs:Date.now()-started,exitCode:result.results[0]?.exitCode??null,...(result.results[0]?.safetyAdvisories?{safetyAdvisories:result.results[0].safetyAdvisories}:{})};
   };
 }

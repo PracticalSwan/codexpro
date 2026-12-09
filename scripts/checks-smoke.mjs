@@ -48,6 +48,11 @@ try {
   assert.equal(run.results[0].exitCode, 1);
   assert(run.results[0].structured.failures.some((failure) => failure.file === 'src/demo.test.ts' && failure.line === 17));
 
+  const full = loadConfig(['--root',root,'--access-profile','full','--bash','full']);
+  const fullRun = await runChecks({config:full,guard:new PathGuard(full),workspace,checkIds:[testCheck.id]});
+  assert.equal(fullRun.results[0].exitCode,1);
+  assert.ok(fullRun.results[0].safetyAdvisories.some(f=>f.category==='custom_script'));
+  assert.ok(!run.results[0].safetyAdvisories,'legacy Safe check results must remain compatible');
   const buildCheck = discovered.find((check) => check.command === 'npm run build');
   assert(buildCheck, 'build check not found');
   const shortHint = verificationRoutingHint(config, [testCheck], 30_000, 'start_checks');

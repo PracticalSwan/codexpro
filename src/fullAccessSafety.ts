@@ -4,6 +4,21 @@ import { CodexProError } from "./guard.js";
 type Dialect = "sh" | "ps" | "cmd";
 type Word = { text: string; dynamic: boolean; quoted: boolean };
 type HereDoc = { delimiter: string; quoted: boolean; stripTabs: boolean; shell: boolean };
+
+const advisoryReasons = {
+  compound_command: "Compound shell structure was inspected. Static checks cannot establish every subprocess effect.",
+  shell_wrapper: "A shell or command wrapper was inspected. Its runtime behavior remains subject to the existing authorization boundary.",
+  dynamic_arguments: "Runtime argument expansion was detected. Static inspection does not prove the expanded values.",
+  custom_script: "Script or interpreter execution can have effects not represented by the command text.",
+  system_utility: "A system utility was detected. Existing OS permissions and operation authorization still apply."
+} as const;
+type AdvisoryCategory = keyof typeof advisoryReasons;
+export interface SafetyAdvisory {
+  category: AdvisoryCategory;
+  severity: "advisory";
+  reason: string;
+  requiresAdditionalAuthorization: false;
+}
 const removal = new Set(["rm", "rmdir", "unlink", "del", "erase", "rd", "ri", "remove-item", "clear-item", "clear-content", "clc"]);
 const shells = new Set(["bash", "sh", "zsh", "dash", "ksh", "powershell", "pwsh", "cmd"]);
 const prefixes = new Set(["then", "do", "else", "elif", "if", "while", "until", "!"]);
@@ -98,7 +113,7 @@ function inspectGit(words: Word[]): void {
   if (sub === "tag" && (force() || short("d") || has("--delete"))) deny("forced or deletion Git tag mutation");
 }
 
-function inspectWords(words: Word[], depth: number, dialect: Dialect, heredocs: HereDoc[], invoked = false): void {
+function inspectWords(findings: Set<AdvisoryCategory>, words: Word[], depth: number, dialect: Dialect, heredocs: HereDoc[], invoked = false): void {
   if (!words.length) return;
   if (depth > 12) deny("nested command limit exceeded");
   let i = 0;
@@ -121,6 +136,8 @@ function inspectWords(words: Word[], depth: number, dialect: Dialect, heredocs: 
     if (exe === "command" && ["-v", "-V"].includes(words[i + 1]?.text)) return;
     if (exe === "env" && words.slice(i + 1).some(w => /^(?:-S|--split-string)(?:$|=|[^-])/.test(w.text))) deny("opaque env split-string wrapper");
     if (["command", "exec", "builtin", "nohup", "time", "env", "sudo", "timeout", "nice", "xargs", "busybox"].includes(exe)) {
+      findings.add("shell_wrapper");
+      if (exe === "sudo") findings.add("system_utility");
       i++;
       skipOptions(new Set(exe === "env" ? ["-u", "--unset", "-C", "--chdir"] :
         exe === "sudo" ? ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-r", "-t", "--user", "--group", "--chdir"] :
@@ -139,11 +156,15 @@ function inspectWords(words: Word[], depth: number, dialect: Dialect, heredocs: 
     return; // PowerShell variable expressions do not invoke a command without a call operator.
   }
   if (head.dynamic) deny("dynamic command position");
+  if (argv.some(word => word.dynamic)) findings.add("dynamic_arguments");
+  if (/^(?:node|nodejs|python(?:[23](?:\.\d+)?)?|py|ruby|perl|deno|bun|tsx)$/.test(exe) ||
+      (["npm", "pnpm", "yarn", "bun"].includes(exe) && ["run", "run-script", "test", "exec", "dlx"].includes(args[0]))) findings.add("custom_script");
+  if (["systemctl", "service", "sc", "net", "reg", "get-service", "get-process", "tasklist", "taskkill", "wsl"].includes(exe)) findings.add("system_utility");
   if (removal.has(exe)) deny("raw removal command");
   if (dialect === "ps" && !head.quoted && /^\[(?:system\.)?io\.(?:file|directory)\]::delete$/i.test(head.text)) deny("direct PowerShell filesystem deletion");
   if (exe === "wsl" && ["-e", "--exec"].includes(args[0])) {
     if (argv.length < 2) deny("missing WSL command payload");
-    inspectWords(argv.slice(1), depth + 1, "sh", []);
+    inspectWords(findings, argv.slice(1), depth + 1, "sh", []);
   }
   inspectDestructiveUtility(exe, args);
   if (dialect === "ps" && variableMutators.has(exe)) inspectVariableMutation(argv);
@@ -154,16 +175,17 @@ function inspectWords(words: Word[], depth: number, dialect: Dialect, heredocs: 
       if (["-exec", "-execdir", "-ok", "-okdir"].includes(args[j])) {
         let end = j + 1;
         while (end < args.length && ![";", "+"].includes(args[end])) end++;
-        inspectWords(argv.slice(j + 1, end), depth + 1, dialect, []);
+        inspectWords(findings, argv.slice(j + 1, end), depth + 1, dialect, []);
         j = end;
       }
     }
   }
   if (exe === "eval" || (dialect === "ps" && ["invoke-expression", "iex"].includes(exe))) {
     if (argv.some(w => w.dynamic)) deny("dynamic shell evaluation");
-    inspect(args.join(" "), depth + 1, dialect);
+    inspect(findings, args.join(" "), depth + 1, dialect);
   }
   if (shells.has(exe)) {
+    findings.add("shell_wrapper");
     const ps = exe === "powershell" || exe === "pwsh", cmd = exe === "cmd";
     if (ps && args.some(a => {
       const option = a.toLowerCase().split(":")[0];
@@ -174,14 +196,15 @@ function inspectWords(words: Word[], depth: number, dialect: Dialect, heredocs: 
       if (payload + 1 >= args.length) deny("missing shell command payload");
       const selected = ps || cmd ? argv.slice(payload + 1) : argv.slice(payload + 1, payload + 2);
       if (selected.some(w => w.dynamic)) deny("dynamic shell payload");
-      inspect(selected.map(w => w.text).join(" "), depth + 1, ps ? "ps" : cmd ? "cmd" : "sh");
+      inspect(findings, selected.map(w => w.text).join(" "), depth + 1, ps ? "ps" : cmd ? "cmd" : "sh");
     } else if (!ps && !cmd) {
+      findings.add("custom_script");
       for (const h of heredocs) h.shell = true;
     }
   }
 }
 
-function inspect(input: string, depth = 0, dialect: Dialect = "sh", expansionOnly = false): void {
+function inspect(findings: Set<AdvisoryCategory>, input: string, depth = 0, dialect: Dialect = "sh", expansionOnly = false): void {
   if (depth > 12 || input.length > 100_000 || input.includes("\0")) deny("uninspectable nested shell command");
   let words: Word[] = [], text = "", dynamic = false, quoted = false, started = false;
   let quote = expansionOnly ? '"' : "", redirection = "", segmentDocs: HereDoc[] = [], pendingDocs: HereDoc[] = [], invoked = false;
@@ -196,7 +219,7 @@ function inspect(input: string, depth = 0, dialect: Dialect = "sh", expansionOnl
   const end = () => {
     flush();
     if (redirection) deny("missing redirection target");
-    if (!expansionOnly) inspectWords(words, depth, dialect, segmentDocs, invoked);
+    if (!expansionOnly) inspectWords(findings, words, depth, dialect, segmentDocs, invoked);
     invoked = false;
     words = []; segmentDocs = [];
   };
@@ -246,14 +269,14 @@ function inspect(input: string, depth = 0, dialect: Dialect = "sh", expansionOnl
     }
     if ((dialect === "sh" || dialect === "ps") && c === "$" && next === "(") {
       const close = substitution(i + 2);
-      inspect(input.slice(i + 2, close), depth + 1, dialect);
+      inspect(findings, input.slice(i + 2, close), depth + 1, dialect);
       dynamic = true; started = true; i = close; continue;
     }
     if (dialect === "sh" && c.charCodeAt(0) === 96) {
       let close = i + 1;
       for (; close < input.length && input[close].charCodeAt(0) !== 96; close++) if (input[close] === "\\") close++;
       if (close >= input.length) deny("unterminated command substitution");
-      inspect(input.slice(i + 1, close), depth + 1, "sh");
+      inspect(findings, input.slice(i + 1, close), depth + 1, "sh");
       dynamic = true; started = true; i = close; continue;
     }
     if ((c === "$" && dialect !== "cmd") || ((c === "%" || c === "!") && dialect === "cmd")) dynamic = true;
@@ -266,7 +289,7 @@ function inspect(input: string, depth = 0, dialect: Dialect = "sh", expansionOnl
     if ((c === "<" || c === ">") && dialect === "sh") {
       if (next === "(") {
         const close = substitution(i + 2);
-        inspect(input.slice(i + 2, close), depth + 1, dialect);
+        inspect(findings, input.slice(i + 2, close), depth + 1, dialect);
         dynamic = true; started = true; i = close; continue;
       }
       if (started && /^\d+$/.test(text) && !quoted) { text = ""; started = false; } else flush();
@@ -280,6 +303,7 @@ function inspect(input: string, depth = 0, dialect: Dialect = "sh", expansionOnl
     const brace = (c === "{" || c === "}") && !started && (!next || /[\s;]/.test(next));
     if (";&|()\n\r".includes(c) || brace) {
       if (dialect === "ps" && invoked && c === "(" && !started && words.length === 0) deny("dynamic PowerShell invocation");
+      if (";&|()".includes(c) || brace) findings.add("compound_command");
       end();
       if (dialect === "ps" && c === "&") invoked = true;
       if (c === "\n" && pendingDocs.length) {
@@ -292,8 +316,8 @@ function inspect(input: string, depth = 0, dialect: Dialect = "sh", expansionOnl
             const line = input.slice(cursor, last).replace(/\r$/, "");
             if ((doc.stripTabs ? line.replace(/^\t+/, "") : line) === doc.delimiter) {
               const body = input.slice(start, cursor);
-              if (doc.shell) inspect(body, depth + 1, "sh");
-              else if (!doc.quoted && /[$\x60]/.test(body)) inspect(body, depth + 1, "sh", true);
+              if (doc.shell) inspect(findings, body, depth + 1, "sh");
+              else if (!doc.quoted && /[$\x60]/.test(body)) inspect(findings, body, depth + 1, "sh", true);
               i = last; found = true; break;
             }
             if (newline < 0) break;
@@ -313,6 +337,9 @@ function inspect(input: string, depth = 0, dialect: Dialect = "sh", expansionOnl
   if (pendingDocs.length) deny("unterminated here-document");
 }
 
-export function assertFullAccessSafety(command: string): void {
-  inspect(command);
+export function assertFullAccessSafety(command: string): SafetyAdvisory[] {
+  const findings = new Set<AdvisoryCategory>();
+  // Any hard denial still throws before advisory results can be returned.
+  inspect(findings, command);
+  return [...findings].map(category => ({category, severity: "advisory", reason: advisoryReasons[category], requiresAdditionalAuthorization: false}));
 }

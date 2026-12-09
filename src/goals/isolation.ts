@@ -4,7 +4,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import type { Workspace } from "../guard.js";
-import type { GoalIsolation } from "./types.js";
+import type { GoalIsolation, GoalRecord } from "./types.js";
+import type { CodexProConfig } from "../config.js";
 import type { GoalStore } from "./store.js";
 
 function git(cwd: string, args: string[], max = 4_000_000): string {
@@ -14,6 +15,23 @@ function git(cwd: string, args: string[], max = 4_000_000): string {
 }
 function canonical(value: string): string { try { return fs.realpathSync.native(value); } catch { return path.resolve(value); } }
 function samePath(a: string,b: string): boolean { const left=canonical(a),right=canonical(b); return process.platform==="win32"?left.toLowerCase()===right.toLowerCase():left===right; }
+
+// Goal storage is protected from normal workspace access. Verify the exact
+// internal worktree before allowing the worker or review path to read it.
+export function verifyFullGoalIsolation(config: CodexProConfig, store: GoalStore, record: GoalRecord): string {
+  if (!record.isolation || !/^ws_[a-f0-9]{24}$/.test(record.workspaceId)) throw new Error("Goal isolation identity is unavailable.");
+  const stateRoot = fs.realpathSync.native(config.goalDir);
+  const storeRoot = fs.realpathSync.native(store.baseDir);
+  const expectedRoot = path.join(storeRoot, "worktrees", path.basename(store.worktreeDir(record.id)));
+  const actualRoot = fs.realpathSync.native(record.isolation.root);
+  if (path.relative(path.join(stateRoot, record.workspaceId), storeRoot) !== "" ||
+      path.relative(expectedRoot, actualRoot) !== "" ||
+      path.relative(record.isolation.root, actualRoot) !== "" ||
+      !fs.lstatSync(expectedRoot).isDirectory()) {
+    throw new Error("Goal isolation identity cannot be verified for Full execution.");
+  }
+  return actualRoot;
+}
 
 export interface SourceGitState { head: string; fingerprint: string; dirtyPaths: string[]; }
 function statusPaths(raw: string): string[] {

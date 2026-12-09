@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import os from "node:os";
+import { createScratch, removeScratch } from "../dist/scratchSafety.js";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { loadConfig } from "../dist/config.js";
 import { PathGuard } from "../dist/guard.js";
 import { buildPackageGraph } from "../dist/packageGraph.js";
-import { gitHistory, gitShow, gitBlame, gitDiffStatus } from "../dist/gitOps.js";
+import { gitHistory, gitShow, gitBlame, gitDiffStatus, gitDiff, gitDiffStats } from "../dist/gitOps.js";
 import { preflightChanges } from "../dist/preflightOps.js";
-const rootRaw=await fs.mkdtemp(path.join(os.tmpdir(),"codexpro-git-intel-")); const root=await fs.realpath(rootRaw);
+const scratch=await createScratch(); const root=scratch.root;
 const run=(a)=>{const r=spawnSync("git",a,{cwd:root,encoding:"utf8"});if(r.status!==0)throw new Error(r.stderr||r.stdout);};
+try {
 await fs.mkdir(path.join(root,"packages","a","src"),{recursive:true});
 await fs.mkdir(path.join(root,"packages","b"),{recursive:true});
 await fs.writeFile(path.join(root,"package.json"),JSON.stringify({private:true,workspaces:["packages/*"]}));
@@ -18,7 +19,6 @@ await fs.writeFile(path.join(root,"packages","b","package.json"),JSON.stringify(
 await fs.writeFile(path.join(root,"packages","a","src","index.js"),"export const a=1;\n");
 run(["init"]); run(["add","."]); run(["-c","user.email=t@example.com","-c","user.name=T","commit","-m","initial"]);
 const config=loadConfig(["--root",root,"--allow-root",root]); const ws={id:"ws_git_intel",root,openedAt:new Date().toISOString()}; const guard=new PathGuard(config);
-try {
  const graph=await buildPackageGraph(config,guard,ws);
  assert(graph.packages.some(p=>p.name==="@x/a")); assert(graph.edges.some(e=>e.from==="@x/b"&&e.to==="@x/a"));
  const history=gitHistory(config,guard,ws,{maxCount:5,path:"packages/a/src/index.js"}); assert.equal(history.commits.length,1);
@@ -31,5 +31,28 @@ try {
  for (let i=0;i<80;i+=1) await fs.writeFile(path.join(root,"untracked-bulk",`fixture-${String(i).padStart(3,"0")}-long-name.txt`),"x\n");
  const boundedStatus=gitDiffStatus({...config,maxOutputBytes:256},guard,ws);
  assert(boundedStatus.includes("?? untracked-bulk/"),`bounded untracked status was lost: ${boundedStatus}`);
+ const full=loadConfig(["--root",root,"--access-profile","full"]);
+ const fullGuard=new PathGuard(full);
+ await fs.mkdir(path.join(root,"dist"));
+ await fs.writeFile(path.join(root,"dist/.env"),"synthetic historical protected content\n");
+ await fs.writeFile(path.join(root,"dist/literal[1].txt"),"ordinary original\n");
+ await fs.writeFile(path.join(root,"dist/literal1.txt"),"unrelated original\n");
+ run(["add","--","dist"]);run(["-c","user.email=t@example.com","-c","user.name=T","commit","-m","fixture"]);
+ await fs.writeFile(path.join(root,"dist/.env"),"synthetic changed protected content\n");
+ await fs.writeFile(path.join(root,"dist/literal[1].txt"),"ordinary changed\n");
+ await fs.writeFile(path.join(root,"dist/literal1.txt"),"unrelated changed\n");
+ assert.throws(()=>gitDiff(full,fullGuard,ws),/blocked|protected/i);
+ assert.throws(()=>gitDiff(full,fullGuard,ws,"dist"),/blocked|protected/i);
+ assert.throws(()=>gitDiffStats(full,fullGuard,ws,"dist"),/blocked|protected/i);
+ assert.throws(()=>gitShow(full,fullGuard,ws,{revision:"HEAD"}),/blocked|protected/i);
+ const literal=gitDiff(full,fullGuard,ws,"dist/literal[1].txt");
+ assert.match(literal,/ordinary changed/);
+ assert.doesNotMatch(literal,/unrelated|protected content/);
+ assert.match(gitShow(full,fullGuard,ws,{path:"dist/literal[1].txt"}).text,/ordinary original/);
+ const sub=path.join(root,"dist"); const subConfig=loadConfig(["--root",sub,"--access-profile","full"]);
+ assert.throws(()=>gitDiff(subConfig,new PathGuard(subConfig),{...ws,root:sub}),/repository root|outside/i);
+ assert.throws(()=>gitBlame(subConfig,new PathGuard(subConfig),{...ws,root:sub},{path:"literal[1].txt"}),/repository root|outside/i);
+ assert.throws(()=>gitBlame(full,fullGuard,ws,{path:"dist/.env"}),/blocked|protected/i);
+ assert.equal(gitBlame(full,fullGuard,ws,{path:"dist/literal[1].txt"}).lines[0].text,"ordinary original");
  console.log("git intelligence smoke passed");
-} finally { await fs.rm(rootRaw,{recursive:true,force:true}); }
+} finally { await removeScratch(scratch); }
