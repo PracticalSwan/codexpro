@@ -56,7 +56,7 @@ try{
   npm(['install','-g','--ignore-scripts',oldArchive]);
   const oldManifest=fs.readFileSync(path.join(packageRoot,'package.json'));
   let calls=0;
-  const legacyResult=await legacy.runAutoUpdate({packageRoot,userHome:home,enabled:true,deps:{busy:()=>false,read:async url=>{calls++;assert(url.endsWith('/releases/latest'));return Buffer.from(JSON.stringify(old));},install:()=>assert.fail('legacy updater must not install')}});
+  const legacyResult=await legacy.runAutoUpdate({packageRoot,userHome:home,enabled:true,deps:{busy:()=>false,read:async url=>{calls++;assert(url.endsWith('/releases/latest'));return Buffer.from(JSON.stringify(old));},install:()=>assert.fail('legacy updater must not reinstall its current version')}});
   assert.equal(legacyResult.state,'current');assert.equal(calls,1);
   const bytes=fs.readFileSync(nextArchive);
   const file=path.basename(nextArchive),url=next.assets[0].browser_download_url;
@@ -67,9 +67,14 @@ try{
   assert.equal(fs.existsSync(path.join(globalRoot,'.codexpro-full-update.lock')),false);
   const workflow=fs.readFileSync('.github/workflows/release.yml','utf8');
   assert.match(workflow,/--latest=false/);
-  assert.match(workflow,/release_flags\+=\(--prerelease\)/);
-  assert.equal((workflow.match(/releases\/latest.*v0\.35\.3/g)||[]).length,2);
-  console.log('Legacy upgrade protection passed; actual Node '+process.versions.node+', incompatible fixture '+targetEngine);
+  assert.match(workflow,/gh release create "\$GITHUB_REF_NAME" --prerelease/);
+  assert.match(workflow,/--verify-tag/);
+  assert.match(workflow,/--json isPrerelease --jq '\.isPrerelease'\)" = true/);
+  const publishStep=workflow.split('      - name: Create GitHub release')[1];
+  assert(publishStep,'release creation step must exist');
+  assert.doesNotMatch(publishStep,/\bv\d+\.\d+\.\d+\b/,'qualification workflow must not pin historical versions');
+  assert.doesNotMatch(workflow,/releases\/latest/,'candidate creation must not require a fixed Latest endpoint');
+  console.log('Engine-aware migration refusal and version-independent qualification staging passed; actual Node '+process.versions.node+', incompatible fixture '+targetEngine);
 }finally{
   if(oldEnv===undefined)delete process.env.npm_config_prefix;else process.env.npm_config_prefix=oldEnv;
   if(oldOffline===undefined)delete process.env.npm_config_offline;else process.env.npm_config_offline=oldOffline;

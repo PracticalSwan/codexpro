@@ -4,7 +4,7 @@
 
 | Requirement | Check |
 | --- | --- |
-| Node.js 22+ (latest patched Node.js 24 LTS recommended) and npm | `node --version`, `npm --version` |
+| **Node.js 22 or newer (required)**; maintained LTS recommended (patched Node.js 24 LTS preferred), plus npm | `node --version`, `npm --version` |
 | Git for repository intelligence, checks and Goals | `git --version` |
 | Bash for shell-backed operations | On Windows install Git for Windows, or explicitly configure WSL |
 | Official OpenAI tunnel-client for default transport | Download the matching OS/architecture asset from [tunnel-client releases](https://github.com/openai/tunnel-client/releases/latest) |
@@ -14,7 +14,7 @@ Supported platforms are Windows, Linux and macOS (Intel or Apple Silicon). Use a
 
 ## Install
 
-Install the current [stable v0.36.1 release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.1) from the release list. It requires Node.js 22+ and has passed cross-platform package and release-integrity checks and live Windows Full Tunnel qualification. Verify its archive and signed provenance before installing.
+Install from the [latest stable release](https://github.com/PracticalSwan/codexpro/releases/latest). Node.js 22+ is mandatory; Node.js 20 and earlier are unsupported. The current v0.36.1 package passed cross-platform package and release-integrity checks and live Windows Full Tunnel qualification. Verify its archive and signed provenance before installing. npm's `engines` declaration alone is advisory unless `engine-strict` is enabled (see [npm engines](https://docs.npmjs.com/files/package.json/#engines)); do not bypass the requirement with `--force`. If migrating an older installation, follow the [migration steps](#nodejs-compatibility-migration) first. The command below pins the verified current package.
 
 ```bash
 npm install -g --engine-strict=true --force=false https://github.com/PracticalSwan/codexpro/releases/download/v0.36.1/codexpro-full-0.36.1.tgz
@@ -25,7 +25,7 @@ codexpro --version
 
 The package passed hosted Windows x64, Ubuntu x64, Intel macOS and Apple Silicon macOS checks on Node 22/24; live ChatGPT Full Tunnel qualification was performed on Windows x64. Other real-world onboarding environments and alternative public transports are best-effort until additional evidence is available.
 
-Stop only the intended owned runtime before replacing an existing installation, and manually start it afterward. The engine-aware updater discovers stable releases from the release list; legacy updaters remain pinned to v0.35.3 through the GitHub latest endpoint. Do not treat the legacy GitHub latest endpoint as the highest available version. For newer releases, use the matching tarball and SHA-256 sidecar from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases). The upstream npm package `codexpro@latest` is not CodexPro Full.
+Stop only the intended owned runtime before replacing an existing installation, and manually start it afterward. GitHub Latest now identifies the qualified stable release. The engine-aware updater discovers strictly newer stable releases from the release list and excludes qualification pre-releases. For newer releases, use the matching tarball and SHA-256 sidecar from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases). The upstream npm package `codexpro@latest` is not CodexPro Full.
 
 ### Verify a downloaded package
 
@@ -190,7 +190,14 @@ Replace the placeholder IDs. Two live launchers cannot share one OpenAI tunnel I
 
 ### Node.js compatibility migration
 
-Before upgrading from v0.35.3 or earlier, upgrade Node.js to a maintained version (22 minimum, patched 24 LTS recommended), verify the intended npm prefix and stop only the owned runtime when authorized. Install the exact verified newer release manually using npm install -g --engine-strict=true --force=false with its archive. The pre-engine-check updater consults GitHub's /releases/latest endpoint and cannot safely enforce the new Node floor. That endpoint deliberately remains on v0.35.3; newer stable releases must not be marked latest while legacy updaters can reach it. This legacy routing is not a recommendation to continue using Node 20. Use the release list rather than the latest shortcut. The new updater checks a bounded release list, performs an engine-strict dry-run and enforces engines during installation. Unsupported engines leave the existing installation untouched.
+**Node.js 22+ is required.** Node.js 20 and earlier are unsupported; see the [Node.js release schedule](https://nodejs.org/en/about/previous-releases). GitHub Latest is no longer pinned to v0.35.3. The immutable updater in v0.35.3 and earlier can select a newer release without enforcing its Node engine requirement. It may replace an incompatible installation; the new updater cannot retroactively protect older installed code.
+
+1. Before starting a legacy installation on an unsupported Node version, disable its automatic updates using `codexpro settings user-default --auto-update off` where supported (v0.35.3 supports this command). If the old CLI cannot run, do not launch it; upgrade Node first.
+2. Upgrade to a maintained Node.js release (22 minimum, patched 24 LTS recommended). Verify `node --version`, `npm --version`, `npm prefix -g` and the intended CLI path. Stop only the owned runtime if replacement requires it.
+3. Download the matching archive and sidecar from [Latest](https://github.com/PracticalSwan/codexpro/releases/latest), verify checksums and provenance as described above, and install manually with `npm install -g --engine-strict=true --force=false ./codexpro-full-VERSION.tgz` (substitute the actual filename). Check `codexpro --version` and `codexpro doctor`; manually start the intended profile. Re-enable automatic updates only if desired.
+4. If a legacy automatic update already replaced a package under an unsupported engine, upgrade Node and reinstall the verified archive using the same procedure. Preserve saved profiles and trust state.
+
+The engine-aware updater checks a bounded stable release list, performs an engine-strict dry-run and enforces engines during installation. An incompatible target is rejected before package replacement.
 
 Global npm installations using the engine-aware updater check for strictly newer stable GitHub releases at manual startup and verify the archive checksum. Updates defer if runtime ownership is active or uncertain. After a successful update, run `codexpro start` again. Disable with `codexpro settings user-default --auto-update off`, restore with `on`, or use `codexpro start --auto-update off` for one launch. A failed replacement may retain a lock requiring operator review.
 

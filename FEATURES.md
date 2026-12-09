@@ -4,7 +4,7 @@ CodexPro exposes MCP tools according to the running configuration and workspace 
 
 ## Architecture and scope
 
-CodexPro Full is a local MCP server and launcher. ChatGPT discovers the advertised tools, submits structured arguments, and receives bounded results. The server resolves the workspace, applies capability and path policy, executes the operation locally, and returns evidence. With the default OpenAI transport, the official tunnel-client forwards requests to the loopback HTTP server; no public project listener is needed. Alternative HTTP transports and local stdio use the same underlying tool implementations.
+CodexPro Full is a local MCP server and launcher requiring Node.js 22 or newer. See [Getting started](GETTING_STARTED.md) for supported environments, verified installation and legacy migration. ChatGPT discovers the advertised tools, submits structured arguments, and receives bounded results. The server resolves the workspace, applies capability and path policy, executes the operation locally, and returns evidence. With the default OpenAI transport, the official tunnel-client forwards requests to the loopback HTTP server; no public project listener is needed. Alternative HTTP transports and local stdio use the same underlying tool implementations.
 
 | Layer | Responsibility |
 | --- | --- |
@@ -105,6 +105,8 @@ The examples in this guide omit `workspace_id` for readability; pass the returne
 Inspect `operation_status` after a lost or uncertain response. `revert_operation` and `restore_checkpoint` are conditional recovery operations, not repository resets; neither should replace a fresh diff review. See [checkpoints](docs/checkpoints.md) and [transaction recipes](docs/usage-workflows.md).
 
 ## Execution and verification
+
+The shared accident-prevention guard checks direct commands in Safe and Full Bash, including recognized nested invocations and selected destructive operations. Workspace policy applies to each requested batch resource and to managed process, verification and Goal launches. Trusted project hooks can be created, reviewed, enabled and revoked locally; editing hook configuration does not grant trust. See [workspace policy](docs/workspace-policy.md) and [hooks](docs/hooks.md). These controls are bounded safeguards, not an OS sandbox.
 
 `bash` runs a bounded command in a workspace-relative directory. It reports structured termination, exit status, output and truncation evidence. Native Windows Bash rejects inline commands above 8,000 UTF-16 code units before launching; use a guarded file edit and an inspected script for longer work. Windows auto mode prefers Git for Windows; WSL is an explicit selection.
 

@@ -32,9 +32,9 @@ HTTP 回退模式可使用 `codexpro connection-test --root /path/to/repo`，该
 
 v0.36.1 提供 **Settings > Hooks** 本地命令快捷入口，以及 `codexpro hooks project status|init|add|enable|disable` 命令。创建、添加钩子不会自动授予信任；请先检查事件、可执行文件、参数和实际脚本，再确认配置的 SHA-256 指纹。禁用会撤销信任并保留配置。仍可使用 `codexpro trust hooks` 和 `codexpro hooks staged-commit`。详见[钩子说明](docs/hooks.md)。Shell 安全检查仅用于防止误操作，不是操作系统沙箱，也不能保证拦截任意动态执行或同一用户权限下的代码。
 
-## 为什么旧版自动更新器不提供较新的发行版？
+## 支持哪些 Node.js 版本？如何升级旧版？
 
-旧版更新器无法强制检查新的 Node.js 版本要求，因此 GitHub 的 latest 接口保留 v0.35.3；较新版本应从完整发行列表选择。请先升级至仍维护的 Node.js 22 或 24，然后使用 npm 的 engine-strict 选项手动安装已验证的发行包。当前 [v0.36.1 稳定版](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.1) 已通过软件包检查和 Windows Full Tunnel 实际连接验证。新版更新器会检查 Node.js 兼容性，并从完整发行列表选择稳定版本。详见 [Node.js 兼容性迁移](GETTING_STARTED.md#nodejs-compatibility-migration)。
+必须使用 Node.js 22 或更高版本，推荐仍受维护的 LTS（已安装最新安全补丁的 Node.js 24 LTS）。不再支持 Node.js 20 及更早版本。[GitHub Latest](https://github.com/PracticalSwan/codexpro/releases/latest) 指向已验证的稳定版。v0.35.3 及更早版本的更新器不会强制检查引擎要求，可能安装不兼容的软件包。在不受支持的 Node.js 环境中启动旧版前，请禁用自动更新，先升级 Node.js，再使用 `--engine-strict=true --force=false` 手动安装已验证的发行包。若旧更新器已替换软件包，请升级 Node.js 后重新安装。新版更新器会在安装前及安装时检查引擎兼容性。详见 [Node.js 兼容性迁移](GETTING_STARTED.md#nodejs-compatibility-migration)。
 
 ## 为什么更新安装包后，运行中的服务版本没有改变？
 

@@ -14,12 +14,13 @@ CodexPro runs on your computer and connects a compatible ChatGPT session to expl
 - Edit files within configured permissions, run tests and review changes.
 - Recover interrupted work using operation receipts, checkpoints and task snapshots.
 - Use optional code intelligence, durable verification jobs, Goals and Testing Labs.
+- Configure workspace permissions, bounded accident-prevention guards and explicitly trusted local hooks.
 
 ## Quick start
 
-Requires Node.js 22+ (latest patched Node.js 24 LTS recommended), Git for repository workflows, Windows/Linux/macOS (Intel or Apple Silicon), and a ChatGPT account with appropriate custom MCP access.
+**Node.js 22 or newer is required** (use a maintained LTS release; patched Node.js 24 LTS recommended). Node.js 20 and earlier are unsupported. You also need npm, Git for repository workflows, a Windows/Linux/macOS host (Intel or Apple Silicon), and a ChatGPT account with appropriate custom MCP access.
 
-1. Install `codexpro-full` from [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases) and complete the one-time tunnel setup in [Getting started](GETTING_STARTED.md).
+1. Install `codexpro-full` from the [latest stable GitHub release](https://github.com/PracticalSwan/codexpro/releases/latest) using the engine-strict installation command in [Getting started](GETTING_STARTED.md). If upgrading an older installation, follow the Node.js migration guidance first. Complete the one-time tunnel setup in the same guide.
 2. Run these commands in your project:
 
    ```bash

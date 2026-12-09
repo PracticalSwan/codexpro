@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 const REPO = 'https://github.com/PracticalSwan/codexpro';
-// The legacy /latest endpoint stays on the Node20-compatible release.
+// Discover strictly newer stable releases independently of the GitHub Latest designation.
 const RELEASES = 'https://api.github.com/repos/PracticalSwan/codexpro/releases?per_page=30';
 const HOSTS = new Set(['github.com','api.github.com','release-assets.githubusercontent.com','objects.githubusercontent.com']);
 const PACKAGE = 'codexpro-full';

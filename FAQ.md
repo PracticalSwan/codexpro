@@ -28,9 +28,9 @@ For a root outside the allowed roots, add the specific root in settings and manu
 
 The launcher may recover an exited or persistently unhealthy tunnel-client child without restarting the local MCP runtime. Transport remains unavailable until readiness succeeds. Check `codexpro status` and `connection_diagnostics` if recovery fails.
 
-## Why does the legacy automatic updater not offer the newer release?
+## Which Node.js versions are supported, and how do I upgrade an old installation?
 
-The old updater cannot enforce the new Node engine requirement. The legacy GitHub latest endpoint intentionally stays on v0.35.3, even when a newer stable release exists. Upgrade to maintained Node 22 or 24 and manually install the exact verified newer release with engine-strict npm options. The current [stable v0.36.1 release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.1) has passed package and live Windows Full Tunnel checks. Newer engine-aware updaters discover stable releases from the release list. See [Node compatibility migration](GETTING_STARTED.md#nodejs-compatibility-migration).
+Node.js 22 or newer is required; use a maintained LTS release (patched Node.js 24 LTS recommended). Node.js 20 and earlier are unsupported. [GitHub Latest](https://github.com/PracticalSwan/codexpro/releases/latest) points to the qualified stable release. Old updaters (v0.35.3 and earlier) can install an incompatible package because they do not enforce engines. Disable legacy auto-update before starting on an unsupported engine, upgrade Node first and install the verified package manually with `--engine-strict=true --force=false`. If an old updater already replaced the package, upgrade Node and reinstall. The newer updater checks compatibility before and during installation. See the step-by-step [Node compatibility migration](GETTING_STARTED.md#nodejs-compatibility-migration).
 
 ## Why does a package update not change the running server?
 

@@ -60,6 +60,6 @@ Verified/released = delivered; frozen = retained scope; retired = removed; super
 | 61 | P1 (P0 gate) | Reproduction-driven safety/reliability and operator evidence | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Released v0.36.0; operator live image/reconnection checks verified |
 | 62 | P0 | Public installation, onboarding and support | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Released v0.36.0; independent onboarding follow-up |
 | 63 | P0 | Release qualification and adoption gate | [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md) | Released stable v0.36.0; independent adoption follow-up |
-| 64 | P0 | Safety-layer and hook management maintenance | [plan](../superpowers/plans/2026-12-08-safety-hooks-maintenance.md) | Released stable v0.36.1 (non-latest); local, hosted, provenance, global install and live Windows qualification passed; temporary rollback artifacts cleaned |
+| 64 | P0 | Safety-layer and hook management maintenance | [plan](../superpowers/plans/2026-12-08-safety-hooks-maintenance.md) | Released stable v0.36.1 (GitHub Latest since 2026-12-09); local, hosted, provenance, global install and live Windows qualification passed; temporary rollback artifacts cleaned |
 
 Plan 48 supersedes deadline-specific Plans 22/23/26/28; jobs and batches from 24/25/27 remain supported. For future direction see [Architecture roadmap](ARCHITECTURE_ROADMAP.md).

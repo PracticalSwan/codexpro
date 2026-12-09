@@ -4,6 +4,8 @@
 
 ## 0.36.1 (2026-12-08)
 
+Release policy update (2026-12-09): the operator designated this exact qualified package as GitHub Latest and retired the historical v0.35.3 routing restriction. Node.js 22+ remains mandatory. Older immutable updaters do not enforce the engine floor; upgrade Node first and follow the [migration guide](GETTING_STARTED.md#nodejs-compatibility-migration). No change to the signed tag or release archive.
+
 - Harden bounded static Bash/PowerShell/cmd accident checks for quoting and escapes, nested commands, wrappers, substitutions, heredocs, dynamic evaluation and selected destructive Git operations. Recognize additional direct storage/synchronization operations, automatic PowerShell variable mutations, literal filesystem deletion methods and common CMD, PowerShell, BusyBox and WSL invocation forms. Apply the shared guard to Safe Bash as well; retain trusted scripts and normal development commands.
 - Apply blocked directory rules to descendants, recheck existing-file identity and metadata before mutation, preserve literal replacement text, and detect changed scratch-file metadata before owned cleanup.
 - Enforce batch resource policies, check/Goal launch authorization and resume session checks; managed processes use the calling session's effective policy and recheck cwd/limits before spawning.

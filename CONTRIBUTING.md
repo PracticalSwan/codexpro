@@ -4,6 +4,8 @@ Keep changes scoped to the CodexPro Full fork. Preserve CLI/protocol compatibili
 
 ## Development
 
+Node.js 22 or newer is required; use a maintained LTS version (patched Node.js 24 LTS recommended). Node.js 20 is used only in an isolated legacy-migration regression, not for development or supported operation. Confirm the intended Node/npm environment before installing dependencies.
+
 ```bash
 npm ci
 npm run build
@@ -23,7 +25,7 @@ Use a disposable test workspace, not a live user-owned runtime. See [development
 - Explain the problem, change and verification evidence.
 - Add focused regressions for behavior changes; describe security and compatibility implications.
 - Exclude secrets, private paths, runtime data and unrelated changes.
-- Documentation-only changes need link, command and diff checks rather than runtime suites.
+- Documentation-only changes need link, command and diff checks rather than runtime suites. Release-workflow changes require focused regression and CI checks. Publish qualification pre-releases without setting Latest; promote the exact verified artifact to Latest only after the authorized live gates pass.
 
 ## Documentation
 

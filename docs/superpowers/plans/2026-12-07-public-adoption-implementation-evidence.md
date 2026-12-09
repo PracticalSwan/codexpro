@@ -1,5 +1,7 @@
 # v0.36.0 implementation checkpoint — 2026-12-07
 
+> Historical evidence. On 2026-12-09 the operator superseded the legacy Latest routing restriction: v0.36.1 is GitHub Latest, Node.js 22+ is mandatory, and engine-aware update refusal and qualification staging remain required. The statements below describe the original qualification and its former release policy, not current instructions. See [development workflow](../../agentic/DEVELOPMENT_WORKFLOW.md#full-release-workflow).
+
 Companion to [master plan](2026-12-07-public-adoption-baseline.md) and [qualification specification](../specs/2026-12-07-public-adoption-qualification.md). This is partial implementation evidence, not a release or public-adoption claim.
 
 ## Source and runtime

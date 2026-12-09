@@ -102,14 +102,9 @@ jobs:
           RELEASE_FILE: ${{ steps.package.outputs.file }}
         run: |
           set -euo pipefail
-          # Keep the immutable legacy updater on its compatible release.
-          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')" = v0.35.3
-          # Safety and adoption candidates remain testable pre-releases until user-started connector qualification.
-          release_flags=()
-          if [[ "$GITHUB_REF_NAME" == v0.36.0 || "$GITHUB_REF_NAME" == v0.36.1 ]]; then
-            release_flags+=(--prerelease)
-          fi
-          gh release create "$GITHUB_REF_NAME" "${release_flags[@]}" \
+          # Every verified tag starts as a qualification pre-release. Promote the exact artifact
+          # to Latest only after authorized live qualification; never pin a historical version.
+          gh release create "$GITHUB_REF_NAME" --prerelease \
             "$RELEASE_FILE" \
             "$RELEASE_FILE.sha256" \
             --repo "$GITHUB_REPOSITORY" \
@@ -117,4 +112,4 @@ jobs:
             --latest=false \
             --generate-notes \
             --title "CodexPro Full ${GITHUB_REF_NAME#v}"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')" = v0.35.3
+          test "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease')" = true

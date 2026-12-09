@@ -14,12 +14,13 @@ CodexPro 在你的电脑上运行，通过 OpenAI Secure MCP Tunnel 或可选的
 - 在配置权限范围内编辑文件、运行测试并审查变更。
 - 通过操作回执、检查点及任务快照恢复中断的工作。
 - 按需使用代码智能、持久化验证任务、Goals 和 Testing Labs。
+- 配置工作区权限、有限的防误操作检查及需明确授予信任的本地钩子。
 
 ## 快速开始
 
-需要 Node.js 22+（推荐使用最新安全补丁的 Node.js 24 LTS）、Git（代码仓库工作流）、Windows/Linux/macOS（Intel 或 Apple Silicon），以及具备相应自定义 MCP 权限的 ChatGPT 账号。
+**必须使用 Node.js 22 或更高版本**（推荐仍受维护且已安装最新安全补丁的 Node.js 24 LTS）。不再支持 Node.js 20 及更早版本。还需要 npm、Git（代码仓库工作流）、Windows/Linux/macOS（Intel 或 Apple Silicon），以及具备相应自定义 MCP 权限的 ChatGPT 账号。
 
-1. 按照[安装指南](GETTING_STARTED.md)，从 [GitHub Releases](https://github.com/PracticalSwan/codexpro/releases) 安装 `codexpro-full`，完成一次性隧道配置。
+1. 按照[安装指南](GETTING_STARTED.md)，从 [GitHub 最新稳定版](https://github.com/PracticalSwan/codexpro/releases/latest) 使用 engine-strict 安装命令安装 `codexpro-full`。旧版用户应先按指南完成 Node.js 迁移，再进行一次性隧道配置。
 2. 在项目目录运行：
 
    ```bash
