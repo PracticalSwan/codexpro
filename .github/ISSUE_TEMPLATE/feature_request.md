@@ -4,8 +4,18 @@ about: Propose a focused improvement
 title: "[Feature] "
 ---
 
-**Problem:** Describe the workflow and current limitation.
+## Problem
 
-**Proposal:** Explain the smallest useful improvement, expected outcome, and compatibility or safety trade-offs.
+Describe the workflow and current limitation.
 
-**Evidence:** Include sanitized examples only. Do not include credentials, private files, personal data or unredacted logs.
+## Proposed improvement
+
+Explain the smallest useful change and expected outcome.
+
+## Compatibility and safety
+
+Describe any trade-offs or changed permissions.
+
+## Examples
+
+Include sanitized examples only. Do not share credentials, private files, personal data or raw logs.

@@ -1,3 +1,5 @@
+# Local implementation-agent prompt
+
 Read .ai-bridge/current-plan.md and execute it in small, reviewable steps.
 
 After each meaningful change, update .ai-bridge/agent-status.md with:

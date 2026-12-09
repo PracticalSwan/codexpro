@@ -5,10 +5,24 @@ title: "[Bug] "
 labels: bug
 ---
 
-**Environment:** CodexPro CLI version and live build revision (from `server_config`), OS/architecture, Node/npm/Git versions, Bash and tunnel-client versions where applicable, transport, tool/write/Bash modes and affected tool. State unavailable information explicitly; do not paste credentials or raw diagnostic logs.
+## Environment
 
-**Expected / observed:** Describe the difference and minimal reproduction using a disposable fixture.
+- CodexPro CLI version and live build revision (`server_config`):
+- OS / architecture:
+- Node, npm and Git versions:
+- Bash and tunnel-client versions (if relevant):
+- Transport, tool/write/Bash modes and affected tool:
 
-**Evidence:** Sanitized error/reason codes, completion status and relevant tool outputs. Do not include tokens, API keys, private paths, personal data, source code, profile files, or unredacted logs.
+## Expected behavior
 
-For vulnerabilities, follow SECURITY.md instead of a public issue.
+## Actual behavior
+
+## Steps to reproduce
+
+Use a small disposable fixture if possible.
+
+## Evidence
+
+Include sanitized error/reason codes, completion status and relevant output. Do not share tokens, API keys, private paths, personal data, source code, profiles or raw logs. Mark unavailable information explicitly.
+
+For vulnerabilities, use the [security reporting process](https://github.com/PracticalSwan/codexpro/blob/main/SECURITY.md) instead of a public issue.

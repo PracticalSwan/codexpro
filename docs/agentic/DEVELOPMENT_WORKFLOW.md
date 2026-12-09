@@ -11,7 +11,7 @@
 7. For explicit v0.36.0 implementation, reconcile the release/live baseline and follow the [master plan](../superpowers/plans/2026-12-07-public-adoption-baseline.md). Capture reproducible baseline measurements before optimization. The [adoption qualification specification](../superpowers/specs/2026-12-07-public-adoption-qualification.md) and [public launch checklist](../../PUBLIC_LAUNCH_CHECKLIST.md) gate recommendations separately from software release. Document unsupported/unverified paths and incomplete human validation; do not infer readiness from CI alone. Planning-only work requires document/link/diff checks, not runtime suites or benchmarks.
 
 ## Verification policy
-- Documentation-only changes: inspect generated Markdown, links/paths, feature coverage, and Git diff; do not run runtime test suites.
+- Documentation-only changes: review rendered structure, audience and navigation, Markdown headings/fences, local links and anchors, source-backed commands and feature coverage, bilingual/website parity, and Git diff. Move detailed reference material to its canonical guide; keep release history and qualification evidence separate from onboarding. Do not run runtime test suites.
 - Local module behavior: focused smoke + `npm run build`.
 - Git-backed workspace analysis must use Git's tracked and non-ignored untracked inventory; explicitly tracked ignored paths remain eligible, and non-Git workspaces retain guarded discovery. Every candidate still passes PathGuard and text/size checks. Regression fixtures must cover ignored generated outputs, legitimate untracked source, force-tracked ignored files, and non-Git roots.
 - Shared MCP/tool registration/config: focused smoke + `npm run build` + `npm run smoke`.

@@ -1,4 +1,4 @@
-# Activity Log
+# Activity log
 
 CodexPro keeps a bounded, sanitized activity/evidence ledger outside each project under the per-user activity directory. It is audit evidence, not an event-sourced execution engine.
 
@@ -19,6 +19,8 @@ For a bounded recent check/operation review:
 ```
 
 This is an `activity_log` argument object; add the actual `workspace_id` for a shared runtime. Continue using the returned `nextSequence` as the next `after_sequence`. Do not derive an OS process ID, command exit status or transaction success from a summary alone. Follow the recorded operation/check/Goal identifiers to the detailed evidence where available.
+
+## Retention and configuration
 
 By default, the ledger retains up to 2,000 records and 2,000,000 bytes per configured store boundary; inspect the runtime configuration rather than assuming historical records remain available. Operators can tune `CODEXPRO_MAX_ACTIVITY_RECORDS` and `CODEXPRO_MAX_ACTIVITY_BYTES`. Rotation means the absence of a record is not proof that an operation never occurred.
 

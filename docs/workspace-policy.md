@@ -1,10 +1,19 @@
-# Workspace policy - CodexPro Full
+# Workspace policy
 
 CodexPro can load an optional `.codexpro-policy.json` from the root of each opened workspace. The file is local project policy: it can make the active global/profile configuration more restrictive, but it cannot grant new access or authority.
 
 ## Format
 
-Schema `"version": 1` remains fully supported. Schema `"version": 2` adds ordered `toolRules` while preserving all version 1 fields. Supported fields are `blockedGlobs`, `importantFiles`, `recommendedVerification`, tighter `bashMode`, `writeMode`, `toolMode`, `codexSessions`, `analysisEnabled`, `allowGitPush`, `codeGraphEnabled`, `lspEnabled`, `artifactExportEnabled`, `goalsEnabled`, `limits`, and `analysisLimits`. Resource ceilings under `limits` include read/write/search/process/check/operation/archive/document/export limits plus `maxGoals`, `maxGoalTasks`, and `maxGoalWorkers`. Unknown fields are rejected.
+Schema version 1 remains supported. Version 2 adds ordered `toolRules` and preserves version 1 fields. Unknown fields are rejected.
+
+| Area | Fields |
+| --- | --- |
+| Project context | `blockedGlobs`, `importantFiles`, `recommendedVerification` |
+| Modes | `bashMode`, `writeMode`, `toolMode`, `codexSessions` |
+| Capability gates | `analysisEnabled`, `allowGitPush`, `codeGraphEnabled`, `lspEnabled`, `artifactExportEnabled`, `goalsEnabled` |
+| Resource ceilings | `limits`, `analysisLimits`; includes read/write/search/process/check/operation/archive/document/export ceilings and `maxGoals`, `maxGoalTasks`, `maxGoalWorkers` |
+
+### Example: restrict a workspace
 
 ```json
 {
@@ -39,7 +48,24 @@ After an operator-authorized manual relaunch, reopen the workspace, inspect `eff
 
 Version 2 may add `toolRules` entries with `action`, `resource`, and `effect` (`allow` or `deny`). Rules are evaluated in declaration order and the last matching rule wins for each resource. No matching rule preserves the already-authorized global/profile behavior; an `allow` rule therefore never enables a tool or capability that is otherwise disabled.
 
-Filesystem resources use workspace-relative POSIX-style paths, Bash resources use normalized full command text, and `git_push` resources use `remote/branch`. The `write` action is an umbrella restriction for the actual mutation tools `write`, `edit`, `apply_patch`, and `apply_change_set`; tool-specific rules still participate in declaration order, so the last matching rule wins. `prepare_change_set` is non-mutating and may be governed independently with a `prepare_change_set` rule. Prepared change sets are rechecked against their stored target paths immediately before application, and a deny on any member rejects the entire transaction before mutation. Multi-resource operations are denied when any target resolves to a deny rule. Starting in v0.36.1, the evaluator checks each batch read path and search root (`read_many` inherits `read`, `search_many` inherits `search`); `start_workspace_process` inherits Bash rules. Verification checks and Goal execution are authorized against their discovered commands at launch/resume. Search rules govern the requested root, not all descendants returned by a query; use `blockedGlobs` for directory-wide exclusion. Blocked directory globs apply to descendants as well as the directory itself. Policy is not a sandbox for code executed by trusted scripts or already-running workers. The `codexpro` supertool passes through the same evaluator as the explicit child tool. Interactive `ask` rules remain unavailable. MCP SDK v2 does not enable them by package version alone; until the connected ChatGPT client proves a supported server-driven approval path, `effect:"ask"` is rejected by policy validation and authority remains allow/deny only.
+### Resource matching
+
+| Resource | Matching format |
+| --- | --- |
+| Filesystem | Workspace-relative POSIX-style paths |
+| Bash | Normalized full command text |
+| Git push | `remote/branch` |
+
+- `write` is an umbrella restriction for `write`, `edit`, `apply_patch` and `apply_change_set`. Tool-specific rules participate in declaration order; the last matching rule wins.
+- `prepare_change_set` is non-mutating and can be governed independently. Application rechecks every stored target; a denied member rejects the transaction before mutation.
+- `read_many` inherits `read` rules for each path; `search_many` inherits `search` for each requested root. Search rules govern roots, not every returned descendant. Use `blockedGlobs` for directory-wide exclusion; blocked directories also exclude descendants.
+- `start_workspace_process` inherits Bash rules. Verification checks and Goals authorize discovered commands at launch/resume. The `codexpro` supertool uses the same evaluator.
+
+### Limits of policy
+
+Policy is not a sandbox for trusted scripts or already-running workers. Interactive `ask` effects remain unsupported and are rejected; an MCP SDK version does not prove the client supports server-driven approvals. Authority remains allow/deny only.
+
+### Example: action and resource rules
 
 ```json
 {

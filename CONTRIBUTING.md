@@ -20,6 +20,20 @@ npm run connect:local -- --root /path/to/test/repo
 
 Use a disposable test workspace, not a live user-owned runtime. See [development workflow](https://github.com/PracticalSwan/codexpro/blob/main/docs/agentic/DEVELOPMENT_WORKFLOW.md) for risk-specific checks.
 
+## Build from source
+
+To install a local development build instead of a published release:
+
+```bash
+git clone https://github.com/PracticalSwan/codexpro.git
+cd codexpro
+npm ci
+npm run build
+npm pack
+```
+
+Stop the intended running instance before replacing its installation. Install the printed tarball filename using `npm install -g --engine-strict=true --force=false ./codexpro-full-VERSION.tgz` (replace `VERSION`), check `codexpro --version`, and start manually. Use a disposable workspace for experiments.
+
 ## Pull requests
 
 - Explain the problem, change and verification evidence.
@@ -29,4 +43,4 @@ Use a disposable test workspace, not a live user-owned runtime. See [development
 
 ## Documentation
 
-Use the README for purpose and quick start, Getting Started for installation, Features for capabilities, workflows for task recipes, FAQ for troubleshooting, and Security for trust boundaries. Put release-specific changes in CHANGELOG.md. Keep README files evergreen and align English/Chinese counterparts and the website. Keep internal plans and maintenance procedures out of public usage guides. Use [Diátaxis](https://diataxis.fr/) to separate how-to guidance from reference and explanation. Check commands against the current CLI, tool arguments against registered MCP schemas, and defaults against configuration code. Document non-default gates and failure behavior rather than treating a capability list as a complete reference.
+Use the README for purpose and navigation, Getting Started for onboarding and lifecycle, Features for tools/configuration/limits, Workflows for task recipes, FAQ for common questions and Security for package verification and trust boundaries. Keep specialist details in their dedicated guides. Put release history in CHANGELOG.md and qualification evidence in maintainer records. Keep README files evergreen and align English/Chinese counterparts and the website. Keep internal plans and maintenance procedures out of public usage guides. Use [Diátaxis](https://diataxis.fr/) to separate how-to guidance from reference and explanation. Check commands against the current CLI, tool arguments against registered MCP schemas, and defaults against configuration code. Document non-default gates and failure behavior rather than treating a capability list as a complete reference.

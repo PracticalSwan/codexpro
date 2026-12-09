@@ -8,33 +8,40 @@
 
 [English](README.md) · [网站](https://practicalswan.github.io/codexpro/zh.html) · [MIT 许可](LICENSE)
 
-CodexPro 在你的电脑上运行，通过 OpenAI Secure MCP Tunnel 或可选的 HTTP 传输，将兼容的 ChatGPT 会话连接到明确授权的代码仓库。
+CodexPro Full 在你的电脑上运行，让兼容的 ChatGPT 会话访问明确授权的项目。默认通过 OpenAI Secure MCP Tunnel 传输请求，文件操作和命令在本地执行。
 
-- 检查代码、项目指令、Git 变更和文件。
-- 在配置权限范围内编辑文件、运行测试并审查变更。
-- 通过操作回执、检查点及任务快照恢复中断的工作。
-- 按需使用代码智能、持久化验证任务、Goals 和 Testing Labs。
-- 配置工作区权限、有限的防误操作检查及需明确授予信任的本地钩子。
+## 主要功能
+
+- **理解项目：** 阅读源码、项目指令、Git 历史及项目文件。
+- **开发与验证：** 在权限范围内编辑文件、运行测试并审查变更。
+- **继续工作：** 恢复中断的操作，跟踪耗时较长的验证任务。
+- **扩展工作流：** 按需使用 CodeGraph、Testing Labs、Goals 和本地钩子。
 
 ## 快速开始
 
-**必须使用 Node.js 22 或更高版本**（推荐仍受维护且已安装最新安全补丁的 Node.js 24 LTS）。不再支持 Node.js 20 及更早版本。还需要 npm、Git（代码仓库工作流）、Windows/Linux/macOS（Intel 或 Apple Silicon），以及具备相应自定义 MCP 权限的 ChatGPT 账号。
+**必须使用 Node.js 22 或更高版本**，并安装 npm、Git（代码仓库工作流），同时具备 ChatGPT 自定义 MCP 权限。支持 Windows、Linux 和 macOS；实际验证范围见安装指南。
 
-1. 按照[安装指南](GETTING_STARTED.md)，从 [GitHub 最新稳定版](https://github.com/PracticalSwan/codexpro/releases/latest) 使用 engine-strict 安装命令安装 `codexpro-full`。旧版用户应先按指南完成 Node.js 迁移，再进行一次性隧道配置。
-2. 在项目目录运行：
+1. 按照[安装指南（英文）](GETTING_STARTED.md)安装 [最新发行版](https://github.com/PracticalSwan/codexpro/releases/latest)并配置 OpenAI 隧道。
+2. 在项目目录运行 `codexpro start`。
+3. 在 ChatGPT 中连接隧道并打开工作区。
 
-   ```bash
-   codexpro setup
-   codexpro doctor
-   codexpro start
-   ```
-
-3. 在 ChatGPT 中使用相同的 Tunnel ID 建立连接，请其打开已授权的工作区。
-
-选择 Minimal、Standard 或 Full 工具模式，并分别设置写入与 Shell 权限。优先使用指定项目目录和 Safe Bash。Full Bash 不是操作系统沙箱。
+仅授权所需的项目目录与权限。Full Bash 不是操作系统沙箱。
 
 ## 文档
 
-[安装](GETTING_STARTED.md) · [功能](FEATURES.md) · [工作流](docs/usage-workflows.md) · [Testing Labs](docs/testing-labs.md) · [常见问题](FAQ_ZH.md) · [安全](SECURITY.md) · [贡献](CONTRIBUTING.md)
+| 指南 | 内容 |
+| --- | --- |
+| [安装指南](GETTING_STARTED.md) | 安装、连接和使用 |
+| [功能参考](FEATURES.md) | 工具、权限、配置及限制 |
+| [工作流](docs/usage-workflows.md) | 编辑、验证、多项目及恢复 |
+| [常见问题](FAQ_ZH.md) | 安装和使用中的常见问题 |
+| [安全说明](SECURITY.md) | 信任边界、凭据及软件包校验 |
+| [其他连接方式](DOMAIN_SETUP.md) | ngrok、Cloudflare、Tailscale 和本地 HTTP |
+| [贡献指南](CONTRIBUTING.md) | 开发与贡献流程 |
+| [更新日志](CHANGELOG.md) | 发行历史 |
 
-本项目是 [rebel0789/codexpro](https://github.com/rebel0789/codexpro) 的独立维护分支，使用 MIT 许可，分发包名为 `codexpro-full`，命令为 `codexpro`。
+除中文 README、常见问题和网站外，技术参考目前为英文。
+
+## 许可与致谢
+
+本项目是 [rebel0789/codexpro](https://github.com/rebel0789/codexpro) 的独立维护分支，使用 MIT 许可，分发包为 `codexpro-full`，命令为 `codexpro`。参见[贡献者](CONTRIBUTORS.md)及[许可](LICENSE)。

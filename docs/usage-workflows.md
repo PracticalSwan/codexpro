@@ -1,6 +1,73 @@
-# Advanced workflows
+# Workflows
 
 For installation and first connection, use [Getting started](../GETTING_STARTED.md). For the tool inventory, see [Features](../FEATURES.md).
+
+**On this page:** [Runtime](#runtime-management) · [Multiple projects](#multiple-projects) · [Connection checks](#connection-verification) · [Editing](#inspect-edit-and-verify) · [Long-running work](#long-running-work-and-recovery) · [Git](#git-publication) · [Handoffs](#handoff-workflows)
+
+## Runtime management
+
+| Command | Purpose |
+| --- | --- |
+| `codexpro start` | Start manually from the saved project |
+| `codexpro status` | Inspect that workspace's runtime |
+| `codexpro doctor` | Diagnose prerequisites and connection |
+| `codexpro settings` | Review or edit saved next-launch settings |
+| `codexpro stop` | Stop the verified workspace-owned runtime |
+| `codexpro profiles list` / `profiles show` | Inspect stored project profiles |
+| `codexpro settings set` | Save settings for the next launch |
+| `codexpro settings use` | Reuse settings from another profile |
+| `codexpro inspect --root . --json` | Bounded local project inspection |
+| `codexpro review --root . --staged` | Review staged project changes |
+| `codexpro labs` | Discover local testing lab commands |
+| `codexpro connection-test --root .` | Separate read-only connection diagnostic; no write or shell tools |
+
+Use `codexpro --help` for flags. The local control page also edits next-launch settings. Stop an existing instance before starting a replacement; CodexPro does not automatically restart user-owned runtimes.
+
+### Runtime and profile lifecycle
+
+A workspace profile stores reusable connection choices; runtime records track the actual launch. Editing saved settings does not change the active process. Use `codexpro status --root . --json` for runtime evidence and `codexpro settings show` for next-launch settings. On an uncertain or already occupied port, inspect ownership rather than killing unrelated processes.
+
+The local status/control page can edit the next-launch profile, but trust, publication and user-owned process authority remain explicit. Stop only the verified instance when you intend to replace it. A tunnel reconnection can recover transport without restarting the MCP server; it is not permission to rerun a lost mutation.
+
+## Multiple projects
+
+Prefer one runtime with explicitly allowed roots:
+
+```bash
+codexpro settings set --project /path/to/other/project
+codexpro settings show
+```
+
+Changes apply on the next manual start. Use `--project` on start for a one-off extra root, or `settings set --clear-projects` to remove saved extras. Ask each conversation to call `open_workspace` for its intended project and retain its returned `workspace_id`. ChatGPT conversations do not necessarily map one-to-one to MCP sessions.
+
+For separate runtimes, create separate profiles, use distinct valid OpenAI tunnel IDs and different ports. This separates runtime and connection state, not OS-user authority:
+
+```bash
+# In project A
+codexpro start --port 8787 --openai-tunnel-id tunnel_A...
+# In project B
+codexpro start --port 8788 --openai-tunnel-id tunnel_B...
+```
+
+Replace the placeholder IDs. Two live launchers cannot share one OpenAI tunnel ID.
+
+## Connection verification
+
+Use read-only calls first, with the desired plugin selected in ChatGPT.
+
+1. `server_config`: confirm root, version/build identity, transport-related settings and Bash/write/tool modes.
+2. `open_current_workspace`: confirm the canonical root and retain `workspace_id`.
+3. `tool_surface_diagnostics` and `effective_policy`: compare expected and registered tools and inspect workspace restrictions.
+4. `git_status` or `tree` (if available): confirm that real project evidence can be read.
+5. `codexpro_self_test`: diagnose missing executables or optional integrations when relevant.
+
+If a tool is missing, first check mode and optional flags rather than increasing permissions immediately. An installed package does not guarantee that ChatGPT refreshed its tool schema. Reconnect or refresh the plugin through the current UI after a deliberate profile change and manual launch.
+
+### Tunnel prerequisites and failures
+
+The OpenAI tunnel forwards to an authenticated loopback listener (default `127.0.0.1:8787`). The launcher supplies the bearer header to tunnel-client. The Tunnel ID and runtime key are separate. Platform Tunnels Read + Manage permissions are for administration; Read + Use are for the runtime client/tunnel selection. See the [OpenAI tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels).
+
+Start with a small disposable repository and read-only access. For HTTP failures, inspect `connection_diagnostics` to distinguish expired sessions, authentication, capacity and transport interruption. Missing or expired sessions require fresh supported initialization; reconcile operations and Git/file state before repeating a mutation. Never disable authentication or broaden roots to troubleshoot a refusal.
 
 ## Select the correct workspace
 
@@ -14,9 +81,14 @@ For example, to inspect a TypeScript module:
 
 These are MCP tool argument objects, not shell commands. Paths are examples; use the real workspace-relative paths. A context batch that returns a continuation token must be continued with the same query, not treated as a completed inventory.
 
-Context target_tokens is an approximate evidence-body byte budget (four bytes per estimated token), not an exact tokenizer or total MCP-envelope limit. bytes counts UTF-8 section bodies and is bounded by effectiveMaxBytes. deliveredTextBytes also includes Markdown section headings and separators, so it can be larger; structured metadata and the MCP envelope are additional overhead. Inspect instructionsComplete, requiredInstructionSources, partialSections and truncated before editing. If instructions are incomplete, call instructions_for_path separately. Multi-read requestedRangeComplete describes delivery of the requested range; truncated may still indicate an intentional partial-file range. The delivered endLine never includes omitted lines.
+### Context and result formats
 
-Legacy result format remains the default. v0.36.0 supports explicit result_format: compact on read_many, search_many, gather_context and prepare_subtask_context for clients that expose structuredContent. Compact retains canonical structured evidence and replaces duplicated text with a summary. Use legacy if a client cannot expose structured content. All four tools declare structured success schemas; partial item failures retain explicit error records. gather_context can persist internal continuation metadata and is marked non-destructive rather than read-only in ordinary mode. In connection-test mode it uses non-persisting context assembly, retains read-only annotations, and exposes no continuation input. Context cache and batch source identity include the full effective policy and policy-document digest. The refreshed v0.36.0 ChatGPT Full Tunnel returned equivalent canonical evidence in both formats for all four tools. Other hosts and configurations require their own compatibility checks; do not assume support from local SDK tests alone.
+- `target_tokens` estimates evidence-body size at four bytes per token; it is not an exact tokenizer or an MCP-envelope limit.
+- `bytes` counts UTF-8 section bodies, bounded by `effectiveMaxBytes`. `deliveredTextBytes` also includes headings and separators. Structured metadata and the MCP envelope add overhead.
+- Check `instructionsComplete`, `requiredInstructionSources`, `partialSections` and `truncated` before editing. If instructions are incomplete, call `instructions_for_path` separately.
+- For multi-read, `requestedRangeComplete` describes the requested range; `truncated` may still indicate an intentional partial-file range. `endLine` does not include omitted lines.
+
+Legacy result format is the default. Clients exposing structured content can request `result_format: "compact"` on `read_many`, `search_many`, `gather_context` and `prepare_subtask_context`. Compact retains canonical evidence without duplicated text. Partial failures remain explicit. `gather_context` can persist continuation metadata in ordinary mode; connection-test mode is non-persisting. Cache and continuation identity include the effective policy. See the live tool schemas for parameters.
 
 ## Inspect, edit and verify
 

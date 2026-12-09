@@ -2,7 +2,7 @@
 
 Both labs require Full tool mode for MCP. Use `codexpro labs` for the equivalent local commands. Local CLI invocations honor saved mode settings and workspace policy, do not start a tunnel, and do not change profiles.
 
-## When agents should use the labs
+## Choose the right lab
 
 After ordinary checks pass, discover eligible Counterfactual Test Lab checks for substantial correctness-critical changes, regression fixes, or uncertain test strength. Use one to four meaningful source replacements only with trusted dependency-ready tests; skip trivial/docs-only tasks and unavailable compatible checks. Use the Offline Contract Lab for API-client, structured AI response, validation and retry/error-handling changes when a supported local schema exists. Run actual assertions with generated scenarios. Tool selection remains client-dependent.
 
@@ -42,13 +42,29 @@ codexpro labs challenge --check-id check_ID_FROM_DISCOVERY --mutations-file muta
 | inconclusive | Timeouts, truncated output, unrecognized test evidence or non-comparable outcomes |
 | not_run | Passing, recognized baseline was not established |
 
-The test lab requires workspace-write and host Bash access, a Git repository root, and an explicit `confirm`. It discovers existing test commands, copies guarded tracked/non-ignored source into a bounded disposable snapshot, and runs the baseline and each variant in separate fresh copies. A snapshot digest and source-identity evidence accompany results. Inventory respects Git ignore rules, includes tracked ignored files, and never follows junctions or symbolic links. Omitted paths or missing Git HEAD prevent a claim of complete source identity. The traversal is limited to 20,000 entries and 20 seconds; use a smaller repository if exceeded. Paths denied by policy, links, blocked files, generated dependencies, and known secret-like content are excluded; missing or excluded mutation targets fail. Limits: 4,000 candidate files, up to 64 MB total copied bytes and the effective read/write limits per file; maximum four variants, per-run timeout 1–30 seconds. Temporary copies are removed on completion or failure.
+### Requirements and limits
 
-Dependencies are **not** installed, copied from `node_modules` or virtual environments, or linked back to the project. Use tests runnable with the available host toolchain (for example Node's built-in test runner or an available Python test runner). A baseline requiring unavailable dependencies or producing only informal pass messages without recognized test counts is inconclusive. For dependency-heavy projects with an existing mutation-testing engine such as Stryker or Mutmut, prefer that project's established runner when appropriate. The lab is intentionally not a universal mutation engine, durable job, or security sandbox. Only run trusted project tests; host test code may have its own external side effects, and isolated source copies do not isolate the OS.
+The lab requires workspace writes, host Bash, a Git repository root and explicit `confirm`. It discovers existing tests and runs the baseline and each variant in separate bounded disposable source copies.
+
+| Limit | Value |
+| --- | --- |
+| Inventory traversal | 20,000 entries / 20 seconds |
+| Candidate files | 4,000 |
+| Total copied bytes | 64 MB, subject to per-file read/write limits |
+| Variants | 4 |
+| Per-run timeout | 1–30 seconds |
+
+Inventory includes tracked files (even ignored) and non-ignored source; it never follows junctions or symlinks. Denied paths, generated dependencies and detected secret-like content are excluded. Missing/excluded mutation targets fail. Missing Git HEAD or omitted paths prevent a claim of complete source identity. Review the returned snapshot digest and source-identity evidence. Temporary copies are removed on completion or failure.
+
+### Dependency and execution boundaries
+
+Dependencies are **not** installed, copied from `node_modules` or virtual environments, or linked to the original project. Use tests that run with the available host toolchain, such as Node's built-in runner or an available Python test runner.
+
+Missing dependencies or informal pass messages without recognized test counts make the baseline inconclusive. For dependency-heavy projects, prefer an existing mutation runner such as Stryker or Mutmut when appropriate. This lab is not a universal mutation engine, durable job or security sandbox. Only run trusted tests; isolated source copies do not isolate the OS.
 
 ## Offline Contract Lab
 
-Generate synthetic fixtures without a provider API key, network requests, persistent mock server, or file writes.
+Use `simulate_contract` to generate synthetic fixtures without a provider API key, network requests, persistent mock server, or file writes.
 
 ```json
 {"path":"contracts/feedback.schema.json","seed":42}

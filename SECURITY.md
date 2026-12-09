@@ -4,7 +4,28 @@
 
 CodexPro Full is a local development bridge for trusted workspaces and authorized users. It is not an OS sandbox, credential proxy, account pool or means of bypassing service limits.
 
-Security fixes target the maintained release line until 1.0.0. The [latest qualified stable release](https://github.com/PracticalSwan/codexpro/releases/latest) is the maintained distribution. Node.js 22+ is required; use a maintained LTS release. Node.js 20 and earlier are unsupported. Legacy automatic updaters cannot enforce the new engine floor; migrate using the [installation guide](GETTING_STARTED.md#nodejs-compatibility-migration) rather than starting an old updater on an unsupported engine. Report suspected vulnerabilities privately to the maintainer through GitHub private vulnerability reporting where enabled. If that channel is unavailable, request a private reporting channel without disclosing the vulnerability publicly. Do not include credentials, private files or exploit details in public issues.
+Security fixes target the maintained release line until 1.0.0. Use the [latest stable release](https://github.com/PracticalSwan/codexpro/releases/latest) with Node.js 22 or newer. For upgrades from older installations, follow [Node.js migration](GETTING_STARTED.md#nodejs-compatibility-migration).
+
+Report suspected vulnerabilities privately through GitHub private vulnerability reporting where enabled. Otherwise, request a private reporting channel without exposing the vulnerability. Do not include credentials, private files or exploit details in public issues.
+
+## Verify release packages
+
+Download the matching archive and `.sha256` sidecar from the release page. Compare the sidecar digest with the archive digest before installing. Replace `VERSION` in the examples with the actual release version. On Windows PowerShell:
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath .\codexpro-full-VERSION.tgz
+Get-Content -LiteralPath .\codexpro-full-VERSION.tgz.sha256
+```
+
+On Linux use `sha256sum codexpro-full-VERSION.tgz`; on macOS use `shasum -a 256 codexpro-full-VERSION.tgz`. Do not install if the digests differ. After matching them, run `npm install -g --engine-strict=true --force=false ./codexpro-full-VERSION.tgz`.
+
+For independent provenance verification, if GitHub CLI is available, run the following against the downloaded archive. Replace VERSION and RELEASE_COMMIT with the actual release tag version and exact verified source revision:
+
+    gh attestation verify codexpro-full-VERSION.tgz --repo PracticalSwan/codexpro --signer-workflow PracticalSwan/codexpro/.github/workflows/release.yml --source-ref refs/tags/vVERSION --source-digest RELEASE_COMMIT --deny-self-hosted-runners
+
+The startup updater verifies the checksum, not the signed attestation. The optional manual verification above establishes artifact provenance, not absence of defects.
+
+The current stable release is identified by [GitHub Latest](https://github.com/PracticalSwan/codexpro/releases/latest). Installation instructions are in [Getting started](GETTING_STARTED.md#1-install).
 
 ## Connection and credentials
 
@@ -35,19 +56,19 @@ Allowed roots, canonical path containment, workspace policy and tool permissions
 
 Workspace policy can only tighten server/profile permissions. File import accepts supported ChatGPT attachment references rather than arbitrary download URLs. Codex transcript access is opt-in.
 
-Safe Bash limits commands but trusted scripts can still execute code. Full Bash runs with the host user's authority and blocks selected direct destructive shell/Git operations as accident prevention. Starting in v0.36.1, the guard recognizes additional static quoting, wrappers, nested shell invocations, substitutions, selected destructive Git/storage/synchronization operations and direct PowerShell variable/file deletion forms, with bounded inspection and conservative rejection of selected opaque forms. It cannot constrain all subprocesses or arbitrary programs. This lightweight guard is not a complete shell parser, OS sandbox, or defense against malicious same-user code; shell aliases, dynamic execution and unsupported grammar are not exhaustively modeled. Handoff/Pro modes restrict writes to bounded handoff artifacts; disable Bash entirely for untrusted repositories. Never circumvent a guard by changing tools or wrapping a blocked command. Keep roots narrow and use only trusted scripts and repositories.
+Safe Bash limits commands but trusted scripts can still execute code. Full Bash runs with the host user's authority and blocks selected direct destructive shell/Git operations as accident prevention. The guard recognizes static quoting, wrappers, nested shell invocations, substitutions, selected destructive Git/storage/synchronization operations and direct PowerShell variable/file deletion forms, with bounded inspection and conservative rejection of selected opaque forms. It cannot constrain all subprocesses or arbitrary programs. This lightweight guard is not a complete shell parser, OS sandbox, or defense against malicious same-user code; shell aliases, dynamic execution and unsupported grammar are not exhaustively modeled. Handoff/Pro modes restrict writes to bounded handoff artifacts; disable Bash entirely for untrusted repositories. Never circumvent a guard by changing tools or wrapping a blocked command. Keep roots narrow and use only trusted scripts and repositories.
 
 Optional Docker execution uses a selected local image, one scoped workspace mount, sanitized environment and bounded resources, without network access, privileged mounts or image pulls; unavailable isolation fails closed rather than falling back to host execution. Goals remain host-only. See [advanced workflows](docs/usage-workflows.md).
 
 ## Changes, recovery and publication
 
-- Use SHA-256 preconditions and guarded change sets to avoid overwriting concurrent edits. v0.36.1 preserves exact native file identities in hook, trust, settings and instruction reads, and rechecks bounded read metadata before accepting content. Review receipts and checkpoints before retrying an ambiguous mutation.
+- Use SHA-256 preconditions and guarded change sets to avoid overwriting concurrent edits. Guarded reads preserve exact native file identities in hook, trust, settings and instruction reads, and rechecks bounded read metadata before accepting content. Review receipts and checkpoints before retrying an ambiguous mutation.
 - Guarded writes through hardlinks require a bounded proof that every alias is an allowed regular file in the same canonical directory; otherwise they fail closed. Ordinary edits preserve verified sibling hardlink identity and serialize on the shared inode. Change sets require single-link targets. These checks do not constitute a sandbox or eliminate external filesystem races.
 - New-file publication uses exclusive same-directory staging and a no-clobber hardlink operation; an externally created destination is preserved. Filesystems that cannot provide this operation fail closed instead of falling back to overwrite rename. Arbitrary same-user races remain outside the sandbox-free guarantees.
 
 - Owned scratch artifacts are scoped to recorded task ownership and verified containment. Receipt ownership is scoped to the live runtime. Preview before cleanup; cleanup cannot guarantee protection against every concurrent filesystem race or I/O failure. Do not substitute arbitrary paths or deletion commands.
 - Stage only intended files. Git publication is separately gated; no automatic push is implied by a commit or Goal projection.
-- Trusted hooks require an explicit configuration fingerprint match outside the workspace, not trust in referenced script bytes. Local management commands and Settings shortcuts in v0.36.1 do not automatically trust newly created or edited hooks. Review referenced code and grant trust only locally. Local handoff execution and remote-side-effect controls do not constitute a sandbox.
+- Trusted hooks require an explicit configuration fingerprint match outside the workspace, not trust in referenced script bytes. Local management commands and Settings shortcuts do not automatically trust newly created or edited hooks. Review referenced code and grant trust only locally. Local handoff execution and remote-side-effect controls do not constitute a sandbox.
 - Process operations are ownership-checked and bounded by their own timeout/output limits. Reconcile interrupted operations before retrying external side effects.
 
 See [workspace policy](docs/workspace-policy.md), [checkpoints](docs/checkpoints.md), [hooks](docs/hooks.md) and [Goals](docs/goals.md).

@@ -1,14 +1,22 @@
-# Durable Goals - CodexPro Full
+# Durable Goals
 
 Durable Goals are an opt-in feature for deterministic multi-step local execution. They are disabled by default and require full tool mode, workspace write mode, Bash access, Git, and a platform-capable Goal storage location.
 
-Enable with:
+## Enable Goals
+
+Enable through saved settings or the runtime environment:
+
+```bash
+codexpro settings set --goals on --tool-mode full
+```
+
+Or use:
 
 ```text
 CODEXPRO_GOALS=1
 ```
 
-Optional bounds:
+### Optional resource bounds
 
 ```text
 CODEXPRO_GOAL_DIR=~/.codexpro/goals
@@ -18,6 +26,8 @@ CODEXPRO_MAX_GOAL_WORKERS=4
 ```
 
 A workspace policy can disable Goals or lower these ceilings; it cannot enable or broaden them.
+
+## When to use Goals
 
 Use a Durable Goal for substantial multi-stage engineering with dependencies plus an isolation/review/projection boundary. A single long shell command belongs in `proc_*`; a long trusted verification suite belongs in `job_*`. Choosing a durable execution primitive changes transport/lifecycle only and never authorizes automatic commit, push, deploy, or publication.
 

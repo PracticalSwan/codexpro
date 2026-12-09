@@ -1,4 +1,4 @@
-# Durable touched-file checkpoints
+# File checkpoints and recovery
 
 CodexPro creates a durable `chk_*` checkpoint for successful `write`, `edit`, `apply_patch`, and `apply_change_set` mutations.
 
@@ -6,7 +6,7 @@ A checkpoint contains only the paths that operation intended to touch. Existing 
 
 ## Restore behavior
 
-Use the `restore_checkpoint` MCP tool with the checkpoint id returned by the original mutation. Restore is all-or-nothing:
+Use the `restore_checkpoint` MCP tool with the checkpoint id returned by the original mutation. Before restoring any file, CodexPro validates all affected paths and recorded post-images under its file-write locks:
 
 - every affected path is resolved again through `PathGuard`;
 - all current post-mutation hashes/states are validated before any restoration begins;
@@ -15,7 +15,7 @@ Use the `restore_checkpoint` MCP tool with the checkpoint id returned by the ori
 - a file created by the original operation is deleted only if it still matches the recorded post-image;
 - a file deleted by a patch may be recreated from its preimage only if it is still absent.
 
-If any file was edited, created, deleted, or otherwise changed afterward, restore fails closed and leaves every file untouched.
+If the recorded post-image check detects a change, restore refuses before modifying any file. The subsequent restore writes are sequential, not a filesystem transaction. An I/O failure or external same-user race can interrupt recovery; inspect the operation receipt and current file state before retrying.
 
 ### Recovery example
 
@@ -27,7 +27,7 @@ If the file has been modified since the checkpoint, do not force restoration. In
 
 Checkpoints are intentionally not repository snapshots. They never snapshot or restore the Git index, refs, ignored dependency trees, blocked paths, credentials, or unrelated files, and they never run `git reset` or `git checkout`.
 
-Checkpoint storage relies on local same-user filesystem permissions. The first implementation does not add encryption or key management. Normal blocked-path checks and secret-write prevention remain authoritative before a checkpointed mutation is allowed.
+Checkpoint storage relies on local same-user filesystem permissions. The store does not provide encryption or key management. Normal blocked-path checks and secret-write prevention remain authoritative before a checkpointed mutation is allowed.
 
 The store is bounded by the configured operation receipt/file/byte ceilings and uses content-addressed preimages plus compact JSON metadata.
 

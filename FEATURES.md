@@ -2,9 +2,11 @@
 
 CodexPro exposes MCP tools according to the running configuration and workspace policy. Inspect `server_config`, `tool_surface_diagnostics` and `effective_policy` before relying on a capability.
 
+**On this page:** [Access modes](#access-modes) · [Configuration](#configuration-reference) · [MCP tools](#mcp-capabilities) · [File access](#file-access-and-search) · [Execution](#execution-and-verification) · [Optional capabilities](#optional-capabilities) · [Limits](#resource-limits)
+
 ## Architecture and scope
 
-CodexPro Full is a local MCP server and launcher requiring Node.js 22 or newer. See [Getting started](GETTING_STARTED.md) for supported environments, verified installation and legacy migration. ChatGPT discovers the advertised tools, submits structured arguments, and receives bounded results. The server resolves the workspace, applies capability and path policy, executes the operation locally, and returns evidence. With the default OpenAI transport, the official tunnel-client forwards requests to the loopback HTTP server; no public project listener is needed. Alternative HTTP transports and local stdio use the same underlying tool implementations.
+CodexPro Full is a local MCP server and launcher. See [Getting started](GETTING_STARTED.md) for installation and requirements. ChatGPT discovers the advertised tools, submits structured arguments, and receives bounded results. The server resolves the workspace, applies capability and path policy, executes the operation locally, and returns evidence. With the default OpenAI transport, the official tunnel-client forwards requests to the loopback HTTP server; no public project listener is needed. Alternative HTTP transports and local stdio use the same underlying tool implementations.
 
 | Layer | Responsibility |
 | --- | --- |
@@ -40,6 +42,48 @@ The settings are independent: a larger tool surface does not automatically grant
 The default launcher profile is Standard, Agent, Safe Bash, with workspace writes. A policy can reduce permissions even for a saved Full profile.
 
 Tool availability depends on the selected mode, optional capabilities and effective policy. Full Bash is trusted host execution, not an OS sandbox. See [Security](SECURITY.md).
+
+## Configuration reference
+
+Use the interactive setup or `settings set` for persisted workspace choices; use start flags for deliberate overrides. For ordinary launcher options, explicit CLI flags take precedence over nonempty environment values, then saved profile values, then defaults. Additional allowed-root settings are composed separately. A workspace policy can only tighten the resulting capabilities.
+
+| Launcher flag | Default / meaning |
+| --- | --- |
+| `--root` | Current working directory; choose the intended project |
+| `--project` | Additional explicit roots; `settings set --project` saves them |
+| `--allow-root` | Additional explicit roots for this launch only |
+| `--mode` | `agent`; alternatives `handoff`, `pro` |
+| `--tool-mode` | `standard`; alternatives `minimal`, `full` |
+| `--write` | `workspace` in agent mode; `handoff` otherwise; `off` disables writes |
+| `--bash` | `safe`; alternatives `full`, `off` |
+| `--bash-runtime` | `auto`; Windows `native-bash` or explicit `wsl` |
+| `--bash-executable` / `--git-executable` | Explicit executable path overrides |
+| `--bash-transcript` | `auto`; `compact` or `full` |
+| `--bash-session` / `--require-bash-session` | Optional matching shell label |
+| `--codex-sessions` | `off`; opt in to `metadata` or `read` |
+| `--host` / `--port` | `127.0.0.1` / `8787` |
+| `--tunnel` | `openai`; see [HTTP alternatives](DOMAIN_SETUP.md) |
+| `--openai-tunnel-id` / `--tunnel-client` | Tunnel identity and optional executable path |
+| `--tool-cards` / `--analysis` | `on`; disable for plain results or reduced analysis |
+| `--goals` / `--codegraph` / `--lsp` | Off unless enabled |
+| `--artifact-export` / `--local-service-probe` | Off unless enabled |
+| `--allow-git-push` / `--inherit-env` | Off unless enabled; grant only when needed |
+| `--auto-update` | On by default through user preference |
+| `--headless` | Noninteractive launch without prompts, clipboard, browser or control panel |
+| `--no-profile` | Ignore saved project profile for the launch |
+
+### Saved settings and launch overrides
+
+Save the desired next-launch profile, then review it:
+
+```bash
+codexpro settings set --tool-mode standard --bash safe --write workspace
+codexpro settings show
+```
+
+For inspection-only operation, select `--write off --bash off` and an appropriate tool surface. For a trusted project requiring advanced tools, select `--tool-mode full` and separately enable only required options. Never use Full Bash to bypass workspace policy or an OS-level permission requirement.
+
+The raw server has additional settings in [Resource limits](#resource-limits) and `config.example.env`. These are operator configuration, not settings agents should raise automatically.
 
 ## MCP capabilities
 
@@ -190,4 +234,4 @@ See `config.example.env` for operator configuration examples; `server_config` an
 
 ## Guides
 
-[Setup and CLI](GETTING_STARTED.md) · [Task workflows](docs/usage-workflows.md) · [Workspace policy](docs/workspace-policy.md) · [Testing Labs](docs/testing-labs.md) · [Checkpoints](docs/checkpoints.md) · [Hooks](docs/hooks.md) · [Activity log](docs/activity-log.md)
+[Setup](GETTING_STARTED.md) · [Task workflows](docs/usage-workflows.md) · [Workspace policy](docs/workspace-policy.md) · [Testing Labs](docs/testing-labs.md) · [Checkpoints](docs/checkpoints.md) · [Hooks](docs/hooks.md) · [Activity log](docs/activity-log.md)

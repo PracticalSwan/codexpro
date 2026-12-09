@@ -1,14 +1,22 @@
 # Public launch checklist
 
-Use for release and connector launch readiness, not routine documentation edits. Preserve dated evidence and reconcile fresh evidence for future releases.
+**Maintainer reference.** Use this checklist to qualify releases and connectors, not for everyday installation or routine documentation changes. For user setup, see [Getting started](GETTING_STARTED.md). Preserve dated evidence and reconcile fresh evidence for each release.
 
 ## v0.36.1 stable maintenance release — engineering qualification passed
 
-[Plan 64](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-08-safety-hooks-maintenance.md) records the exact v0.36.1 implementation and cumulative local, hosted, signed provenance, isolated and global installation, and operator-started live qualification. Stable promotion verified on 2026-12-08 UTC; [v0.36.1](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.1) is non-draft and non-prerelease, with unchanged tag and artifacts. The operator authorized removal of the legacy Latest pin on 2026-12-09; v0.36.1 is now GitHub Latest and Node.js 22+ is mandatory. Migration instructions explicitly warn about older immutable updaters. Live Windows Full Tunnel: 97/97 tools, self-test 16 passed/0 failed/1 optional write probe skipped; native image delivery and safety/managed-process/blocked-path checks passed, existing hook trust unchanged. Isolated safety and hook regressions passed. Connection healthy; missing-session responses remain an unresolved transport observation. Deferred independent adoption and broader environment validation below remain unverified.
+| Area | Verified result |
+| --- | --- |
+| Distribution | [v0.36.1](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.1), promoted stable on December 8, 2026 UTC; designated GitHub Latest on December 9 |
+| Package | Exact tag, signed provenance, archive and sidecar verified; isolated and global installs passed |
+| Live connection | Windows Full Tunnel: 97/97 tools, self-test 16 passed, 0 failed, 1 optional write probe skipped |
+| Safety | Native image delivery, managed-process and blocked-path checks, hook/trust regressions passed |
+| Runtime floor | Node.js 22+ required; old updater migration warning documented |
+
+See [Plan 64 evidence](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-08-safety-hooks-maintenance.md) for the exact release, verification and promotion history. Intermittent missing-session responses remain unresolved. Independent adoption and broader live-environment validation are still deferred.
 
 ## v0.36.0 stable release — engineering qualification passed
 
-The operator authorized stable promotion on 2026-12-07 UTC (2026-12-08 ICT). The [release](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) is published, non-draft and non-prerelease. At that dated promotion GitHub latest was pinned to v0.35.3; this historical policy was superseded on 2026-12-09. The exact tagged archive and signed provenance remain unchanged.
+[v0.36.0](https://github.com/PracticalSwan/codexpro/releases/tag/v0.36.0) was the public-adoption qualification baseline, promoted stable on December 7, 2026 UTC. Its exact archive and provenance remain unchanged. The former legacy Latest policy is historical and was superseded on December 9.
 
 See the [master plan](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-07-public-adoption-baseline.md), [qualification specification](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/specs/2026-12-07-public-adoption-qualification.md) and [implementation evidence](https://github.com/PracticalSwan/codexpro/blob/main/docs/superpowers/plans/2026-12-07-public-adoption-implementation-evidence.md) for measured results, original qualification checkpoints and limitations.
 
