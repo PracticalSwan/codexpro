@@ -579,12 +579,34 @@ try {
 } catch (error) {
   if (error?.code !== 'ENOENT') throw error;
 }
+runFail(['start','--access-profile','unrestricted','--tunnel','none'],env,/explicit local --root/i);
+runFail(['start','--root',runtimeRoot,'--access-profile','unrestricted','--tunnel','none','--no-auth'],env,/requires HTTP authentication/i);
+runFail(['start','--root',runtimeRoot,'--access-profile','unrestricted','--tunnel','none','--save-config'],env,/launch-only/i);
+runFail(['start','--root',runtimeRoot,'--access-profile','unrestricted','--allow-home=false'],env,/--allow-home is a flag/i);
+const savedBeforeHost=await readProfile(runtimeRoot,home);
+const fixtureHostToken=createHash('sha256').update(runtimeRoot+'host-fixture').digest('hex');
+await withStartedCodexPro([
+  '--root',runtimeRoot,'--access-profile','unrestricted','--allow-root',reuseRoot,
+  '--bash','off','--write','off','--token',fixtureHostToken
+],{...env,CODEXPRO_ALLOWED_ROOTS:policyRoot,CODEBASE_BRIDGE_ALLOWED_ROOTS:policyRoot,CODEXPRO_ALLOW_HOME:'1'},async(child)=>{
+  const runtime=await waitForJson(runtimePath,data=>data.pid===child.pid&&data.transportState==='ready','unrestricted runtime');
+  if(runtime.accessProfile!=='unrestricted')throw new Error('runtime omitted Unrestricted profile');
+  const status=JSON.parse(run(['status','--root',runtimeRoot,'--json'],env));
+  if(status.access_profile!=='unrestricted')throw new Error('CLI status omitted Unrestricted profile');
+  const base='http://127.0.0.1:'+runtimePort;
+  const health=await fetch(base+'/healthz',{headers:{Authorization:'Bearer '+fixtureHostToken}});
+  const details=await health.json();
+  const expectedRoots=(await Promise.all([runtimeRoot,reuseRoot].map(dir=>fs.realpath(dir)))).sort();
+  if(!health.ok||details.accessProfile!=='unrestricted'||details.authEnabled!==true||JSON.stringify([...details.allowedRoots].sort())!==JSON.stringify(expectedRoots))throw new Error('Unrestricted runtime inherited or omitted authorized scopes');
+  if((await fetch(base+'/admin/profile')).status!==401)throw new Error('Unrestricted admin endpoint did not require authentication');
+  if(JSON.stringify(await readProfile(runtimeRoot,home))!==JSON.stringify(savedBeforeHost))throw new Error('Unrestricted launch modified saved profile');
+},{forceKill:true});
 await withStartedCodexPro([
   '--root',
   runtimeRoot
 ], env, async (child) => {
   const restartedRuntime = await waitForJson(runtimePath, (data) => data.pid === child.pid && data.transportState === 'ready' && typeof data.runtimeGenerationId === 'string', 'restarted runtime generation');
-  if (restartedRuntime.accessProfile === 'full') throw new Error('ordinary relaunch silently reused explicit Full selection');
+  if (['full','unrestricted'].includes(restartedRuntime.accessProfile)) throw new Error('ordinary relaunch silently reused explicit expanded selection');
   if (restartedRuntime.runtimeGenerationId === firstRuntimeGeneration) {
     throw new Error(`runtime restart reused generation id: ${restartedRuntime.runtimeGenerationId}`);
   }

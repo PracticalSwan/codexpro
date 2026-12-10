@@ -7,7 +7,8 @@ import { CodexProError } from "./guard.js";
 import { redactSensitiveText } from "./redact.js";
 import type { PolicyRule } from "./policyRules.js";
 
-export const WORKSPACE_POLICY_FILE = ".codexpro-policy.json";
+import { WORKSPACE_POLICY_FILE } from "./config.js";
+export { WORKSPACE_POLICY_FILE };
 export const MAX_WORKSPACE_POLICY_BYTES = 65_536;
 
 const boundedText = z.string().trim().min(1).max(1024).refine((value) => !/[\0\r\n]/.test(value), "must be one line without NUL bytes");

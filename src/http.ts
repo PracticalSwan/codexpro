@@ -231,7 +231,7 @@ function profileValues(config: CodexProConfig, profile = readWorkspaceProfile(co
     tunnelClient: String(profile.tunnelClient ?? process.env.TUNNEL_CLIENT_BIN ?? ""),
     cloudflareConfig: String(profile.cloudflareConfig ?? ""),
     cloudflareTokenFile: String(profile.cloudflareTokenFile ?? ""),
-    bash: oneOf(profile.bash ?? config.bashMode, BASH_MODES, config.bashMode),
+    bash: oneOf(profile.bash ?? (config.accessProfile === "unrestricted" ? "safe" : config.bashMode), BASH_MODES, config.accessProfile === "unrestricted" ? "safe" : config.bashMode),
     bashTranscript: oneOf(profile.bashTranscript ?? config.bashTranscript, BASH_TRANSCRIPTS, config.bashTranscript),
     codexSessions: oneOf(profile.codexSessions ?? config.codexSessions, CODEX_SESSIONS, config.codexSessions),
     codexDir: String(profile.codexDir ?? config.codexDir),

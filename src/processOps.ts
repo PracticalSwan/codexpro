@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import type { ChildProcess } from "node:child_process";
 import path from "node:path";
-import type { CodexProConfig } from "./config.js";
+import { hasExpandedNativeAccess, type CodexProConfig } from "./config.js";
 import { CodexProError, type PathGuard, type Workspace } from "./guard.js";
 import {
   assertBashCommandAllowed,
@@ -173,7 +173,7 @@ export class WorkspaceProcessManager {
         observedOutputBytes: 0,
         retainedOutputBytes: 0,
         droppedOutputBytes: 0,
-        ...(config.accessProfile === "full" && config.bashMode === "full" ? { safetyAdvisories } : {})
+        ...(hasExpandedNativeAccess(config.accessProfile) && config.bashMode === "full" ? { safetyAdvisories } : {})
       },
       chunks: [],
       observedBytes: 0,

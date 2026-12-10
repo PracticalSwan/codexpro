@@ -1,7 +1,7 @@
 import fsp from "node:fs/promises";
 import fs from "node:fs";
 import path from "node:path";
-import type { CodexProConfig } from "./config.js";
+import { hasExpandedNativeAccess, type CodexProConfig } from "./config.js";
 import { CodexProError, PathGuard, type Workspace } from "./guard.js";
 import { redactSensitiveText } from "./redact.js";
 import { buildPackageGraph } from "./packageGraph.js";
@@ -202,7 +202,7 @@ export async function inspectDependency(config: CodexProConfig, guard: PathGuard
   const ownerResolved = guard.resolve(workspace, ownerRel);
   const ownerPath = (await fsp.stat(ownerResolved.absPath)).isDirectory() ? path.join(ownerResolved.absPath, "package.json") : ownerResolved.absPath;
   guard.resolve(workspace, ownerPath);
-  const allowed: FileAllowed = config.accessProfile === "full" ? file => {
+  const allowed: FileAllowed = hasExpandedNativeAccess(config.accessProfile) ? file => {
     try { guard.resolve(workspace, file); return true; } catch { return false; }
   } : alwaysAllowed;
   const ownerMeta = await readJson(ownerPath, Math.min(config.maxReadBytes, 512_000));

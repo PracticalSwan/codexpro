@@ -40,6 +40,14 @@ codexpro settings show
 
 Changes apply on the next manual start. Use `--project` on start for a one-off extra root, or `settings set --clear-projects` to remove saved extras. Ask each conversation to call `open_workspace` for its intended project and retain its returned `workspace_id`. ChatGPT conversations do not necessarily map one-to-one to MCP sessions.
 
+For the v0.37.0 development candidate, explicitly select broad host-directory scope for one manual launch:
+
+```bash
+codexpro start --access-profile unrestricted --root /path/to/project --allow-root /path/to/other/projects
+```
+
+Repeat `--allow-root` for other intended directories. `--allow-home` explicitly adds the OS user's home directory; prefer narrower project directories when practical. Unlike Full, Unrestricted permits selecting descendant workspaces within those launch-only scopes without configuring each exact project. Use `open_workspace` to select the intended canonical workspace. Authentication, policy boundaries, resource ceilings, protected paths and shell hard denials remain enforced. Saved/inherited allowed-root grants are ignored for that launch. This mode does not confer publication authority or bypass independent write/tool/Bash settings. Confirm the active selection using `codexpro status` and `server_config`; ordinary relaunches do not retain it.
+
 For separate runtimes, create separate profiles, use distinct valid OpenAI tunnel IDs and different ports. This separates runtime and connection state, not OS-user authority:
 
 ```bash

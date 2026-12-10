@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import type { CodexProConfig } from "../config.js";
+import { hasExpandedNativeAccess, type CodexProConfig } from "../config.js";
 import { PathGuard, type Workspace } from "../guard.js";
 import { withFileWriteLocks } from "../fsOps.js";
 import { preflightChanges } from "../preflightOps.js";
@@ -21,7 +21,7 @@ function splitZero(value:string):string[]{return value.split("\0").filter(Boolea
 interface IsolatedPatch { patch:string; patchSha256:string; paths:string[]; }
 async function isolatedPatch(config:CodexProConfig,sourceGuard:PathGuard,workspace:Workspace,store:GoalStore,record:GoalRecord):Promise<IsolatedPatch>{
   if(!record.isolation||!record.sourceHead) throw new Error("Goal isolation is missing.");
-  const root=config.accessProfile==="full"?verifyFullGoalIsolation(config,store,record):record.isolation.root;
+  const root=hasExpandedNativeAccess(config.accessProfile)?verifyFullGoalIsolation(config,store,record):record.isolation.root;
   const head=git(root,["rev-parse","HEAD"],64_000).trim();
   if(head!==record.sourceHead) throw new Error("Goal isolation HEAD changed; commits/history changes inside Goal isolation are not projectable.");
   const untracked=splitZero(git(root,["ls-files","--others","--exclude-standard","-z"],config.maxOutputBytes));
@@ -51,7 +51,7 @@ export async function reviewGoal(config:CodexProConfig,guard:PathGuard,store:Goa
   const computed=await isolatedPatch(config,guard,workspace,store,record);
   const isolationWorkspace:Workspace={id:record.id,root:record.isolation!.root,openedAt:record.isolation!.createdAt};
   const isolationConfig:CodexProConfig={...config,defaultRoot:isolationWorkspace.root,allowedRoots:[isolationWorkspace.root],authToken:undefined,requireHttpToken:false};
-  const isolationGuard=new PathGuard(isolationConfig,undefined,config.accessProfile==="full"?verifyFullGoalIsolation(config,store,record):undefined);
+  const isolationGuard=new PathGuard(isolationConfig,undefined,hasExpandedNativeAccess(config.accessProfile)?verifyFullGoalIsolation(config,store,record):undefined);
   const existing=computed.paths.filter((candidate)=>fs.existsSync(isolationGuard.resolve(isolationWorkspace,candidate).absPath));
   const preflight=await preflightChanges(isolationConfig,isolationGuard,isolationWorkspace,{paths:existing,maxFileBytes:config.maxWriteBytes});
   if(!preflight.ok) throw new Error(`Goal review preflight failed: ${preflight.issues.slice(0,8).map((issue)=>`${issue.path}:${issue.kind}`).join(", ")}`);

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { Minimatch } from "minimatch";
 import type { CodexProConfig } from "./config.js";
-import { expandHome } from "./config.js";
+import { expandHome, hasExpandedNativeAccess, WORKSPACE_POLICY_FILE } from "./config.js";
 
 export interface Workspace {
   id: string;
@@ -109,6 +109,22 @@ function isProtectedRuntimePath(config: CodexProConfig, target: string, canonica
   });
 }
 
+// Treat a policy-bearing directory as its own workspace boundary. Broad host
+// scope never grants authority to discard a parent's policy by opening a child.
+function crossesPolicyBoundary(root: string, target: string, includeRoot = false): boolean {
+  let current = target;
+  while (isSubpath(current, root) && (includeRoot || path.relative(current, root) !== "")) {
+    try { fs.lstatSync(path.join(current, WORKSPACE_POLICY_FILE)); return true; }
+    catch (error) {
+      if (!["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return true;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return false;
+}
+
 export class WorkspaceManager {
   private readonly workspaces = new Map<string, Workspace>();
   private selectedWorkspaceId?: string;
@@ -140,17 +156,28 @@ export class WorkspaceManager {
       : isSubpath(realRoot, allowedRoot));
     if (!allowed && this.config.accessProfile === "full") throw new CodexProError("Full access requires an explicitly configured workspace root. Read subdirectories through the existing workspace; additional projects must be authorized locally.");
     if (!allowed) throw new CodexProError(`Workspace root is outside allowed roots: ${realRoot}\nAllowed roots:\n${this.config.allowedRoots.map((r) => `- ${r}`).join("\n")}`);
-    if (this.config.accessProfile === "full" && isProtectedRuntimePath(this.config, realRoot, true)) {
-      throw new CodexProError("Protected runtime state cannot be selected as a Full workspace root.");
+    if (hasExpandedNativeAccess(this.config.accessProfile) && isProtectedRuntimePath(this.config, realRoot, true)) {
+      throw new CodexProError("Protected runtime state cannot be selected as a workspace root.");
+    }
+    if (this.config.accessProfile === "unrestricted") {
+      const volume = path.parse(realRoot).root;
+      const scopeGuard = new PathGuard(this.config);
+      if (scopeGuard.isBlockedRelativePath(displayPath(realRoot, volume)) ||
+          this.config.allowedRoots.some(scope => isSubpath(realRoot, scope) && scopeGuard.isBlockedRelativePath(displayPath(realRoot, scope)))) {
+        throw new CodexProError("Protected directory cannot be selected as a host workspace.");
+      }
+      if (path.relative(volume, realRoot) !== "" && crossesPolicyBoundary(volume, path.dirname(realRoot), true)) {
+        throw new CodexProError("Select the governing policy workspace rather than a descendant.");
+      }
     }
   }
 
   private validateKnownWorkspace(workspace: Workspace): void {
     this.assertAllowedRoot(workspace.root);
-    if (this.config.accessProfile === "full") {
+    if (hasExpandedNativeAccess(this.config.accessProfile)) {
       const real = maybeRealpath(workspace.root);
       if (!real || path.relative(real, workspace.root) !== "" || !fs.statSync(real).isDirectory()) {
-        throw new CodexProError("Full workspace root identity is no longer valid. Reopen an authorized workspace.");
+        throw new CodexProError("Workspace root identity is no longer valid. Reopen an authorized workspace.");
       }
     }
   }
@@ -244,16 +271,22 @@ export class PathGuard {
     const rel = normalizeRelPath(relPath).replace(/^\.\//, "");
     if (!rel || rel === ".") return false;
     const nocase = process.platform === "win32";
-    const matchPaths = nocase
-      ? [...new Set([rel, rel.split("/").map((segment) => segment.split(":", 1)[0]).join("/")])]
-      : [rel];
     const effective = this.effectiveConfig(workspace);
-    if (workspace && effective.accessProfile === "full") {
+    const relativeCandidates = [rel];
+    if (workspace && effective.accessProfile === "unrestricted") {
+      const target = path.resolve(workspace.root, rel);
+      for (const scope of this.config.allowedRoots) {
+        if (isSubpath(target, scope)) relativeCandidates.push(displayPath(target, scope));
+      }
+    }
+    const matchPaths = [...new Set(nocase ? relativeCandidates.flatMap(candidate => [candidate, candidate.split("/").map(segment => segment.split(":", 1)[0]).join("/")]) : relativeCandidates)];
+    if (workspace && hasExpandedNativeAccess(effective.accessProfile)) {
       const target = path.resolve(workspace.root, rel);
       // Custom runtime directories must not become readable just because Full exposes
       // the generated directory containing them. The canonical target is checked again
       // by resolve(), including for an in-workspace symlink alias.
       if (this.isProtectedRuntimePath(effective, workspace, target)) return true;
+      if (effective.accessProfile === "unrestricted" && crossesPolicyBoundary(workspace.root,target)) return true;
     }
     const globs = effective.blockedGlobs;
     const key = JSON.stringify(globs);
@@ -348,7 +381,7 @@ export class PathGuard {
 
     this.assertNotBlocked(relPath, workspace);
     const effective = this.effectiveConfig(workspace);
-    if (effective.accessProfile === "full" && (this.isProtectedRuntimePath(effective, workspace, absPath, true) ||
+    if (hasExpandedNativeAccess(effective.accessProfile) && (this.isProtectedRuntimePath(effective, workspace, absPath, true) ||
       (realTarget && this.isProtectedRuntimePath(effective, workspace, realTarget, true)))) {
       throw new CodexProError(`Path is blocked by safety rules (protected runtime state): ${inputPath}`);
     }
@@ -359,7 +392,7 @@ export class PathGuard {
       }
       const realRel = displayPath(realTarget, workspace.root);
       this.assertNotBlocked(realRel, workspace);
-      if (!options.forWrite && effective.accessProfile === "full") {
+      if (!options.forWrite && hasExpandedNativeAccess(effective.accessProfile)) {
         const info = fs.lstatSync(realTarget);
         if (!info.isDirectory() && !info.isFile()) throw new CodexProError(`Refusing non-regular filesystem entry: ${inputPath}`);
         if (info.isFile() && info.nlink > 1) this.assertVerifiedHardlinks(workspace, realTarget, inputPath);
@@ -387,7 +420,7 @@ export class PathGuard {
       if (realParent) {
         const realParentRel = displayPath(realParent, workspace.root);
         this.assertNotBlocked(realParentRel, workspace);
-        if (effective.accessProfile === "full" && this.isProtectedRuntimePath(effective, workspace, realParent, true)) {
+        if (hasExpandedNativeAccess(effective.accessProfile) && this.isProtectedRuntimePath(effective, workspace, realParent, true)) {
           throw new CodexProError(`Write path resolves through protected runtime state: ${inputPath}`);
         }
       }

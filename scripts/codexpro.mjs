@@ -133,7 +133,7 @@ Options:
                              Opt in to read local ~/.codex session history.
                              metadata lists ids/titles/cwd; read allows bounded transcript reads.
   --codex-dir <dir>          Codex config/session directory. Default: ~/.codex.
-  --access-profile <safe|full>  Explicit local launch selection; legacy Bash Full retains its old scope.
+  --access-profile <safe|full|unrestricted>  Local launch selection; unrestricted requires explicit --root and uses only launch-supplied scope roots.
   --write <off|handoff|workspace>
                              Write mode. Default: workspace in agent mode, handoff otherwise.
                              handoff = no generic write/edit/apply_patch tools; handoff tools write bounded .ai-bridge files.
@@ -392,7 +392,10 @@ function parseArgs(argv) {
     if (key.startsWith('sync-call-deadline')) throw new Error('Synchronous tool-call deadline options were removed in 0.34.0. Remove this flag; use explicit operation timeouts and durable jobs.');
     const inlineValue = eq >= 0 ? option.slice(eq + 1) : undefined;
     if (key === 'help') out.help = true;
-    else if (key === 'allow-home') out.allowHome = true;
+    else if (key === 'allow-home') {
+      if (inlineValue !== undefined || (argv[i+1] && !argv[i+1].startsWith('--'))) throw new Error('--allow-home is a flag; omit it to disable.');
+      out.allowHome = true;
+    }
     else if (key === 'no-auth') out.noAuth = true;
     else if (key === 'no-bash') out.bash = 'off';
     else if (key === 'compact-bash-transcript') out.bashTranscript = 'compact';
@@ -1142,7 +1145,7 @@ function runtimeStatusForRoot(root) {
     tunnel: typeof runtime.tunnel === 'string' ? runtime.tunnel : '',
     local_port: (() => { try { return new URL(String(runtime.localBase || '')).port ? Number(new URL(String(runtime.localBase)).port) : null; } catch { return null; } })(),
     generation_id: typeof runtime.runtimeGenerationId === 'string' && /^[A-Za-z0-9._:-]{1,160}$/.test(runtime.runtimeGenerationId) ? runtime.runtimeGenerationId : null,
-    access_profile: state === 'running' ? (['safe','full','legacy-full'].includes(runtime.accessProfile) ? runtime.accessProfile : runtime.bash === 'full' ? 'legacy-full' : ['safe','off'].includes(runtime.bash) ? 'safe' : null) : null,
+    access_profile: state === 'running' ? (['safe','full','unrestricted','legacy-full'].includes(runtime.accessProfile) ? runtime.accessProfile : runtime.bash === 'full' ? 'legacy-full' : ['safe','off'].includes(runtime.bash) ? 'safe' : null) : null,
     reason
   };
 }
@@ -4363,7 +4366,7 @@ async function runSetupWizard(argv) {
 function printProfile(root, profile) {
   const bash = optionValue({}, profile, 'bash', ['CODEXPRO_BASH_MODE'], 'safe');
   const nextAccessProfile = bash === 'full' ? 'legacy-full' : ['safe', 'off'].includes(bash) ? 'safe' : 'invalid Bash setting';
-  const accessRows = [labelValue('Next-launch access profile', nextAccessProfile), 'Explicit Safe/Full selection: local launch only (--access-profile safe|full).'];
+  const accessRows = [labelValue('Next-launch access profile', nextAccessProfile), 'Explicit profile selection: local launch only (--access-profile safe|full|unrestricted).'];
   if (!profile.profilePath) {
     printBox('CodexPro settings', [
       labelValue('Workspace', root),
@@ -5079,8 +5082,8 @@ async function main() {
   if (argv[0] === 'help') argv[0] = '--help';
   const args = parseArgs(argv);
   const headless = Boolean(args.headless);
-  const accessProfile = args.accessProfile === undefined ? undefined : validateChoice('access-profile', args.accessProfile, ['safe', 'full']);
-  if (accessProfile === 'full' && connectionTest) throw new Error('Connection tests must not select the Full access profile.');
+  const accessProfile = args.accessProfile === undefined ? undefined : validateChoice('access-profile', args.accessProfile, ['safe', 'full', 'unrestricted']);
+  if (['full','unrestricted'].includes(accessProfile) && connectionTest) throw new Error('Connection tests must not select an expanded access profile.');
   if (connectionTest) {
     args.mode = 'agent';
     args.toolMode = 'standard';
@@ -5094,9 +5097,17 @@ async function main() {
     return;
   }
 
+  if (accessProfile === 'unrestricted') {
+    if (typeof args.root !== 'string' || !args.root.trim()) throw new Error('Unrestricted requires an explicit local --root.');
+    if (args.noAuth) throw new Error('Unrestricted requires HTTP authentication.');
+    if (args.allowRoots.some(value => !value.trim())) throw new Error('--allow-root requires an explicit directory.');
+    if (args.saveConfig) throw new Error('Unrestricted scope is launch-only; do not save it as a recurring workspace grant.');
+    args.noSaveConfig = true;
+  }
   const root = realDir(args.root ?? process.env.CODEXPRO_ROOT ?? process.cwd());
   let profile = args.noProfile ? userDefaultProfile() : loadWorkspaceProfile(root);
-  profile = await maybeConfigureFirstRun(root, args, profile);
+  // Unrestricted's broad scope must never enter the first-run profile save path.
+  if (accessProfile !== 'unrestricted') profile = await maybeConfigureFirstRun(root, args, profile);
   if (!connectionTest && optionBool(args, profile, 'connectionTest', ['CODEXPRO_CONNECTION_TEST'], false)) {
     connectionTest = true;
     args.mode = 'agent';
@@ -5161,15 +5172,17 @@ async function main() {
     throw new Error('--mode must be agent, handoff, or pro');
   }
 
-  const allowRoots = [root, ...configuredProjectRoots(root, args, profile)];
+  const allowRoots = accessProfile === 'unrestricted'
+    ? [...new Set([root, ...args.allowRoots.map(realDir), ...(args.allowHome ? [realDir(os.homedir())] : [])])]
+    : [root, ...configuredProjectRoots(root, args, profile)];
   const host = optionValue(args, profile, 'host', ['CODEXPRO_HOST'], '127.0.0.1');
   if (args.noAuth && (tunnel !== 'none' || !isLoopbackHost(host))) {
     throw new Error('--no-auth is only allowed with --tunnel none on a loopback host.');
   }
   const port = String(optionValue(args, profile, 'port', ['CODEXPRO_PORT'], '8787'));
-  const bash = optionValue(args, profile, 'bash', ['CODEXPRO_BASH_MODE'], accessProfile === 'full' ? 'full' : 'safe');
+  const bash = optionValue(args, profile, 'bash', ['CODEXPRO_BASH_MODE'], ['full','unrestricted'].includes(accessProfile) ? 'full' : 'safe');
   if (accessProfile === 'safe' && bash === 'full') throw new Error('--access-profile safe cannot use full Bash; choose safe or off.');
-  if (accessProfile === 'full' && connectionTest) throw new Error('Connection tests must not select the Full access profile.');
+  if (['full','unrestricted'].includes(accessProfile) && connectionTest) throw new Error('Connection tests must not select an expanded access profile.');
   const bashTranscript = bashTranscriptOption(args, profile);
   const bashRuntime = bashRuntimeOption(args, profile);
   const bashExecutable = bashExecutableOption(args, profile);
@@ -5263,8 +5276,9 @@ async function main() {
 
   printBox('CodexPro start', [
     labelValue('Workspace', root),
-    ...(allowRoots.length > 1 ? [labelValue('Projects', allowRoots.slice(1).join(', '))] : []),
+    ...(allowRoots.length > 1 ? [labelValue(accessProfile === 'unrestricted' ? 'Authorized host scopes' : 'Projects', allowRoots.slice(1).join(', '))] : []),
     labelValue('Access profile', accessProfile ?? (bash === 'full' ? 'legacy-full' : 'safe')),
+    ...(accessProfile === 'unrestricted' ? ['Host scopes are launch-only; protected state, workspace policies and independent operation gates remain enforced. Shell execution is not an OS sandbox.'] : []),
     labelValue('Mode', `${mode}  tools=${toolMode}  write=${write}  bash=${bash}`),
     labelValue('Bash transcript', bashTranscript),
     labelValue('Bash runtime', `${bashRuntime}${bashExecutable ? ` (${bashExecutable})` : ''}`),
@@ -5289,7 +5303,7 @@ async function main() {
 
   const verboseLogs = Boolean(args.logRequests || process.env.CODEXPRO_LOG_REQUESTS === '1');
   statusLine('wait', 'Starting local MCP server');
-  const server = spawnLogged('codexpro', process.execPath, [httpPath, ...(accessProfile ? ['--access-profile', accessProfile] : [])], { cwd: projectRoot, env: serverEnv, verbose: verboseLogs });
+  const server = spawnLogged('codexpro', process.execPath, [httpPath, ...(accessProfile ? ['--access-profile', accessProfile] : []), ...(accessProfile === 'unrestricted' ? ['--root',root,...allowRoots.filter(dir=>dir!==root).flatMap(dir=>['--allow-root',dir])] : [])], { cwd: projectRoot, env: serverEnv, verbose: verboseLogs });
   let cloudflared;
   let cleanupTunnelCredentials = () => {};
   const cleanup = () => {

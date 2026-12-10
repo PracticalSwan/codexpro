@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import type { CodexProConfig } from "../config.js";
+import { hasExpandedNativeAccess, type CodexProConfig } from "../config.js";
 import { PathGuard, type Workspace } from "../guard.js";
 import { runBash } from "../bashOps.js";
 import { runChecks } from "../checksOps.js";
@@ -149,7 +149,7 @@ export function createGoalTaskExecutor(config:CodexProConfig,store:GoalStore,goa
   if(!goal.isolation) throw new Error("Goal isolation is not initialized.");
   const workspace:Workspace={id:goal.id,root:goal.isolation.root,openedAt:goal.isolation.createdAt};
   let ownedGoalRoot: string | undefined;
-  if (config.accessProfile === "full") {
+  if (hasExpandedNativeAccess(config.accessProfile)) {
     ownedGoalRoot = verifyFullGoalIsolation(config, store, goal);
     if (path.relative(config.defaultRoot, ownedGoalRoot) !== "" ||
         config.allowedRoots.length !== 1 || path.relative(config.allowedRoots[0], ownedGoalRoot) !== "") {

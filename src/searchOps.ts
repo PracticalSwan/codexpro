@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { Worker } from "node:worker_threads";
-import { GENERATED_DISCOVERY_GLOBS, isGeneratedDiscoveryPath, type CodexProConfig } from "./config.js";
+import { GENERATED_DISCOVERY_GLOBS, isGeneratedDiscoveryPath, hasExpandedNativeAccess, type CodexProConfig } from "./config.js";
 import type { Workspace } from "./guard.js";
 import { CodexProError, PathGuard } from "./guard.js";
 import { listFiles, textScanByteLimit } from "./fsOps.js";
@@ -66,13 +66,13 @@ export function searchBackendInfo(config?: Pick<CodexProConfig, "accessProfile">
     ? null
     : String(versionResult.stdout ?? "").split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? null;
   return {
-    backend: config?.accessProfile === "full" ? "node" : "ripgrep",
+    backend: hasExpandedNativeAccess(config?.accessProfile) ? "node" : "ripgrep",
     ripgrepAvailable: true,
     ripgrepPath,
     ripgrepVersion,
     capabilities: { literal: true, regex: true },
-    regexEngine: config?.accessProfile === "full" ? "javascript-worker" : "ripgrep",
-    reason: config?.accessProfile === "full" ? "Full uses guarded per-file search to enforce canonical path and protected-state checks before reading; ripgrep is installed." : "ripgrep available"
+    regexEngine: hasExpandedNativeAccess(config?.accessProfile) ? "javascript-worker" : "ripgrep",
+    reason: hasExpandedNativeAccess(config?.accessProfile) ? "Expanded access uses guarded per-file search to enforce canonical path and protected-state checks before reading; ripgrep is installed." : "ripgrep available"
   };
 }
 
@@ -163,7 +163,7 @@ async function runRipgrep(config: CodexProConfig, guard: PathGuard, workspace: W
         const rel = path.relative(workspace.root, absPath).split(path.sep).join("/");
         if (rel.startsWith("..")) continue;
         if (guard.isBlockedRelativePath(rel, workspace) || isGeneratedDiscoveryPath(rel, target.relPath)) continue;
-        if (config.accessProfile === "full") { try { guard.resolve(workspace, rel); } catch { continue; } }
+        if (hasExpandedNativeAccess(config.accessProfile)) { try { guard.resolve(workspace, rel); } catch { continue; } }
         visibleMatches += 1;
         if (matches.length >= options.maxResults) continue;
         const lineText = String(value.data?.lines?.text ?? "").replace(/\r?\n$/, "");
@@ -353,7 +353,7 @@ export async function searchWorkspace(config: CodexProConfig, guard: PathGuard, 
   const target = guard.resolve(workspace, options.root ?? ".");
   // Full's per-file canonical identity and runtime-state checks must precede content reads.
   // The guarded walker also handles explicit generated-file searches; retain ripgrep for existing profiles.
-  if (config.accessProfile !== "full" && !isGeneratedDiscoveryPath(target.relPath) && await commandExists("rg")) {
+  if (!hasExpandedNativeAccess(config.accessProfile) && !isGeneratedDiscoveryPath(target.relPath) && await commandExists("rg")) {
     lexical = await runRipgrep(config, guard, workspace, options);
   } else {
     lexical = await runNodeSearch(config, guard, workspace, options);

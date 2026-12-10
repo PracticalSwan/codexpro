@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { analyse } from "chardet";
 import iconv from "iconv-lite";
-import type { CodexProConfig } from "./config.js";
+import { hasExpandedNativeAccess, type CodexProConfig } from "./config.js";
 import type { Workspace } from "./guard.js";
 import { CodexProError, PathGuard } from "./guard.js";
 import { redactSensitiveText } from "./redact.js";
@@ -176,7 +176,7 @@ export function assertBashCommandAllowed(config: CodexProConfig, command: string
     throw new CodexProError("bash tool is disabled. Start with CODEXPRO_BASH_MODE=safe or CODEXPRO_BASH_MODE=full to enable it.");
   }
   const findings = assertFullAccessSafety(command);
-  if (config.bashMode === "full") return config.accessProfile === "full" ? findings : [];
+  if (config.bashMode === "full") return hasExpandedNativeAccess(config.accessProfile) ? findings : [];
 
   const raw = command.trim();
   const normalized = compact(command);
@@ -660,7 +660,7 @@ export async function runBash(
         bashRuntime: bashRuntime.runtime,
         bashRuntimeSource: bashRuntime.source,
         ...(bashSessionId ? { bashSessionId } : {}),
-        ...(config.accessProfile === "full" && config.bashMode === "full" ? { safetyAdvisories } : {})
+        ...(hasExpandedNativeAccess(config.accessProfile) && config.bashMode === "full" ? { safetyAdvisories } : {})
       });
     });
   });

@@ -4,7 +4,9 @@ import path from "node:path";
 import { DEFAULT_ANALYSIS_LIMITS, type AnalysisLimits } from "./analysis/types.js";
 export type BashMode = "off" | "safe" | "full";
 // Legacy Full keeps its existing scope until the operator explicitly selects a new profile.
-export type AccessProfile = "safe" | "full" | "legacy-full";
+export type AccessProfile = "safe" | "full" | "unrestricted" | "legacy-full";
+export function hasExpandedNativeAccess(profile?: AccessProfile): boolean { return profile === "full" || profile === "unrestricted"; }
+export const WORKSPACE_POLICY_FILE = ".codexpro-policy.json";
 export type BashTranscriptMode = "auto" | "compact" | "full";
 export type BashRuntimePreference = "auto" | "native-bash" | "wsl";
 export type CodexSessionsMode = "off" | "metadata" | "read";
@@ -174,6 +176,7 @@ function parseArgs(argv: string[]): Record<string, string | string[] | boolean> 
 
     if (key.startsWith("sync-call-deadline")) throw new Error("Synchronous tool-call deadlines were removed in 0.34.0; remove the obsolete argument.");
     if (key === "allow-root") {
+      if (typeof value !== "string" || !value.trim()) throw new Error("--allow-root requires an explicit directory.");
       const prev = out[key];
       if (Array.isArray(prev)) prev.push(String(value));
       else if (prev) out[key] = [String(prev), String(value)];
@@ -408,7 +411,14 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
     throw new Error("CODEXPRO_SYNC_CALL_DEADLINE_* was removed in 0.34.0; unset those variables. Per-operation safety timeouts remain available.");
   }
 
+  const selectedProfile = args["access-profile"];
+  if (selectedProfile !== undefined && selectedProfile !== "safe" && selectedProfile !== "full" && selectedProfile !== "unrestricted") {
+    throw new Error("--access-profile must be safe, full or unrestricted.");
+  }
   const rootFromArgs = typeof args.root === "string" ? args.root : undefined;
+  if (selectedProfile === "unrestricted" && !rootFromArgs?.trim()) {
+    throw new Error("Unrestricted requires an explicit local --root; additional host directories require --allow-root or --allow-home at launch.");
+  }
   const root = rootFromArgs ?? process.env.CODEXPRO_ROOT ?? process.env.CODEBASE_BRIDGE_REPO_ROOT ?? process.cwd();
   const defaultRoot = toRealDir(root);
 
@@ -422,21 +432,17 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
     ...splitRoots(process.env.CODEBASE_BRIDGE_ALLOWED_ROOTS)
   ];
 
-  const allowHome = process.env.CODEXPRO_ALLOW_HOME === "1" || args["allow-home"] === true;
-  const requestedAllowed = [defaultRoot, ...allowRootArgs, ...envAllowedRoots, ...(allowHome ? [os.homedir()] : [])];
+  const allowHome = args["allow-home"] === true || (selectedProfile !== "unrestricted" && process.env.CODEXPRO_ALLOW_HOME === "1");
+  const requestedAllowed = [defaultRoot, ...allowRootArgs, ...(selectedProfile === "unrestricted" ? [] : envAllowedRoots), ...(allowHome ? [os.homedir()] : [])];
   const allowedRoots = [...new Set(requestedAllowed.map(toRealDir))];
 
   const portArg = typeof args.port === "string" ? args.port : undefined;
   const hostArg = typeof args.host === "string" ? args.host : undefined;
-  const selectedProfile = args["access-profile"];
-  if (selectedProfile !== undefined && selectedProfile !== "safe" && selectedProfile !== "full") {
-    throw new Error("--access-profile must be safe or full. Unrestricted host execution is not enabled until independent authorization boundaries can be enforced.");
-  }
   const bashArg = modeArgument(args, "bash", "CODEXPRO_BASH_MODE");
-  const bashMode = bashModeFrom(bashArg ?? (selectedProfile === "full" ? "full" : undefined));
+  const bashMode = bashModeFrom(bashArg ?? (hasExpandedNativeAccess(selectedProfile) ? "full" : undefined));
   if (selectedProfile === "safe" && bashMode === "full") throw new Error("--access-profile safe cannot use full Bash; choose safe or off.");
   const accessProfile: AccessProfile = selectedProfile ?? (bashMode === "full" ? "legacy-full" : "safe");
-  if (accessProfile === "full" && boolFrom(process.env.CODEXPRO_CONNECTION_TEST, false)) throw new Error("Connection tests must not select the Full access profile.");
+  if (hasExpandedNativeAccess(accessProfile) && boolFrom(process.env.CODEXPRO_CONNECTION_TEST, false)) throw new Error("Connection tests must not select an expanded access profile.");
   const bashRuntimeArg = typeof args["bash-runtime"] === "string" ? args["bash-runtime"] : undefined;
   const bashExecutableArg = typeof args["bash-executable"] === "string" ? args["bash-executable"] : undefined;
   const gitExecutableArg = typeof args["git-executable"] === "string" ? args["git-executable"] : undefined;
@@ -469,8 +475,9 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
       "Use `codexpro start` to generate a strong token."
     );
   }
-  const allowNoToken = boolFrom(process.env.CODEXPRO_ALLOW_NO_HTTP_TOKEN, false) && isLoopbackHost(host);
+  const allowNoToken = accessProfile !== "unrestricted" && boolFrom(process.env.CODEXPRO_ALLOW_NO_HTTP_TOKEN, false) && isLoopbackHost(host);
   const requireHttpToken =
+    accessProfile === "unrestricted" ||
     (!authToken && !allowNoToken) ||
     boolFrom(process.env.CODEXPRO_REQUIRE_HTTP_TOKEN, false) ||
     boolFrom(process.env.CODEXPRO_TUNNEL_MODE, false) ||
@@ -544,9 +551,9 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
     projectTrustDir: expandHome(process.env.CODEXPRO_TRUST_DIR || path.join(os.homedir(), ".codexpro", "trust")),
     hookTimeoutMs: numberFrom(process.env.CODEXPRO_HOOK_TIMEOUT_MS, 5_000, 100, 30_000),
     hookMaxOutputBytes: numberFrom(process.env.CODEXPRO_HOOK_MAX_OUTPUT_BYTES, 64_000, 1_024, 1_000_000),
-    blockedGlobs: [...(accessProfile === "full" ? DEFAULT_BLOCKED_GLOBS.filter(glob => !GENERATED_DISCOVERY_SET.has(glob)) : DEFAULT_BLOCKED_GLOBS),
+    blockedGlobs: [...(hasExpandedNativeAccess(accessProfile) ? DEFAULT_BLOCKED_GLOBS.filter(glob => !GENERATED_DISCOVERY_SET.has(glob)) : DEFAULT_BLOCKED_GLOBS),
       // Full may expose generated directories, not known credential or runtime state locations inside them.
-      ...(accessProfile === "full" ? [".codexpro", ".codegraph", ".ssh", ".aws", ".gnupg", ".kube", ".npmrc", ".netrc", ".pypirc", "**/*.pfx", "**/*.p12"] : []), ...extraBlockedGlobs],
+      ...(hasExpandedNativeAccess(accessProfile) ? [".codexpro", ".codegraph", ".ssh", ".aws", ".gnupg", ".kube", ".npmrc", ".netrc", ".pypirc", "**/*.pfx", "**/*.p12"] : []), ...extraBlockedGlobs],
     contextDir: contextDirFrom(process.env.CODEXPRO_CONTEXT_DIR),
     toolCards: !boolFrom(process.env.CODEXPRO_CONNECTION_TEST, false) && boolFrom(toolCardsArg ?? process.env.CODEXPRO_TOOL_CARDS, true),
     connectionTest: boolFrom(process.env.CODEXPRO_CONNECTION_TEST, false),

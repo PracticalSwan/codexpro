@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import type { CodexProConfig } from "./config.js";
+import { hasExpandedNativeAccess, type CodexProConfig } from "./config.js";
 import { makeRestrictedBashEnv, resolveBashRuntime } from "./bashOps.js";
 import type { Workspace } from "./guard.js";
 import { CodexProError, PathGuard } from "./guard.js";
@@ -177,7 +177,7 @@ export function gitDiff(config: CodexProConfig, guard: PathGuard, workspace: Wor
     cwd = context.cwd;
     args.push("--", context.relPath);
   }
-  if (config.accessProfile === "full") {
+  if (hasExpandedNativeAccess(config.accessProfile)) {
     const scope = fullGitReadScope(config, workspace, guard, cwd, ["diff", "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", "--ignore-submodules=all", ...(staged ? ["--staged"] : []), ...(filePath?.trim() ? ["--", args.at(-1)!] : ["--"])]);
     if (!scope.length) return "(no output)";
     return runGit(config,cwd,["--literal-pathspecs","diff","--no-color","--no-ext-diff","--no-textconv","--no-renames","--ignore-submodules=all",...(staged?["--staged"]:[]),"--",...scope],config.maxOutputBytes);
@@ -200,7 +200,7 @@ export function gitDiffStats(
     cwd = context.cwd;
     args.push("--", context.relPath);
   }
-  if (config.accessProfile === "full") {
+  if (hasExpandedNativeAccess(config.accessProfile)) {
     const scope = fullGitReadScope(config,workspace,guard,cwd,["diff","--name-only","--no-renames","--no-ext-diff","--no-textconv","-z","--ignore-submodules=all",...(staged?["--staged"]:[]),...(filePath?.trim()?["--",args.at(-1)!]:["--"])]);
     if (!scope.length) return { additions:0,deletions:0,changed:false };
     args.splice(0,args.length,"--literal-pathspecs","diff","--numstat","--no-ext-diff","--no-textconv","--no-renames","--ignore-submodules=all",...(staged?["--staged"]:[]),"--",...scope);
@@ -307,7 +307,7 @@ export function gitHistory(config: CodexProConfig, guard: PathGuard, workspace: 
 
 export function gitShow(config: CodexProConfig, guard: PathGuard, workspace: Workspace, options: { revision?: string; path?: string }): GitShowResult {
   const revision = safeRevision(options.revision); const args=["show","--no-color","--no-ext-diff","--no-textconv","--format=medium",revision]; let relPath:string|undefined;
-  if (config.accessProfile === "full") {
+  if (hasExpandedNativeAccess(config.accessProfile)) {
     const context = options.path?.trim() ? pathScopedGitContext(config,workspace,guard,options.path) : {cwd:workspace.root,relPath:"."};
     const pinned = runGit(config,context.cwd,["rev-parse","--verify",revision+"^{commit}"],config.maxOutputBytes);
     if (!/^[a-f0-9]{40,64}$/i.test(pinned)) throw new CodexProError("Git show requires a verified commit revision.");
@@ -324,8 +324,8 @@ export function gitShow(config: CodexProConfig, guard: PathGuard, workspace: Wor
 export function gitBlame(config: CodexProConfig, guard: PathGuard, workspace: Workspace, options: { path: string; revision?: string; maxLines?: number }): GitBlameResult {
   const relPath = guard.resolve(workspace, options.path).relPath;
   let revision = safeRevision(options.revision);
-  const context = config.accessProfile === "full" ? pathScopedGitContext(config,workspace,guard,options.path) : {cwd:workspace.root,relPath};
-  if (config.accessProfile === "full") {
+  const context = hasExpandedNativeAccess(config.accessProfile) ? pathScopedGitContext(config,workspace,guard,options.path) : {cwd:workspace.root,relPath};
+  if (hasExpandedNativeAccess(config.accessProfile)) {
     assertFullGitRoot(config,workspace,context.cwd);
     guard.resolve(workspace,options.path,{forWrite:true});
     revision = runGit(config,context.cwd,["rev-parse","--verify",revision+"^{commit}"],config.maxOutputBytes);

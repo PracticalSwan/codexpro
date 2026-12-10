@@ -108,10 +108,18 @@ try {
     assert.equal(selected.toolMode,'minimal');
     assert.equal(loadConfig([...rootArgs,'--access-profile','full']).bashMode,'full');
     assert.throws(() => loadConfig([...rootArgs,'--access-profile','safe','--bash','full']), /access.profile|safe/i);
-    for (const invalid of [['--access-profile'],['--access-profile='],['--access-profile','typo'],['--access-profile','unrestricted']]) {
+    for (const invalid of [['--access-profile'],['--access-profile='],['--access-profile','typo']]) {
       assert.throws(() => loadConfig([...rootArgs,...invalid]), /access.profile|unrestricted/i);
     }
-    process.env.CODEXPRO_ACCESS_PROFILE = 'full';
+    assert.throws(()=>loadConfig(['--access-profile','unrestricted']),/explicit.*root/i);
+    assert.throws(()=>loadConfig([...rootArgs,'--access-profile','unrestricted','--allow-root=']),/allow-root/i);
+    const unrestricted=loadConfig([...rootArgs,'--access-profile','unrestricted','--bash','off','--write','off','--tool-mode','minimal']);
+    assert.equal(unrestricted.accessProfile,'unrestricted');
+    assert.equal(unrestricted.bashMode,'off');
+    assert.equal(unrestricted.writeMode,'off');
+    assert.equal(unrestricted.toolMode,'minimal');
+    assert.equal(unrestricted.requireHttpToken,true);
+    process.env.CODEXPRO_ACCESS_PROFILE = 'unrestricted';
     try { assert.equal(loadConfig(rootArgs).accessProfile,'safe','environment must not opt into a broader profile'); }
     finally { delete process.env.CODEXPRO_ACCESS_PROFILE; }
     for (const key of modeEnv.slice(0,3)) {
@@ -193,6 +201,65 @@ try {
       assert.equal((await call('server_config')).structuredContent.accessProfile,mode);
     } finally { await client.close(); }
   }
+  // Unrestricted may select children of locally authorized scopes without
+  // accepting inherited root grants or using a child to discard policy.
+  const hostScope=path.join(scratch.root,'host-scope');
+  const hostProject=path.join(hostScope,'projects','one');
+  const governed=path.join(hostScope,'governed');
+  const outside=path.join(scratch.root,'not-authorized');
+  for(const dir of [hostProject,path.join(governed,'child'),path.join(hostScope,'.ssh','nested'),outside]) await fs.mkdir(dir,{recursive:true});
+  await fs.writeFile(path.join(hostProject,'ordinary.txt'),'host-scope fixture');
+  await fs.writeFile(path.join(hostProject,'.env'),'synthetic private fixture');
+  await fs.writeFile(path.join(hostProject,'scope-blocked.txt'),'synthetic blocked fixture');
+  await fs.writeFile(path.join(governed,'child','private.txt'),'synthetic governed fixture');
+  await fs.writeFile(path.join(governed,'.codexpro-policy.json'),JSON.stringify({version:1,writeMode:'off',blockedGlobs:['child/**'],limits:{maxReadBytes:1024},analysisLimits:{maxAnalyzedFiles:10}}));
+  const hostArgs=['--root',project,'--allow-root',hostScope,'--access-profile','unrestricted','--bash','off','--write','off','--tool-mode','full'];
+  const hostClient=new Client({name:'unrestricted-host-scope-fixture',version:'1'});
+  try{
+    await hostClient.connect(new StdioClientTransport({command:process.execPath,args:['dist/stdio.js',...hostArgs],env:{...isolatedEnv,CODEXPRO_ALLOWED_ROOTS:outside,CODEXPRO_ALLOW_HOME:'1',CODEBASE_BRIDGE_ALLOWED_ROOTS:outside,CODEXPRO_BLOCKED_GLOBS:'projects/one/scope-blocked.txt'}}));
+    const call=(name,args={})=>hostClient.callTool({name,arguments:args});
+    const cfg=(await call('server_config')).structuredContent;
+    assert.equal(cfg.accessProfile,'unrestricted');
+    assert.equal(cfg.bashMode,'off');
+    assert.equal(cfg.writeMode,'off');
+    const open=async root=>call('open_workspace',{root,include_tree:false});
+    assert.equal(Boolean((await open(hostProject)).isError),false);
+    assert.match((await call('read',{path:'ordinary.txt'})).structuredContent.text,/host-scope fixture/);
+    assert.equal((await call('read',{path:'.env'})).isError,true);
+    assert.equal((await call('read',{path:'scope-blocked.txt'})).isError,true);
+    assert.equal((await open(outside)).isError,true);
+    assert.equal((await open(path.join(hostScope,'.ssh','nested'))).isError,true);
+    assert.equal((await open(path.join(governed,'child'))).isError,true);
+    assert.equal(Boolean((await open(hostScope)).isError),false);
+    assert.equal((await call('read',{path:'governed/child/private.txt'})).isError,true);
+    assert.equal(Boolean((await open(governed)).isError),false);
+    const policy=(await call('effective_policy')).structuredContent;
+    assert.equal(policy.effective.maxReadBytes,1024);
+    assert.equal(policy.effective.analysisLimits.maxAnalyzedFiles,10);
+    assert.equal((await call('read',{path:'child/private.txt'})).isError,true);
+    assert.equal(policy.policy_applicability.access_rules,'enforced');
+    const names=(await hostClient.listTools()).tools.map(t=>t.name);
+    assert.ok(!names.includes('bash')&&!names.includes('write')&&!names.includes('edit'));
+  }finally{await hostClient.close();}
+  const hostWriter=new Client({name:'unrestricted-host-write-fixture',version:'1'});
+  try{
+    await hostWriter.connect(new StdioClientTransport({command:process.execPath,args:['dist/stdio.js',...hostArgs,'--write','workspace','--bash','full'],env:{...isolatedEnv,CODEXPRO_ALLOW_GIT_PUSH:'0',CODEXPRO_INHERIT_ENV:'0'}}));
+    const call=(name,args={})=>hostWriter.callTool({name,arguments:args});
+    const open=async root=>call('open_workspace',{root,include_tree:false});
+    assert.equal(Boolean((await open(hostProject)).isError),false);
+    const write=await call('write',{path:'dist/generated.txt',content:'ordinary generated fixture',overwrite:false});
+    assert.equal(Boolean(write.isError),false,JSON.stringify(write.structuredContent));
+    assert.equal(await fs.readFile(path.join(hostProject,'dist/generated.txt'),'utf8'),'ordinary generated fixture');
+    assert.equal((await call('write',{path:'.env',content:'synthetic overwrite fixture'})).isError,true);
+    assert.equal(await fs.readFile(path.join(hostProject,'.env'),'utf8'),'synthetic private fixture');
+    const shell=await call('bash',{command:'bash -c "printf fixture-host-advisory" | cat'});
+    assert.equal(shell.structuredContent.exitCode,0);
+    assert.match(shell.structuredContent.stdout,/fixture-host-advisory/);
+    assert.ok(shell.structuredContent.safetyAdvisories.some(f=>f.category==='shell_wrapper'));
+    assert.equal(Boolean((await open(governed)).isError),false);
+    assert.equal((await call('write',{path:'new.txt',content:'synthetic fixture'})).isError,true);
+    assert.equal(await fs.stat(path.join(governed,'new.txt')).catch(()=>null),null);
+  }finally{await hostWriter.close();}
   const full = loadConfig([...profileArgs,'--access-profile','full','--bash','off']);
   // Shared registries are caches, not additional authorization for a workspace ID.
   const shared = new WorkspaceRegistry();
