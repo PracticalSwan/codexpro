@@ -314,7 +314,7 @@ if (!saved.includes('Saved workspace settings')) {
 }
 
 const shown = run(['settings', 'show', '--root', root], env);
-if (!shown.includes('Next-launch access profile') || !shown.includes('local launch only')) throw new Error('settings did not explain the launch-only profile selection');
+if (!shown.includes('Next-launch access profile') || !shown.includes('persistent preference')) throw new Error('settings did not explain the launch-only profile selection');
 for (const expected of ['Tunnel', 'ngrok', 'codexpro-test.ngrok-free.app', '19087', 'Tool cards', 'on', 'Analysis', 'on', 'Artifact export', 'on', 'Durable Goals', 'on', 'CodeGraph', 'on', 'LSP', 'off', 'Git push', 'off', 'Environment inheritance', 'off', 'Bash transcript', 'full', 'Projects', realReuseRoot, '<saved>']) {
   if (!shown.includes(expected)) {
     throw new Error(`settings show missing ${expected}\n${shown}`);
@@ -611,6 +611,58 @@ await withStartedCodexPro([
     throw new Error(`runtime restart reused generation id: ${restartedRuntime.runtimeGenerationId}`);
   }
 }, { forceKill: true });
+
+// Persisted authority is exercised using a synthetic local profile in the
+// disposable Settings fixture, not by bypassing the real operator prompt.
+runFail(['settings','access','--root',runtimeRoot],env,/local interactive terminal/i);
+for (const field of ['--saved-access-profile','--saved-host-scope-roots']) {
+  runFail(['settings','set','--root',runtimeRoot,field,'fixture-only'],env,/internal access preference fields/i);
+}
+runFail(['settings','set','--root',runtimeRoot,'--access-profile','full'],env,/local interactive terminal/i);
+runFail(['settings','set','--root',runtimeRoot,'--access-profile','unrestricted'],env,/local interactive terminal/i);
+const savedFixture=await readProfile(runtimeRoot,home);
+const savedFixturePath=path.join(home,'profiles',path.basename(runtimePath));
+async function fixturePreference(accessProfile,hostScopeRoots=[],allowedRoots=savedFixture.allowedRoots){
+  await fs.writeFile(savedFixturePath,JSON.stringify({...savedFixture,accessProfile,hostScopeRoots,allowedRoots,bash:'off'},null,2));
+}
+await fixturePreference('full');
+runFail(['settings','set','--root',runtimeRoot,'--project',reuseRoot],env,/local interactive terminal/i);
+runFail(['settings','set','--root',runtimeRoot,'--no-profile','--project',reuseRoot],env,/local interactive terminal/i);
+await withStartedCodexPro(['--root',runtimeRoot],env,async child=>{
+  const data=await waitForJson(runtimePath,r=>r.pid===child.pid&&r.transportState==='ready','saved Full runtime');
+  if(data.accessProfile!=='full'||data.bash!=='off')throw new Error('saved Full preference was not restored');
+},{forceKill:true});
+await withStartedCodexPro(['--root',runtimeRoot,'--access-profile','safe','--token',fixtureHostToken],{...env,CODEXPRO_BASH_MODE:'full'},async child=>{
+  const data=await waitForJson(runtimePath,r=>r.pid===child.pid&&r.transportState==='ready','temporary Safe override');
+  if(data.accessProfile!=='safe'||data.bash!=='safe')throw new Error('Safe override failed');
+  if((await readProfile(runtimeRoot,home)).accessProfile!=='full')throw new Error('override changed saved preference');
+  const base='http://127.0.0.1:'+runtimePort,headers={Authorization:'Bearer '+fixtureHostToken};
+  const report=await (await fetch(base+'/admin/profile',{headers})).json();
+  if(report.current_runtime.accessProfile!=='safe'||report.saved_next_launch.accessProfile!=='full')throw new Error('HTTP did not distinguish saved preference from runtime');
+  const save=await fetch(base+'/admin/profile',{method:'POST',headers:{...headers,'content-type':'application/json',origin:base},body:JSON.stringify({toolCards:false})});
+  if(!save.ok||(await readProfile(runtimeRoot,home)).accessProfile!=='full')throw new Error('unrelated HTTP settings save discarded local preference');
+  const denied=await fetch(base+'/admin/profile',{method:'POST',headers:{...headers,'content-type':'application/json',origin:base},body:JSON.stringify({hostScopeRoots:[reuseRoot]})});
+  if(denied.status!==400)throw new Error('HTTP accepted host scope mutation');
+},{forceKill:true});
+await fixturePreference('unrestricted',[await fs.realpath(reuseRoot)],[await fs.realpath(policyRoot)]);
+if(!run(['settings','show','--root',runtimeRoot],env).includes('Saved host scopes'))throw new Error('settings omitted reviewed host scopes');
+runFail(['settings','set','--root',runtimeRoot,'--allow-root',policyRoot],env,/local interactive terminal/i);
+await withStartedCodexPro(['--root',runtimeRoot,'--token',fixtureHostToken],{...env,CODEXPRO_ALLOWED_ROOTS:policyRoot},async child=>{
+  const data=await waitForJson(runtimePath,r=>r.pid===child.pid&&r.transportState==='ready','saved Unrestricted runtime');
+  if(data.accessProfile!=='unrestricted')throw new Error('saved Unrestricted preference was not restored');
+  const details=await (await fetch('http://127.0.0.1:'+runtimePort+'/healthz',{headers:{Authorization:'Bearer '+fixtureHostToken}})).json();
+  const expected=(await Promise.all([runtimeRoot,reuseRoot].map(dir=>fs.realpath(dir)))).sort();
+  if(JSON.stringify([...details.allowedRoots].sort())!==JSON.stringify(expected))throw new Error('saved host scopes changed on relaunch');
+},{forceKill:true});
+run(['settings','set','--root',runtimeRoot,'--clear-projects'],env);
+const cleared=await readProfile(runtimeRoot,home);
+if(cleared.accessProfile!=='unrestricted'||cleared.hostScopeRoots.length)throw new Error('clear-projects did not remove saved host scopes');
+if(JSON.stringify(cleared.allowedRoots)!==JSON.stringify([await fs.realpath(policyRoot)]))throw new Error('Unrestricted scope removal changed ordinary saved project roots');
+await fixturePreference('unrestricted',[await fs.realpath(reuseRoot)],[await fs.realpath(policyRoot)]);
+runFail(['settings','set','--root',runtimeRoot,'--access-profile','safe','--bash','full'],env,/Safe access profile cannot use Full Bash/i);
+run(['settings','set','--root',runtimeRoot,'--access-profile','safe'],env);
+const downgraded=await readProfile(runtimeRoot,home);
+if(downgraded.accessProfile!=='safe'||downgraded.hostScopeRoots.length)throw new Error('saved Safe downgrade retained host scopes');
 
 const headlessRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'codexpro-settings-headless-'));
 const headlessPort = await getFreePort();

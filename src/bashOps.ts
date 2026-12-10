@@ -10,7 +10,8 @@ import { CodexProError, PathGuard } from "./guard.js";
 import { redactSensitiveText } from "./redact.js";
 import { resolveExecutionBackend } from "./execution/index.js";
 import { terminateHostProcessTree } from "./execution/hostBackend.js";
-import { assertFullAccessSafety, type SafetyAdvisory } from "./fullAccessSafety.js";
+import { assertFullAccessSafety, MAX_BASH_COMMAND_UTF16, type SafetyAdvisory } from "./fullAccessSafety.js";
+export { MAX_BASH_COMMAND_UTF16 };
 
 export type BashRuntimeKind = "native-bash" | "wsl" | "unix-bash" | "docker" | "unavailable";
 
@@ -55,6 +56,7 @@ export interface BashResult {
   bashExecutable: string;
   bashRuntime: BashRuntimeKind;
   bashRuntimeSource: BashRuntimeInfo["source"];
+  commandTransport?: BashInvocation["transport"];
   bashSessionId?: string;
   safetyAdvisories?: SafetyAdvisory[];
 }
@@ -175,6 +177,7 @@ export function assertBashCommandAllowed(config: CodexProConfig, command: string
   if (config.bashMode === "off") {
     throw new CodexProError("bash tool is disabled. Start with CODEXPRO_BASH_MODE=safe or CODEXPRO_BASH_MODE=full to enable it.");
   }
+  validateBashSource(command);
   const findings = assertFullAccessSafety(command);
   if (config.bashMode === "full") return hasExpandedNativeAccess(config.accessProfile) ? findings : [];
 
@@ -271,6 +274,19 @@ export function makeRestrictedBashEnv(
       restricted.WINDIR = env.WINDIR ?? systemRoot;
     }
     if (env.PATHEXT) restricted.PATHEXT = env.PATHEXT;
+    // Native Windows drivers (including NVML), installers and SDKs use these
+    // OS directory variables for discovery. Keep only explicitly named, usable
+    // absolute directories; do not inherit arbitrary application credentials.
+    const windowsDirectoryKeys = [
+      "ProgramFiles", "ProgramW6432", "ProgramFiles(x86)", "ProgramData",
+      "CommonProgramFiles", "CommonProgramW6432", "CommonProgramFiles(x86)",
+      "TEMP", "TMP"
+    ];
+    for (const key of windowsDirectoryKeys) {
+      const value = env[key] ?? Object.entries(env).find(([name]) => name.toLowerCase() === key.toLowerCase())?.[1];
+      const directory = isUsableAbsoluteDir(value);
+      if (directory) restricted[key] = directory;
+    }
     const appData = isUsableAbsoluteDir(env.APPDATA);
     const localAppData = isUsableAbsoluteDir(env.LOCALAPPDATA);
     if (appData) restricted.APPDATA = appData;
@@ -387,6 +403,13 @@ export function resolveBashRuntime(config: CodexProConfig, env: NodeJS.ProcessEn
   return { available: false, executable: null, runtime: "unavailable", source: "unavailable", error: "No Bash executable was found." };
 }
 
+function validateBashSource(command: string): void {
+  if (command.length > MAX_BASH_COMMAND_UTF16) throw new CodexProError("Bash command exceeds 100,000 UTF-16 code units. Use an inspected workspace script instead. No command was started.");
+  if (command.includes("\0") || Buffer.from(command, "utf8").toString("utf8") !== command) {
+    throw new CodexProError("Bash command contains NUL or malformed Unicode. No command was started.");
+  }
+}
+
 export function bashInvocationArgs(runtime: BashRuntimeInfo, command: string): string[] {
   // Native-to-MSYS argv can silently truncate scripts near 8 Ki UTF-16 units.
   // Fail before launching rather than execute a valid but incomplete prefix.
@@ -395,6 +418,34 @@ export function bashInvocationArgs(runtime: BashRuntimeInfo, command: string): s
   }
   if (runtime.runtime === "wsl" && runtime.executable && /(?:^|[\\/])wsl(?:\.exe)?$/i.test(runtime.executable)) return ["--exec", "bash", "-lc", command];
   return ["-lc", command];
+}
+
+export interface BashInvocation {
+  args: string[];
+  input?: Buffer;
+  transport: "argv" | "framed-stdin";
+}
+
+/**
+ * Native MSYS argument handling can lose a valid suffix. Use a short, fixed
+ * launcher for large or quote-heavy commands. The complete already-validated
+ * UTF-8 script must arrive with its NUL terminator and exact byte count before
+ * Bash evaluates it. User commands still see EOF on stdin.
+ */
+export function prepareBashInvocation(runtime: BashRuntimeInfo, command: string): BashInvocation {
+  validateBashSource(command);
+  const bytes = Buffer.from(command, "utf8");
+  const escapedBound = bytes.length + (command.match(/["\\]/g)?.length ?? 0) + 2;
+  if (runtime.runtime !== "native-bash" || escapedBound <= 8_000) {
+    return { args: bashInvocationArgs(runtime, command), transport: "argv" };
+  }
+  // The bootstrap is internal and constant apart from the decimal byte count.
+  // Never interpolate script text into this argument or execute it incrementally.
+  const bootstrap = "IFS= builtin read -r -d '' __codexpro_payload || { builtin printf '%s\\n' 'CodexPro: incomplete command frame' >&2; exit 125; }; " +
+    "__codexpro_verify() { local LC_ALL=C; [[ ${#__codexpro_payload} -eq " + bytes.length + " ]]; }; " +
+    "__codexpro_verify || { builtin printf '%s\\n' 'CodexPro: command frame length mismatch' >&2; exit 125; }; " +
+    "unset -f __codexpro_verify; exec </dev/null; builtin eval -- \"$__codexpro_payload\"";
+  return { args: ["-lc", bootstrap], input: Buffer.concat([bytes, Buffer.from([0])]), transport: "framed-stdin" };
 }
 
 function probeThroughBash(runtime: BashRuntimeInfo, cwd: string, env: NodeJS.ProcessEnv, command: string): string | null {
@@ -540,9 +591,10 @@ export async function runBash(
   const cwdRel = path.relative(workspace.root, cwd).split(path.sep).join("/") || ".";
 
   return new Promise((resolve, reject) => {
+    const invocation = backend.kind === "host" ? prepareBashInvocation(bashRuntime, command) : undefined;
     const backendHandle = backend.start({
       config, workspace, command, cwdAbs: cwd, cwdRel,
-      ...(backend.kind === "host" ? { hostExecutable: bashExecutable, hostArgs: bashInvocationArgs(bashRuntime, command), hostEnv: makeEnv(config) } : {})
+      ...(backend.kind === "host" ? { hostExecutable: bashExecutable, hostArgs: invocation!.args, hostInput: invocation!.input, hostEnv: makeEnv(config) } : {})
     });
     const child = backendHandle.child;
 
@@ -659,6 +711,7 @@ export async function runBash(
         bashExecutable,
         bashRuntime: bashRuntime.runtime,
         bashRuntimeSource: bashRuntime.source,
+        ...(invocation ? { commandTransport: invocation.transport } : {}),
         ...(bashSessionId ? { bashSessionId } : {}),
         ...(hasExpandedNativeAccess(config.accessProfile) && config.bashMode === "full" ? { safetyAdvisories } : {})
       });

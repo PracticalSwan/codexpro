@@ -461,6 +461,13 @@ try {
   for (const expected of ['data-view="overview"', 'data-view="profile"', 'data-view="connect"', 'data-view="diagnostics"', 'Effective capabilities', 'Counterfactual Test Lab', 'Offline Contract Lab', 'data-settings-advanced', 'data-tunnel-field', 'data-profile-reset', 'data-profile-dirty', 'data-profile-exists="false"', 'data-save-profile', 'aria-live="polite"', 'updateVisibleTunnelFields', 'captureProfileDefaults', 'commitProfileDefaults', 'beforeunload', 'Save changes for next start', 'Create hook configuration', 'Add a project hook', 'Enable reviewed project hooks', 'Disable project hooks']) {
     if (!homeText.includes(expected)) throw new Error(`onboarding page omitted simplified settings behavior: ${expected}`);
   }
+  // The o shortcut opens this page. Keep ordinary settings editable and
+  // make reviewed local profile selection discoverable without granting
+  // a remotely accessible elevation endpoint.
+  for (const expected of ['Edit settings and access profile', 'data-access-profile-choices', 'Current access profile', 'Saved next-launch access profile', 'codexpro settings set --access-profile safe', 'codexpro settings set --access-profile full', 'codexpro settings set --access-profile unrestricted', 'codexpro settings show', 'codexpro settings access', 'Review additional scopes locally']) {
+    if (!homeText.includes(expected)) throw new Error(`status page omitted profile settings: ${expected}`);
+  }
+  if (/name="(?:accessProfile|hostScopeRoots)"/.test(homeText)) throw new Error('remote settings form must not submit access authority');
   if (!homeText.includes('name="tunnel"') || !homeText.includes('name="write"') || !homeText.includes('name="toolMode"')) {
     throw new Error('simplified onboarding lost an essential policy control');
   }
@@ -540,6 +547,11 @@ try {
     });
     if (denied.status !== 400) throw new Error(`remote profile elevation was accepted: ${accessProfile}`);
   }
+  const deniedBash = await fetch(baseUrl + '/admin/profile', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json', origin: baseUrl },
+    body: JSON.stringify({ bash: 'full' })
+  });
+  if (deniedBash.status !== 400) throw new Error('remote Settings enabled Full Bash without reviewed access');
   const afterElevation = await fetch(`${baseUrl}/admin/profile`, { headers: { Authorization: `Bearer ${token}` } });
   if ((await afterElevation.json()).exists !== false) throw new Error('rejected profile selection created saved settings');
 
@@ -659,6 +671,16 @@ try {
     allowedRoots: [realAlternateRoot]
   }, null, 2), 'utf8');
 
+  const staleSave = await fetch(baseUrl + '/admin/profile', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json', 'If-Match': '"' + profileSaveJson.revision + '"' },
+    body: JSON.stringify({ toolCards: false })
+  });
+  if (staleSave.status !== 409 || (await staleSave.json()).error?.code !== 'profile_conflict') {
+    throw new Error('stale Settings save did not reject concurrent local changes');
+  }
+  const currentSaved = JSON.parse(await fs.readFile(profileSaveJson.profile_path, 'utf8'));
+  if (JSON.stringify(currentSaved.allowedRoots) !== JSON.stringify([realAlternateRoot]) || !currentSaved.toolCards) throw new Error('conflicting save changed local settings');
   const legacyDeadlineProfile = await fetch(`${baseUrl}/admin/profile?codexpro_token=${encodeURIComponent(token)}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -694,6 +716,97 @@ try {
     localProfileJson.effective?.cloudflareTokenFile
   ) {
     throw new Error(`admin profile local-only save kept stale tunnel config: ${JSON.stringify(localProfileJson)} ${JSON.stringify(localSavedProfile)}`);
+  }
+
+  // Opt-in real-browser check, using a locally available Playwright module and
+  // Chromium installation. No download or project dependency is required.
+  if (process.env.CODEXPRO_SETTINGS_PLAYWRIGHT) {
+    const { pathToFileURL } = await import('node:url');
+    const assert = (await import('node:assert/strict')).default;
+    const { chromium } = await import(pathToFileURL(process.env.CODEXPRO_SETTINGS_PLAYWRIGHT).href);
+    const browser = await chromium.launch({ executablePath: process.env.CODEXPRO_SETTINGS_CHROMIUM || undefined, headless: true });
+    try {
+      const context = await browser.newContext({ viewport: {width: 1280, height: 900} });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      const url = new URL(baseUrl);
+      url.searchParams.set('codexpro_token', token);
+      url.hash = 'profile';
+      const open = async p => { await p.goto(url.href); await p.locator('[data-access-choice]').waitFor(); };
+      await open(page);
+      assert.equal(new URL(page.url()).searchParams.has('codexpro_token'), false);
+      const oldRevision = await page.locator('[data-profile-form]').getAttribute('data-profile-revision');
+      assert.match(oldRevision, /^[a-f0-9]{64}$/);
+      await page.locator('[data-theme-choice]').selectOption('dark');
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+      await page.locator('[data-theme-choice]').selectOption('light');
+      await page.locator('[data-settings-query]').fill('codegraph');
+      assert.equal(await page.locator('[data-access-profile-choices]').isVisible(), false);
+      assert.equal(await page.locator('[data-settings-advanced]').getAttribute('open'), '');
+      await page.locator('[data-settings-query]').fill('');
+      await page.locator('[data-access-choice]').selectOption('full');
+      await page.locator('[data-scope-paths]').fill('relative-path');
+      await page.locator('[data-prepare-access]').click();
+      assert.match(await page.locator('[data-access-feedback]').textContent(), /absolute directory/);
+      await page.locator('[data-scope-paths]').fill([realAlternateRoot, realAlternateRoot].join('\n'));
+      await page.locator('[data-prepare-access]').click();
+      assert.match(await page.locator('[data-access-feedback]').textContent(), /duplicate/);
+      await page.locator('[data-scope-paths]').fill(realAlternateRoot);
+      await page.locator('[data-prepare-access]').click();
+      assert.match(await page.locator('[data-access-command]').textContent(), /--access-profile full/);
+      assert.equal((await fs.readFile(localProfileJson.profile_path, 'utf8')).includes('"accessProfile"'), false);
+      await page.locator('[data-access-choice]').selectOption('unrestricted');
+      assert.equal(await page.locator('[data-scope-paths]').inputValue(), '');
+      await page.locator('[data-access-choice]').selectOption('full');
+      assert.equal(await page.locator('[data-scope-paths]').inputValue(), realAlternateRoot);
+      await page.locator('[data-reset-access]').click();
+      assert.equal(await page.locator('[data-access-choice]').inputValue(), 'safe');
+      const stalePage = await context.newPage();
+      await open(stalePage);
+      await page.locator('[name="toolCards"]').uncheck();
+      assert.match(await page.locator('[data-profile-dirty]').textContent(), /Unsaved/);
+      await page.locator('[data-profile-reset]').click();
+      assert.equal(await page.locator('[name="toolCards"]').isChecked(), true);
+      await page.locator('[name="toolCards"]').uncheck();
+      const saved = page.waitForResponse(r => r.url().endsWith('/admin/profile') && r.request().method() === 'POST');
+      await page.locator('[data-save-profile]').click();
+      const saveResponse = await saved;
+      assert.equal(saveResponse.status(), 200);
+      assert.deepEqual(saveResponse.request().postDataJSON(), { toolCards: false });
+      await page.waitForFunction(() => document.querySelector('[data-profile-status]').textContent.includes('Profile saved'));
+      await stalePage.locator('[name="analysisEnabled"]').uncheck();
+      const conflict = stalePage.waitForResponse(r => r.url().endsWith('/admin/profile') && r.request().method() === 'POST');
+      await stalePage.locator('[data-save-profile]').click();
+      assert.equal((await conflict).status(), 409);
+      await stalePage.waitForFunction(() => document.querySelector('[data-profile-status]').textContent.includes('changed elsewhere'));
+      await stalePage.close();
+      await open(page);
+      assert.equal(await page.locator('[name="toolCards"]').isChecked(), false);
+      assert.equal(await page.locator('[name="analysisEnabled"]').isChecked(), true);
+      assert.equal(await page.locator('[data-theme-choice]').inputValue(), 'light');
+      await page.locator('[name="toolCards"]').check();
+      const restored = page.waitForResponse(r => r.url().endsWith('/admin/profile') && r.request().method() === 'POST');
+      await page.locator('[data-save-profile]').click();
+      assert.equal((await restored).status(), 200);
+      await page.waitForFunction(() => document.querySelector('[data-profile-status]').textContent.includes('Profile saved'));
+      await page.locator('[href="#overview"]').click();
+      assert.equal(await page.locator('#overview').isVisible(), true);
+      await page.locator('[href="#connect"]').click();
+      assert.equal(await page.locator('#connect').isVisible(), true);
+      await page.locator('[href="#diagnostics"]').click();
+      assert.equal(await page.locator('#diagnostics').isVisible(), true);
+      await page.locator('.section-tabs [href="#profile"]').click();
+      for (const width of [1280, 768, 390]) {
+        await page.setViewportSize({width, height: 900});
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+        assert.equal(overflow, false, 'Settings horizontal overflow at ' + width);
+        const shot = await page.screenshot();
+        assert.ok(shot.length > 1000);
+      }
+      assert.deepEqual(errors, []);
+      console.log('[settings browser] navigation, search, themes, scoped drafts, save/discard, stale conflict, persistence and responsive screenshots passed');
+    } finally { await browser.close(); }
   }
 
   const queryTools = await listTools(`${baseUrl}/mcp?codexpro_token=${encodeURIComponent(token)}`);

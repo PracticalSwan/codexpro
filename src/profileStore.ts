@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import type { AccessProfile, BashMode, BashRuntimePreference, BashTranscriptMode, CodexSessionsMode, ToolMode, WriteMode } from "./config.js";
 import { expandHome } from "./config.js";
+import { readSettingsJson, updateSettingsJson, SettingsConflictError } from "../scripts/settings-storage.mjs";
 
 export type TunnelMode = "openai" | "none" | "cloudflare" | "cloudflare-named" | "ngrok" | "tailscale";
 export type ConnectorMode = "agent" | "handoff" | "pro";
@@ -27,6 +28,8 @@ export interface WorkspaceProfile {
   cloudflareTokenFile?: string;
   cloudflareToken?: string;
   token?: string;
+  accessProfile?: Exclude<AccessProfile, "legacy-full">;
+  hostScopeRoots?: string[];
   bash?: BashMode | string;
   bashRuntime?: BashRuntimePreference | string;
   bashExecutable?: string;
@@ -98,7 +101,7 @@ export function codexProHome(): string {
 
 function userProbePreference(): boolean {
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(codexProHome(), "user-preferences.json"), "utf8")) as unknown;
+    const raw = readSettingsJson(path.join(codexProHome(), "user-preferences.json"));
     return Boolean(raw && typeof raw === "object" && !Array.isArray(raw) && (raw as { localServiceProbeEnabled?: unknown }).localServiceProbeEnabled === true);
   } catch {
     return false; // Missing/invalid preferences never turn on the default-off probe.
@@ -150,34 +153,31 @@ function readJsonFile(filePath: string): unknown {
 export function readWorkspaceProfile(root: string): WorkspaceProfile {
   const inherited = userDefaultProfile();
   const profilePath = profilePathForRoot(root);
-  if (!fs.existsSync(profilePath)) return inherited;
-  const profile = readJsonFile(profilePath);
-  if (!profile || typeof profile !== "object" || Array.isArray(profile)) return inherited;
-  const typed = profile as WorkspaceProfile;
-  if (typed.root && canonicalRootForIdentity(typed.root) !== canonicalRootForIdentity(root)) return inherited;
+  const typed = readSettingsJson<WorkspaceProfile>(profilePath);
+  if (!typed) return inherited;
+  if (typed.root && canonicalRootForIdentity(typed.root) !== canonicalRootForIdentity(root)) throw new Error("Saved settings workspace identity mismatch. Review local settings.");
+  if (typed.accessProfile !== undefined && (!["safe", "full", "unrestricted"].includes(typed.accessProfile) || typed.root !== canonicalRootForIdentity(root))) {
+    throw new Error("Invalid saved access preference or workspace identity. Review local settings.");
+  }
+  if (typed.allowedRoots !== undefined && (!Array.isArray(typed.allowedRoots) || typed.allowedRoots.some(scope => typeof scope !== "string" || !path.isAbsolute(scope)))) {
+    throw new Error("Invalid saved project roots. Review local settings.");
+  }
+  if (typed.hostScopeRoots !== undefined && (!Array.isArray(typed.hostScopeRoots) || typed.hostScopeRoots.some(scope => typeof scope !== "string" || !path.isAbsolute(scope)))) {
+    throw new Error("Invalid saved host scope roots. Review local settings.");
+  }
   const { syncCallDeadlineMode: _oldMode, syncCallDeadlineMs: _oldMs, ...active } = typed as WorkspaceProfile & { syncCallDeadlineMode?: unknown; syncCallDeadlineMs?: unknown };
   return { ...inherited, ...active, profilePath };
 }
 
-export function saveWorkspaceProfile(root: string, profile: WorkspaceProfile): string {
+export function saveWorkspaceProfile(root: string, profile: WorkspaceProfile, expected?: WorkspaceProfile): string {
   const canonicalRoot = canonicalRootForIdentity(root);
-  const dir = profileDir();
   const filePath = profilePathForRoot(canonicalRoot);
   const { profilePath: _profilePath, syncCallDeadlineMode: _oldMode, syncCallDeadlineMs: _oldMs, ...rest } = profile as WorkspaceProfile & { syncCallDeadlineMode?: unknown; syncCallDeadlineMs?: unknown };
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const payload: WorkspaceProfile = {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    ...userDefaultProfile(),
-    ...rest,
-    root: canonicalRoot
-  };
-  fs.writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
-  try {
-    fs.chmodSync(filePath, 0o600);
-  } catch {
-    // Best-effort permission repair for filesystems that support chmod.
-  }
+  updateSettingsJson<WorkspaceProfile>(filePath, () => {
+    const current = readWorkspaceProfile(canonicalRoot);
+    if (expected !== undefined && JSON.stringify(current) !== JSON.stringify(expected)) throw new SettingsConflictError();
+    return { ...userDefaultProfile(), ...rest, version: 1, root: canonicalRoot, updatedAt: new Date().toISOString() };
+  });
   return filePath;
 }
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { timingSafeEqual } from "node:crypto";
+import { SettingsConflictError } from "../scripts/settings-storage.mjs";
 import path from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
@@ -45,6 +46,7 @@ function escapeHtml(value: unknown): string {
 }
 
 function shellQuote(value: string): string {
+  if (process.platform === "win32") return "'" + value.replaceAll("'", "''") + "'";
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
@@ -220,6 +222,8 @@ function profileValues(config: CodexProConfig, profile = readWorkspaceProfile(co
     "";
   const mode = oneOf(profile.mode ?? process.env.CODEXPRO_MODE, MODES, "agent");
   const write = effectiveWriteMode(mode, oneOf(profile.write ?? config.writeMode, WRITE_MODES, config.writeMode));
+  const savedBashDefault = profile.accessProfile === "full" || profile.accessProfile === "unrestricted" ? "full" : profile.accessProfile === "safe" || config.accessProfile === "full" || config.accessProfile === "unrestricted" ? "safe" : config.bashMode;
+  const savedBash = oneOf(profile.bash ?? savedBashDefault, BASH_MODES, savedBashDefault);
   return {
     port: String(profile.port ?? config.port),
     mode,
@@ -231,7 +235,7 @@ function profileValues(config: CodexProConfig, profile = readWorkspaceProfile(co
     tunnelClient: String(profile.tunnelClient ?? process.env.TUNNEL_CLIENT_BIN ?? ""),
     cloudflareConfig: String(profile.cloudflareConfig ?? ""),
     cloudflareTokenFile: String(profile.cloudflareTokenFile ?? ""),
-    bash: oneOf(profile.bash ?? (config.accessProfile === "unrestricted" ? "safe" : config.bashMode), BASH_MODES, config.accessProfile === "unrestricted" ? "safe" : config.bashMode),
+    bash: profile.accessProfile === "safe" && savedBash === "full" ? "safe" : savedBash,
     bashTranscript: oneOf(profile.bashTranscript ?? config.bashTranscript, BASH_TRANSCRIPTS, config.bashTranscript),
     codexSessions: oneOf(profile.codexSessions ?? config.codexSessions, CODEX_SESSIONS, config.codexSessions),
     codexDir: String(profile.codexDir ?? config.codexDir),
@@ -316,9 +320,19 @@ function currentTunnelMessage(tunnel: TunnelMode, endpoint: string): string {
   return "No public tunnel is saved; local MCP clients can use the local URL.";
 }
 
-function profileForm(config: CodexProConfig): { settings: string; connection: string } {
+function profileForm(config: CodexProConfig, currentConfig = config): { settings: string; connection: string } {
   const profile = readWorkspaceProfile(config.defaultRoot);
   const values = profileValues(config, profile);
+  const activeProfile = currentConfig.accessProfile ?? (currentConfig.bashMode === "full" ? "legacy-full" : "safe");
+  const savedAccessProfile = profile.accessProfile ?? (values.bash === "full" ? "legacy-full" : "safe");
+  // The status page can be reached through a tunnel. Do not grant access
+  // authority based on an apparent loopback address or browser origin.
+  const localRoot = process.platform === "win32" ? "'" + config.defaultRoot.replaceAll("'", "''") + "'" : shellQuote(config.defaultRoot);
+  const localRootFlag = " --root " + localRoot;
+  const localProfileCommand = (name: string) => "codexpro settings set --access-profile " + name + localRootFlag;
+  const savedScopeText = savedAccessProfile === "unrestricted"
+    ? [config.defaultRoot, ...(profile.hostScopeRoots ?? [])].join(", ")
+    : [config.defaultRoot, ...(profile.allowedRoots ?? [])].join(", ");
   const runtime = readRuntimeConnection(config.defaultRoot);
   const profilePath = profile.profilePath ?? profilePathForRoot(config.defaultRoot);
   const savedLabel = profile.profilePath ? "saved" : "not saved yet";
@@ -368,7 +382,58 @@ function profileForm(config: CodexProConfig): { settings: string; connection: st
         </div>
         <span class="pill ${profile.profilePath ? "" : "neutral"}" data-profile-badge>${escapeHtml(savedLabel)}</span>
       </div>
-      <form class="profile-form" data-profile-form data-profile-exists="${profile.profilePath ? "true" : "false"}">
+      <div class="settings-filter">
+        <input type="search" data-settings-query aria-label="Search settings" placeholder="Find a setting…">
+        <p data-settings-results role="status" aria-live="polite"></p>
+      </div>
+      <form class="profile-form" data-profile-form data-profile-revision="${profileRevision(profile)}" data-profile-exists="${profile.profilePath ? "true" : "false"}">
+        <fieldset class="profile-group" data-access-profile-choices>
+          <legend>Access profile</legend>
+          <div class="access-review">
+            <strong>Workspace projects and access</strong>
+            <p>Add, browse or remove persistent project directories and review access changes in the local operator editor.</p>
+            <a class="action-link" data-local-settings-link hidden target="_blank" rel="noopener noreferrer">Manage projects and access</a>
+            <p data-local-settings-hint>Press o in your local launcher to enable the independently authenticated editor.</p>
+          </div>
+          <div class="status">
+            <div class="row"><span class="label">Current access profile</span><strong>${escapeHtml(activeProfile)}</strong></div>
+            <div class="row"><span class="label">Saved next-launch access profile</span><strong>${escapeHtml(savedAccessProfile)}</strong></div>
+            <div class="row"><span class="label">Saved directory scopes</span><span class="mono">${escapeHtml(savedScopeText)}</span></div>
+          </div>
+          <div class="access-editor" data-access-editor data-root="${escapeHtml(config.defaultRoot)}" data-platform="${process.platform}" data-full-roots="${escapeHtml(JSON.stringify(profile.allowedRoots ?? []))}" data-host-roots="${escapeHtml(JSON.stringify(profile.hostScopeRoots ?? []))}" data-saved-profile="${escapeHtml(savedAccessProfile)}">
+            <label for="access-choice">Select next-launch profile</label>
+            <select id="access-choice" data-access-choice>
+              <option value="" disabled${savedAccessProfile === "legacy-full" ? " selected" : ""}>Choose access profile</option>
+              ${selectOptions(["safe", "full", "unrestricted"], savedAccessProfile)}
+            </select>
+            <p data-access-description class="field-help"></p>
+            <div data-scope-editor hidden>
+              <label for="scope-paths" data-scope-label>Additional directories</label>
+              <textarea id="scope-paths" data-scope-paths rows="3" spellcheck="false" aria-describedby="scope-help" placeholder="One absolute directory per line"></textarea>
+              <p id="scope-help">Add or remove one directory per line. The local review resolves canonical paths and validates the scope before saving.</p>
+            </div>
+            <div class="review-actions">
+              <button type="button" class="primary" data-prepare-access>Prepare local review</button>
+              <button type="button" class="resource-link" data-reset-access>Reset selection</button>
+            </div>
+            <div data-access-review hidden class="access-review">
+              <strong>Local approval required</strong>
+              <p>Run this exact command in ${process.platform === "win32" ? "PowerShell" : "your shell"}, review the canonical selection, then reload this page. Preparing a review does not save or activate access.</p>
+              <code data-access-command></code>
+              <button type="button" class="copy-mini" data-copy-access>Copy review command</button>
+            </div>
+            <p data-access-feedback role="status" aria-live="polite"></p>
+          </div>
+          <div class="controls">
+            <details class="access-fallback"><summary>Terminal alternatives</summary><div class="controls">
+            ${copyCommand("Safe", "Restricted native workspace access.", localProfileCommand("safe"))}
+            ${copyCommand("Full", "Expanded native access within explicitly configured project roots.", localProfileCommand("full"))}
+            ${copyCommand("Unrestricted", "Broader locally reviewed host-directory scopes. Protected paths and operation safeguards remain enforced.", localProfileCommand("unrestricted"))}
+            ${copyCommand("Review additional scopes locally", "Choose a profile and add or replace explicitly authorized directories in the guided terminal settings.", "codexpro settings access" + localRootFlag)}
+            ${copyCommand("Inspect saved settings", "Show the current saved workspace preference and scopes without changing them.", "codexpro settings show" + localRootFlag)}
+            </div></details>
+          </div>
+        </fieldset>
         <fieldset class="profile-group">
           <legend>Connection and access</legend>
           <div class="form-grid">
@@ -382,7 +447,7 @@ function profileForm(config: CodexProConfig): { settings: string; connection: st
           <div class="form-grid">
             <label><span>Write mode</span><select name="write">${selectOptions(WRITE_MODES, values.write)}</select></label>
             <label><span>Tool mode</span><select name="toolMode">${selectOptions(TOOL_MODES, values.toolMode)}</select></label>
-            <label><span>Bash</span><select name="bash">${selectOptions(BASH_MODES, values.bash)}</select></label>
+            <label><span>Bash</span><select name="bash">${selectOptions(BASH_MODES, values.bash).replace(savedAccessProfile === "safe" ? 'value="full"' : "never-match", 'value="full" disabled')}</select><small class="field-help">Full Bash requires a locally reviewed expanded profile.</small></label>
             <label><span>Codex sessions</span><select name="codexSessions">${selectOptions(CODEX_SESSIONS, values.codexSessions)}</select></label>
           </div>
         </fieldset>
@@ -471,6 +536,9 @@ function buildProfilePayload(config: CodexProConfig, existing: WorkspaceProfile,
     requireBashSession: input.requireBashSession ?? current.requireBashSession,
     noInstallCloudflared: input.noInstallCloudflared ?? current.noInstallCloudflared
   };
+  if (next.bash === "full" && (existing.accessProfile === "safe" || (!existing.accessProfile && current.bash !== "full"))) {
+    throw new Error("Full Bash requires a locally reviewed expanded access profile.");
+  }
   next.hostname = normalizePublicHostname(next.hostname);
   if (next.tunnel !== "ngrok" && next.tunnel !== "cloudflare-named" && next.tunnel !== "tailscale") next.hostname = "";
   if (next.tunnel === "openai" && !/^tunnel_[0-9a-f]{32}$/.test(next.openaiTunnelId.trim())) {
@@ -541,8 +609,14 @@ function buildProfilePayload(config: CodexProConfig, existing: WorkspaceProfile,
     inheritEnv: next.inheritEnv,
     connectionTest: next.connectionTest,
     ...(existing.allowedRoots?.length ? { allowedRoots: existing.allowedRoots } : {}),
+    ...(existing.accessProfile ? { accessProfile: existing.accessProfile } : {}),
+    ...(existing.hostScopeRoots !== undefined ? { hostScopeRoots: existing.hostScopeRoots } : {}),
     ...(next.noInstallCloudflared ? { noInstallCloudflared: true } : {})
   };
+}
+
+function profileRevision(profile: WorkspaceProfile): string {
+  return createHash("sha256").update(JSON.stringify(sanitizeWorkspaceProfile(profile))).digest("hex");
 }
 
 function profileResponse(config: CodexProConfig, providerStatuses?: CapabilityExplanationInput["providerStatuses"], currentConfig = config): Record<string, unknown> {
@@ -554,6 +628,7 @@ function profileResponse(config: CodexProConfig, providerStatuses?: CapabilityEx
     ok: true,
     profile_path: profile.profilePath ?? profilePathForRoot(config.defaultRoot),
     exists: Boolean(profile.profilePath),
+    revision: profileRevision(profile),
     profile: sanitizeWorkspaceProfile(profile),
     effective,
     current_runtime: {
@@ -564,8 +639,8 @@ function profileResponse(config: CodexProConfig, providerStatuses?: CapabilityEx
       bashMode: currentConfig.bashMode,
     },
     saved_next_launch: {
-      accessProfile: effective.bash === "full" ? "legacy-full" : "safe",
-      accessProfileSelection: "explicit local launch only",
+      accessProfile: profile.accessProfile ?? (effective.bash === "full" ? "legacy-full" : "safe"),
+      accessProfileSelection: "local saved preference or explicit launch override",
       toolMode: effective.toolMode,
       writeMode: effective.write,
       bashMode: effective.bash,
@@ -641,7 +716,7 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
   const ownsConnection = runtime.runtimePid === process.pid;
   const transportLabel = ownsConnection ? optionLabel(String(runtime.tunnel || "none")) : "Local MCP";
   const transportStatus = ownsConnection && runtime.transportState === "ready" ? "Ready" : ownsConnection && runtime.transportState === "unavailable" ? "Unavailable" : "Not verified";
-  const profileMarkup = profileForm(config);
+  const profileMarkup = profileForm(config, currentConfig);
   const capabilityNames: Record<string, string> = {
     workspace_write: "Workspace writes", bash: "Bash execution", structured_jobs: "Structured jobs",
     durable_goals: "Durable Goals", git_push: "Guarded Git push", analysis: "Repository analysis",
@@ -1544,6 +1619,32 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
     .feature-reason { font-size: 12px; color: var(--color-soft); overflow-wrap: anywhere; }
     .profile-group { border-radius: 10px; box-shadow: none; background: var(--color-surface); }
     .profile-group legend { font-size: 14px; font-weight: 650; }
+    .theme-picker { display: flex; align-items: center; gap: 6px; color: var(--color-muted); font-size: 12px; }
+    .theme-picker select { border: 1px solid var(--color-rule); border-radius: 6px; padding: 7px 8px; background: var(--color-surface); color: var(--color-ink); }
+    .access-editor { display: grid; gap: 8px; margin-top: 16px; }
+    .access-editor > select { max-width: 320px; }
+    .access-editor .field-help { margin: 0 !important; }
+    .access-editor textarea { width: 100%; min-height: 90px; resize: vertical; border: 1px solid var(--color-rule); border-radius: 8px; padding: 10px; color: var(--color-ink); background: var(--color-surface); font: 12px/1.5 var(--font-mono); }
+    .access-editor textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+    [data-scope-editor] { display: grid; gap: 6px; }
+    .review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .access-review { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--color-rule); border-radius: 8px; background: var(--color-panel-2); }
+    .access-review code { white-space: pre-wrap; user-select: all; font-size: 12px; }
+    .access-review button { justify-self: start; }
+    [data-access-feedback]:empty { display: none; }
+    .access-fallback { grid-column: 1 / -1; width: 100%; }
+    .access-fallback > summary { min-height: 32px; font-size: 12px; color: var(--color-muted); }
+    .access-fallback .control { min-height: 0; padding: 12px; border-radius: 8px; box-shadow: none; }
+    .settings-filter { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .settings-filter input { width: 100%; min-width: 0; border: 1px solid var(--color-rule); border-radius: 8px; background: var(--color-surface); color: var(--color-ink); padding: 8px 12px; }
+    .settings-filter p { margin: 0; flex: 0 0 auto; color: var(--color-muted); font-size: 12px; }
+    [data-settings-match] { border-color: var(--color-accent); }
+    @media (max-width: 480px) { .review-actions > button { flex: 1 1 auto; white-space: normal; } .settings-filter { align-items: stretch; flex-direction: column; } }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { color-scheme: dark; --color-paper: #101419; --color-surface: #191f26; --color-panel: #191f26; --color-panel-2: #222a34; --color-row: #1c232b; --color-rule: #364250; --color-rule-strong: #566677; --color-ink: #f0f3f7; --color-soft: #c2cedc; --color-muted: #a6b3c2; --color-subtle: #9ba9b9; --color-accent: #78a9ff; --color-accent-strong: #a2c3ff; --color-accent-ink: #101827; --color-good: #67c6a0; --color-warn: #efb75f; --color-focus: #a2c3ff; --surface-accent: #23364e; --surface-good: #183b31; --surface-warn: #493820; --surface-hover: #293b52; --shadow-panel: none; --shadow-row: none; }
+    }
+    :root[data-theme="dark"] { color-scheme: dark; --color-paper: #101419; --color-surface: #191f26; --color-panel: #191f26; --color-panel-2: #222a34; --color-row: #1c232b; --color-rule: #364250; --color-rule-strong: #566677; --color-ink: #f0f3f7; --color-soft: #c2cedc; --color-muted: #a6b3c2; --color-subtle: #9ba9b9; --color-accent: #78a9ff; --color-accent-strong: #a2c3ff; --color-accent-ink: #101827; --color-good: #67c6a0; --color-warn: #efb75f; --color-focus: #a2c3ff; --surface-accent: #23364e; --surface-good: #183b31; --surface-warn: #493820; --surface-hover: #293b52; --shadow-panel: none; --shadow-row: none; }
+    .pill.warn { color: var(--color-warn); border-color: var(--color-warn); background: var(--surface-warn); }
     .profile-form label { font-weight: 550; }
     .profile-form label span { text-transform: none; color: var(--color-soft); }
     .profile-form input, .profile-form select { border-radius: 8px; min-width: 0; min-height: 40px; }
@@ -1604,6 +1705,7 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
         </span>
       </div>
       <nav class="quick-links" aria-label="CodexPro resources">
+        <label class="theme-picker"><span>Appearance</span><select data-theme-choice aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
         <a class="resource-link" href="${docsUrl}" target="_blank" rel="noreferrer">Docs</a>
       </nav>
     </header>
@@ -1621,7 +1723,7 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
         <div class="row"><span class="label">Workspace</span><span class="mono">${escapeHtml(config.defaultRoot)}</span></div>
         <div class="row"><span class="label">Transport</span><span>${escapeHtml(transportLabel)} <span class="pill ${transportStatus === "Ready" ? "" : "neutral"}">${escapeHtml(transportStatus)}</span></span><span class="mono">${escapeHtml(config.host)}:${escapeHtml(config.port)}</span></div>
         <div class="row"><span class="label">Authentication</span><span class="pill ${config.authToken ? "" : "warn"}">${escapeHtml(authLabel)}</span></div>
-        <div class="row"><span class="label">Access profile</span><strong>${escapeHtml(config.accessProfile ?? (config.bashMode === "full" ? "legacy-full" : "safe"))}</strong><span>Launch-time selection only; Settings cannot change it.</span></div>
+        <div class="row"><span class="label">Access profile</span><strong>${escapeHtml(currentConfig.accessProfile ?? (currentConfig.bashMode === "full" ? "legacy-full" : "safe"))}</strong><a href="#profile">Edit settings and access profile</a></div>
         <div class="row"><span class="label">Tool mode</span><strong>${escapeHtml(optionLabel(config.toolMode))}</strong></div>
         <div class="row"><span class="label">Write mode</span><strong>${escapeHtml(optionLabel(config.writeMode))}</strong></div>
         <div class="row"><span class="label">Bash mode</span><strong>${escapeHtml(optionLabel(config.bashMode))}</strong></div>
@@ -1698,12 +1800,41 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
   </main>
   <script nonce="${nonce}">
     const initialUrl = new URL(window.location.href);
+    const localSession = /^#local-settings=([0-9]{1,5})[.]([a-f0-9]{64})$/.exec(initialUrl.hash);
+    if (localSession) {
+      const port = Number(localSession[1]);
+      const link = document.querySelector("[data-local-settings-link]");
+      if (link && ["127.0.0.1", "localhost", "[::1]"].includes(initialUrl.hostname) && port > 0 && port <= 65535) {
+        link.href = "http://127.0.0.1:" + port + "/#" + localSession[2];
+        link.hidden = false;
+        document.querySelector("[data-local-settings-hint]").hidden = true;
+        document.querySelector("[data-access-editor]").hidden = true;
+      }
+      initialUrl.hash = "profile";
+      history.replaceState(null, "", initialUrl.pathname + initialUrl.search + initialUrl.hash);
+    }
     const connectorToken = initialUrl.searchParams.get("codexpro_token") || initialUrl.searchParams.get("token") || "";
     if (connectorToken) {
       initialUrl.searchParams.delete("codexpro_token");
       initialUrl.searchParams.delete("token");
       const cleanSearch = initialUrl.searchParams.toString();
       history.replaceState(null, "", initialUrl.pathname + (cleanSearch ? "?" + cleanSearch : "") + initialUrl.hash);
+    }
+    const themeChoice = document.querySelector("[data-theme-choice]");
+    if (themeChoice) {
+      let theme = "system";
+      try { theme = localStorage.getItem("codexpro-appearance") || theme; } catch {}
+      if (!["system", "light", "dark"].includes(theme)) theme = "system";
+      themeChoice.value = theme;
+      const applyTheme = value => {
+        if (value === "system") delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = value;
+      };
+      applyTheme(theme);
+      themeChoice.addEventListener("change", () => {
+        applyTheme(themeChoice.value);
+        try { localStorage.setItem("codexpro-appearance", themeChoice.value); } catch {}
+      });
     }
     const sectionLinks = Array.from(document.querySelectorAll(".section-tabs a"));
     function syncSectionNavigation() {
@@ -1767,6 +1898,107 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
     refreshDiagnostics();
 
     const profileForm = document.querySelector("[data-profile-form]");
+    const settingsQuery = document.querySelector("[data-settings-query]");
+    if (settingsQuery && profileForm) {
+      const groups = Array.from(profileForm.querySelectorAll(":scope > .profile-group"));
+      const resultLabel = document.querySelector("[data-settings-results]");
+      const searchable = groups.map(group => ({group, text: (group.textContent + " " + Array.from(group.querySelectorAll("[name]")).map(el => el.name).join(" ")).toLowerCase(), initiallyOpen: group.open}));
+      settingsQuery.addEventListener("input", () => {
+        const words = settingsQuery.value.trim().toLowerCase().split(" ").filter(Boolean);
+        let count = 0;
+        for (const {group, text, initiallyOpen} of searchable) {
+          const match = words.every(word => text.includes(word));
+          group.hidden = !match;
+          group.toggleAttribute("data-settings-match", Boolean(words.length && match));
+          if (match) count++;
+          if (group.tagName === "DETAILS") group.open = words.length ? match : initiallyOpen;
+        }
+        if (resultLabel) resultLabel.textContent = words.length ? count + (count === 1 ? " matching section" : " matching sections") : "";
+      });
+    }
+    const accessEditor = document.querySelector("[data-access-editor]");
+    if (accessEditor) {
+      const choice = accessEditor.querySelector("[data-access-choice]");
+      const scopeEditor = accessEditor.querySelector("[data-scope-editor]");
+      const scopes = accessEditor.querySelector("[data-scope-paths]");
+      const review = accessEditor.querySelector("[data-access-review]");
+      const feedback = accessEditor.querySelector("[data-access-feedback]");
+      const command = accessEditor.querySelector("[data-access-command]");
+      const descriptions = {
+        safe: "Restricted native access within configured workspaces.",
+        full: "Expanded native access within explicitly configured project roots.",
+        unrestricted: "Broader access to explicitly reviewed host directories. Protected paths and operation safeguards remain enforced."
+      };
+      const saved = accessEditor.dataset.savedProfile;
+      const initial = saved === "legacy-full" ? "" : saved;
+      const fullRoots = JSON.parse(accessEditor.dataset.fullRoots);
+      const hostRoots = JSON.parse(accessEditor.dataset.hostRoots);
+      const newline = String.fromCharCode(10);
+      let previousChoice = initial;
+      let drafts = {full: fullRoots.join(newline), unrestricted: hostRoots.join(newline)};
+      function clearReview() {
+        review.hidden = true;
+        command.textContent = "";
+        feedback.textContent = "";
+      }
+      function renderAccess() {
+        scopeEditor.hidden = !["full", "unrestricted"].includes(choice.value);
+        accessEditor.querySelector("[data-scope-label]").textContent = choice.value === "unrestricted" ? "Additional host directories" : "Additional project roots";
+        accessEditor.querySelector("[data-access-description]").textContent = descriptions[choice.value] || "Select a new explicit profile. Your saved legacy preference is unchanged.";
+        scopes.value = drafts[choice.value] || "";
+        accessEditor.querySelector("[data-prepare-access]").disabled = !choice.value;
+        clearReview();
+      }
+      choice.addEventListener("change", () => {
+        if (previousChoice in drafts) drafts[previousChoice] = scopes.value;
+        previousChoice = choice.value;
+        renderAccess();
+      });
+      scopes.addEventListener("input", clearReview);
+      accessEditor.querySelector("[data-reset-access]").addEventListener("click", () => {
+        drafts = {full: fullRoots.join(newline), unrestricted: hostRoots.join(newline)};
+        previousChoice = initial;
+        choice.value = initial;
+        renderAccess();
+      });
+      accessEditor.querySelector("[data-prepare-access]").addEventListener("click", () => {
+        clearReview();
+        if (!Object.hasOwn(descriptions, choice.value)) return;
+        const windows = accessEditor.dataset.platform === "win32";
+        const slash = String.fromCharCode(92);
+        const apostrophe = String.fromCharCode(39);
+        const quote = value => apostrophe + value.split(apostrophe).join(windows ? apostrophe + apostrophe : apostrophe + slash + apostrophe + apostrophe) + apostrophe;
+        const paths = choice.value === "safe" ? [] : scopes.value.split(newline).map(value => value.trim()).filter(Boolean);
+        const hasControl = value => Array.from(value).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 || (windows && [8216, 8217, 8218, 8219].includes(c.charCodeAt(0))));
+        const isAbsolute = value => windows ? (/^[A-Za-z]:/.test(value) && (value[2] === slash || value[2] === "/")) || value.startsWith(slash + slash) : value.startsWith("/");
+        if (paths.length > 32 || paths.some(value => !isAbsolute(value) || hasControl(value)) || hasControl(accessEditor.dataset.root)) {
+          feedback.textContent = "Enter up to 32 absolute directory paths, one per line, without control characters or typographic quotes.";
+          return;
+        }
+        const distinct = new Set(paths.map(value => windows ? value.toLowerCase() : value));
+        if (distinct.size !== paths.length) {
+          feedback.textContent = "Remove duplicate directory entries before reviewing.";
+          return;
+        }
+        const args = ["codexpro settings set --access-profile", choice.value, "--root", quote(accessEditor.dataset.root)];
+        if (choice.value !== "safe") {
+          args.push("--clear-projects");
+          for (const value of paths) args.push("--allow-root", quote(value));
+        }
+        command.textContent = args.join(" ");
+        review.hidden = false;
+        feedback.textContent = "Review prepared. No settings have changed.";
+      });
+      accessEditor.querySelector("[data-copy-access]").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(command.textContent);
+          feedback.textContent = "Review command copied. Complete approval locally.";
+        } catch {
+          feedback.textContent = "Clipboard unavailable. Select and copy the command manually.";
+        }
+      });
+      renderAccess();
+    }
     const tunnelSelect = document.querySelector("[data-tunnel-select]");
     const hostnameInput = document.querySelector("[data-hostname-input]");
     const hostnameHelp = document.querySelector("[data-hostname-help]");
@@ -1795,6 +2027,7 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
       }
     }
     let savedSnapshot = serializeProfile();
+    let profileRevision = profileForm?.getAttribute("data-profile-revision") || "";
     let savingProfile = false;
     let persistedProfile = profileForm?.getAttribute("data-profile-exists") === "true";
     function updateProfileDirty() {
@@ -1814,6 +2047,7 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
     profileForm?.addEventListener("change", updateProfileDirty);
     resetButton?.addEventListener("click", () => {
       profileForm?.reset();
+      accessEditor?.querySelector("[data-reset-access]")?.click();
       updateTunnelHelp();
       updateProfileDirty();
       const status = document.querySelector("[data-profile-status]");
@@ -1918,6 +2152,12 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
           noInstallCloudflared: Boolean(form.elements.noInstallCloudflared?.checked)
         };
         const submittedSnapshot = serializeProfile();
+        if (persistedProfile) {
+          const previous = new Map(JSON.parse(savedSnapshot));
+          for (const [key, value] of JSON.parse(submittedSnapshot)) {
+            if (Object.is(previous.get(key), value)) delete payload[key];
+          }
+        }
         const submittedDefaults = captureProfileDefaults();
         savingProfile = true;
         updateProfileDirty();
@@ -1927,12 +2167,14 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
             method: "POST",
             headers: {
               "content-type": "application/json",
+              "If-Match": '"' + profileRevision + '"',
               ...(connectorToken ? { Authorization: "Bearer " + connectorToken } : {})
             },
             body: JSON.stringify(payload)
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(result.error?.message || "Save failed");
+          profileRevision = result.revision;
           commitProfileDefaults(submittedDefaults);
           savedSnapshot = submittedSnapshot;
           persistedProfile = true;
@@ -2377,8 +2619,13 @@ async function main(): Promise<void> {
       const status = await defaultWorkspaceStatus(res);
       if (!status) return;
       const existing = readWorkspaceProfile(config.defaultRoot);
+      const expectedRevision = req.get("If-Match");
+      if (expectedRevision !== undefined && expectedRevision !== '"' + profileRevision(existing) + '"') {
+        jsonError(res, 409, "profile_conflict", "Saved settings changed elsewhere. Reload before reapplying edits.");
+        return;
+      }
       const payload = buildProfilePayload(config, existing, parsed.data);
-      const profilePath = saveWorkspaceProfile(config.defaultRoot, payload);
+      const profilePath = saveWorkspaceProfile(config.defaultRoot, payload, existing);
       res.json({
         ...profileResponse(config, status.providerStatuses, status.currentConfig),
         saved: true,
@@ -2386,7 +2633,8 @@ async function main(): Promise<void> {
         message: "Saved. Restart CodexPro for these profile settings to apply."
       });
     } catch (error) {
-      jsonError(res, 400, "invalid_profile", error instanceof Error ? error.message : String(error));
+      if (error instanceof SettingsConflictError) jsonError(res, 409, "profile_conflict", error.message);
+      else jsonError(res, 400, "invalid_profile", error instanceof Error ? error.message : String(error));
     }
   });
 

@@ -21,7 +21,7 @@ import { repoTree, readTextFile, writeTextFile, editTextFile, ensureAiBridge, wi
 import { viewWorkspaceImage } from "./imageOps.js";
 import { importAttachmentFile } from "./importOps.js";
 import { searchWorkspace, searchBackendInfo } from "./searchOps.js";
-import { probeBashToolchain, resolveBashRuntime, runBash, assertBashSession } from "./bashOps.js";
+import { probeBashToolchain, resolveBashRuntime, runBash, assertBashSession, MAX_BASH_COMMAND_UTF16 } from "./bashOps.js";
 import { gitDiff, gitDiffStats as readGitDiffStats, gitDiffStatus, gitLog, gitRuntimeInfo, gitStatus, gitHistory, gitShow, gitBlame } from "./gitOps.js";
 import { readAiBridgeContext, readCodexContext, workspaceSummary } from "./workspaceOps.js";
 import { buildProContext, exportProContext } from "./proContext.js";
@@ -2089,7 +2089,7 @@ export function createCodexProServer(
       description: "Start one workspace-owned long-running process through the current Bash safety/session policy. Returns an opaque process id and operation receipt id; OS PIDs are never exposed.",
       inputSchema: {
         workspace_id: z.string().optional().describe("Workspace id from open_workspace. Omit to use the selected workspace."),
-        command: z.string().min(1).max(20_000).describe("Command to launch under the effective Bash policy."),
+        command: z.string().min(1).max(MAX_BASH_COMMAND_UTF16).describe("Command to launch under the effective Bash policy. Long native Windows Bash commands use framed stdin."),
         cwd: z.string().optional().describe("Working directory relative to the workspace. Default: ."),
         session_id: z.string().optional().describe("Matching Bash session id when the server requires one.")
       },
@@ -4174,7 +4174,7 @@ export function createCodexProServer(
           : "Run one allowlisted verification command in the workspace, such as tests, build, lint, typecheck, or a project script. Do not use for git status/diff or file inspection; use show_changes, tree, search, and read instead. Do not chain commands with &&, pipes, redirects, or shell file readers.",
       inputSchema: {
         workspace_id: z.string().optional().describe("Workspace id from open_workspace. Omit to use the workspace selected for this MCP session."),
-        command: z.string().describe("Command to run."),
+        command: z.string().min(1).max(MAX_BASH_COMMAND_UTF16).describe("Command to run. Long native Windows Bash commands use framed stdin; the full command is checked before execution."),
         transcript: z.enum(["auto", "compact", "full"]).optional().describe("Per-command output presentation override, without changing the workspace default: auto expands failed or abnormally terminated commands; compact always summarizes; full includes retained stdout/stderr. Omit to use the configured default (auto by default). Choose full when successful command output itself is diagnostic evidence; inspect existing structured output before repeating a command."),
         session_id: z.string().optional().describe(config.requireBashSession && config.bashSessionId ? `Required bash session id for this server: ${config.bashSessionId}.` : "Optional bash session id. If configured on the server, a provided value must match it."),
         cwd: z.string().optional().describe("Working directory relative to workspace root. Default: ."),

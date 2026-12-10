@@ -1,6 +1,7 @@
 import { CodexProError } from "./guard.js";
 
 // Bounded static accident prevention, not an interpreter or OS sandbox.
+export const MAX_BASH_COMMAND_UTF16 = 100_000;
 type Dialect = "sh" | "ps" | "cmd";
 type Word = { text: string; dynamic: boolean; quoted: boolean };
 type HereDoc = { delimiter: string; quoted: boolean; stripTabs: boolean; shell: boolean };
@@ -205,7 +206,7 @@ function inspectWords(findings: Set<AdvisoryCategory>, words: Word[], depth: num
 }
 
 function inspect(findings: Set<AdvisoryCategory>, input: string, depth = 0, dialect: Dialect = "sh", expansionOnly = false): void {
-  if (depth > 12 || input.length > 100_000 || input.includes("\0")) deny("uninspectable nested shell command");
+  if (depth > 12 || input.length > MAX_BASH_COMMAND_UTF16 || input.includes("\0")) deny("uninspectable nested shell command");
   let words: Word[] = [], text = "", dynamic = false, quoted = false, started = false;
   let quote = expansionOnly ? '"' : "", redirection = "", segmentDocs: HereDoc[] = [], pendingDocs: HereDoc[] = [], invoked = false;
   const flush = () => {

@@ -66,9 +66,11 @@ function runtimeForGoal(config:CodexProConfig,isolationRoot:string):CodexProConf
 }
 
 function workerEnv():NodeJS.ProcessEnv{
-  const allow=new Set(["PATH","Path","SystemRoot","WINDIR","ComSpec","PATHEXT","TEMP","TMP","HOME","USERPROFILE","LOCALAPPDATA","APPDATA","ProgramFiles","ProgramFiles(x86)","ProgramW6432"]);
+  const names=["PATH","Path","SystemRoot","WINDIR","ComSpec","PATHEXT","TEMP","TMP","HOME","USERPROFILE","LOCALAPPDATA","APPDATA","ProgramFiles","ProgramFiles(x86)","ProgramW6432","ProgramData","CommonProgramFiles","CommonProgramFiles(x86)","CommonProgramW6432"];
+  const normalize=(name:string)=>process.platform==="win32"?name.toUpperCase():name;
+  const allow=new Set(names.map(normalize));
   const env:NodeJS.ProcessEnv={NO_COLOR:"1"};
-  for(const [key,value] of Object.entries(process.env)) if(value!==undefined&&allow.has(key)) env[key]=value;
+  for(const [key,value] of Object.entries(process.env)) if(value!==undefined&&allow.has(normalize(key))) env[key]=value;
   return env;
 }
 

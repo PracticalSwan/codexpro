@@ -58,11 +58,36 @@ async function test(defaultMode, testCases) {
         assert.notEqual(boundary.isError,true);
         assert.equal(boundary.structuredContent.exitCode,0);
         assert.equal(boundary.structuredContent.stdout.replace(/\r\n/g,'\n'),'fixture-prefix\nfixture-suffix\n');
-        const oversized = await client.callTool({name:'bash',arguments:{command:commandOfLength(9000)}});
-        const managed = await client.callTool({name:'start_workspace_process',arguments:{command:commandOfLength(8001)}});
-        for (const rejected of [oversized, managed]) {
-          assert.equal(rejected.isError,true,'oversized native Windows Bash must be rejected before execution');
-          assert.match(rejected.content[0].text,/8000|8,000/);
+        for (const length of [8001, 9000, 32768, 100000]) {
+          const result = await client.callTool({name:'bash',arguments:{command:commandOfLength(length)}});
+          assert.notEqual(result.isError,true,JSON.stringify(result.content).slice(0,400));
+          assert.equal(result.structuredContent.exitCode,0);
+          assert.equal(result.structuredContent.commandTransport,'framed-stdin');
+          assert.equal(result.structuredContent.stdout.replace(/\r\n/g,'\n'),'fixture-prefix\nfixture-suffix\n');
+        }
+        const managed = await client.callTool({name:'start_workspace_process',arguments:{command:commandOfLength(33000)}});
+        assert.notEqual(managed.isError,true);
+        assert.equal(managed.structuredContent.process.commandTransport,'framed-stdin');
+        const processId = managed.structuredContent.process.id;
+        const deadline = Date.now()+15000;
+        let record;
+        do {
+          record=(await client.callTool({name:'workspace_process_status',arguments:{process_id:processId}})).structuredContent.process;
+          if(record.state==='exited'||record.state==='failed')break;
+          await new Promise(resolve=>setTimeout(resolve,75));
+        } while(Date.now()<deadline);
+        assert.equal(record.state,'exited');
+        assert.equal(record.exitCode,0);
+        const output=(await client.callTool({name:'read_workspace_process_output',arguments:{process_id:processId}})).structuredContent;
+        assert.equal(output.stdout.replace(/\r\n/g,'\n'),'fixture-prefix\nfixture-suffix\n');
+        const lateDenied = "printf marker > denied-prefix.txt; #" + 'x'.repeat(9000) + '\neval "$UNTRUSTED_FIXTURE"';
+        for (const name of ['bash','start_workspace_process']) {
+          const denied = await client.callTool({name,arguments:{command:lateDenied}});
+          assert.equal(denied.isError,true);
+          assert.match(denied.content[0].text,/dynamic shell evaluation/i);
+          await assert.rejects(fs.stat(path.join(scratch.root,'denied-prefix.txt')), {code:'ENOENT'});
+          const oversized = await client.callTool({name,arguments:{command:commandOfLength(100001)}});
+          assert.equal(oversized.isError,true);
         }
       }
       const interrupted = await client.callTool({name:'bash',arguments:{command:"printf 'fixture-timeout'; sleep 5",timeout_ms:1000}});
@@ -409,8 +434,8 @@ try {
     assert.deepEqual(finished.safetyAdvisories,findings);
   } finally { await advisoryClient.close(); }
   const invalidSave = spawnSync(process.execPath,['scripts/codexpro.mjs','settings','set','--root',project,'--access-profile','full'],{env:isolatedEnv,encoding:'utf8',timeout:10000});
-  assert.notEqual(invalidSave.status,0,'launch-only profile must not be saved remotely or silently ignored');
-  assert.match(invalidSave.stderr+invalidSave.stdout,/access-profile.*launch/i);
+  assert.notEqual(invalidSave.status,0,'expanded profile persistence must not be granted by a non-interactive command');
+  assert.match(invalidSave.stderr+invalidSave.stdout,/local interactive terminal/i);
   await test(undefined,[[success,undefined,'compact',0],[failure,undefined,'full',7],[success,'full','full',0],[failure,'compact','compact',7],[success,'auto','compact',0]]);
   await test('compact',[[failure,undefined,'compact',7],[failure,'auto','full',7],[success,'full','full',0]]);
   await test('full',[[success,undefined,'full',0],[success,'auto','compact',0],[failure,'compact','compact',7]]);

@@ -38,6 +38,10 @@ Reopen the intended workspace if its ID is stale. Check `server_config`, `tool_s
 
 In v0.37.0, `--access-profile` selects native access scope at manual launch. Full expands ordinary file access inside exact authorized workspace roots; Unrestricted also supports explicit host-directory scopes and descendant workspace selection. Both retain guarded Bash, workspace policy, protected paths and resource ceilings. Bash and tool modes remain independent; neither grants additional authority. See [access modes](FEATURES.md#access-modes) for version-specific options and boundaries.
 
+### Can I remember Full or Unrestricted for a workspace?
+
+v0.37.0 launch flags are one-off. v0.37.1 adds local `settings set --access-profile full` or `settings set --access-profile unrestricted` with explicit review of any additional scopes. Once saved, plain `codexpro start` restores the preference. A start flag overrides it once. Press `o` in the running launcher to open Status and Settings; ordinary preferences can be saved directly, and the access-profile section offers **Manage projects and access**, with directory browsing, add/remove controls, and a local reviewed save. Saved project paths are restored on plain starts in the same primary workspace; the separate Unrestricted host-scope list applies only to that profile. The local editor also supports Bash runtime, Bash/Git executable paths and global automatic-update/default local-service-probe preferences. The guided local `settings access` menu remains available. The shared HTTP interface cannot itself grant expanded access. See [workspace and profile setup](docs/usage-workflows.md) for details; install v0.37.1 or later before using this behavior.
+
 ### What happens when a tunnel disconnects?
 
 The launcher may recover the tunnel-client without replacing the MCP server. Check `codexpro status` and `connection_diagnostics`. A lost response does not mean the original operation failed.

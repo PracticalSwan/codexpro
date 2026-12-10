@@ -17,6 +17,7 @@ import {
 } from './cloudflared-release.mjs';
 import { resolveOpenAiRuntimeKey, runOpenAiKeyCommand } from './openai-key-store.mjs';
 import { autoUpdateEnabled, runAutoUpdate } from './auto-update.mjs';
+import { readSettingsJson, updateSettingsJson, SettingsConflictError } from './settings-storage.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UNTRACKED_FILE_HASH_BYTES = 64 * 1024;
@@ -133,7 +134,7 @@ Options:
                              Opt in to read local ~/.codex session history.
                              metadata lists ids/titles/cwd; read allows bounded transcript reads.
   --codex-dir <dir>          Codex config/session directory. Default: ~/.codex.
-  --access-profile <safe|full|unrestricted>  Local launch selection; unrestricted requires explicit --root and uses only launch-supplied scope roots.
+  --access-profile <safe|full|unrestricted>  Local selection; settings set saves a reviewed preference, start overrides once.
   --write <off|handoff|workspace>
                              Write mode. Default: workspace in agent mode, handoff otherwise.
                              handoff = no generic write/edit/apply_patch tools; handoff tools write bounded .ai-bridge files.
@@ -248,6 +249,7 @@ Guided setup:
 Workspace settings:
   codexpro settings
   codexpro settings show
+  codexpro settings access         Guided local access-profile and directory-scope selection
   codexpro settings list
   codexpro settings set --tunnel ngrok --hostname your-domain.ngrok-free.dev
   codexpro settings set --project /path/to/another/repo
@@ -450,7 +452,9 @@ function parseArgs(argv) {
       if (key === 'allow-root' || key === 'project') out.allowRoots.push(value);
       else {
         const aliases = { analysis: 'analysisEnabled', 'artifact-export': 'artifactExportEnabled', 'local-service-probe': 'localServiceProbeEnabled', goals: 'goalsEnabled', codegraph: 'codeGraphEnabled', lsp: 'lspEnabled', 'allow-git-push': 'allowGitPush', 'inherit-env': 'inheritEnv' };
-        out[aliases[key] ?? key.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = value;
+        const field = aliases[key] ?? key.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        if (['savedAccessProfile','savedHostScopeRoots'].includes(field)) throw new Error('Internal access preference fields are not CLI options.');
+        out[field] = value;
       }
     }
   }
@@ -592,7 +596,13 @@ function configuredProjectRoots(root, args = {}, profile = {}) {
       ? profile.allowedRoots
       : [];
   const requested = Array.isArray(args.allowRoots) ? args.allowRoots : [];
-  return [...new Set([...saved, ...requested].map(realDir))].filter((projectRoot) => projectRoot !== root);
+  const verifiedSaved = saved.map(dir => {
+    if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error('Invalid saved project root. Review local settings.');
+    const real = realDir(dir);
+    if (path.relative(path.resolve(dir), real) !== '') throw new Error('Saved project root identity changed. Review local settings: ' + dir);
+    return real;
+  });
+  return [...new Set([...verifiedSaved, ...requested.map(realDir)])].filter(projectRoot => projectRoot !== root);
 }
 
 function resolveCodexDir(root, input) {
@@ -880,7 +890,7 @@ function acquireOpenAiTunnelLease(tunnelId, root, port) {
 
 function userProbePreference() {
   try {
-    return readJsonFile(path.join(codexProHome(), 'user-preferences.json'))?.localServiceProbeEnabled === true;
+    return readSettingsJson(path.join(codexProHome(), 'user-preferences.json'))?.localServiceProbeEnabled === true;
   } catch {
     return false; // An invalid preference file must never enable an opt-in capability.
   }
@@ -894,11 +904,7 @@ function saveUserPreference(field, enabled) {
   const home = codexProHome();
   fs.mkdirSync(home, { recursive: true, mode: 0o700 });
   const filePath = path.join(home, 'user-preferences.json');
-  const existing = readJsonFile(filePath);
-  if (!existing || typeof existing !== 'object' || Array.isArray(existing)) throw new Error('Invalid user preference file; refusing to overwrite.');
-  const payload = { ...existing, [field]: enabled };
-  fs.writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
-  try { fs.chmodSync(filePath, 0o600); } catch {}
+  updateSettingsJson(filePath, existing => ({ ...existing, [field]: enabled }));
 }
 
 function profileDir() {
@@ -933,10 +939,15 @@ function readJsonFile(filePath) {
 function loadWorkspaceProfile(root) {
   const inherited = userDefaultProfile();
   const profilePath = profilePathForRoot(root);
-  if (!fs.existsSync(profilePath)) return inherited;
-  const profile = readJsonFile(profilePath);
-  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return inherited;
-  if (profile.root && profile.root !== root) return inherited;
+  const profile = readSettingsJson(profilePath);
+  if (!profile) return inherited;
+  if (profile.root && profile.root !== root) throw new Error('Saved settings workspace identity mismatch. Review local settings.');
+  if (profile.accessProfile !== undefined) {
+    validateChoice('saved access-profile', profile.accessProfile, ['safe', 'full', 'unrestricted']);
+    if (profile.root !== root) throw new Error('Saved access preference requires an exact workspace identity.');
+  }
+  if (profile.allowedRoots !== undefined && (!Array.isArray(profile.allowedRoots) || profile.allowedRoots.some(scope=>typeof scope !== 'string' || !path.isAbsolute(scope)))) throw new Error('Invalid saved project roots. Review local settings.');
+  if (profile.hostScopeRoots !== undefined && (!Array.isArray(profile.hostScopeRoots) || profile.hostScopeRoots.some(scope=>typeof scope !== 'string' || !path.isAbsolute(scope)))) throw new Error('Invalid saved host scope roots. Review local settings.');
   return { ...inherited, ...profile, profilePath };
 }
 
@@ -947,7 +958,7 @@ function listWorkspaceProfiles() {
     .filter((name) => name.endsWith('.json'))
     .map((name) => {
       const profilePath = path.join(dir, name);
-      const profile = readJsonFile(profilePath);
+      const profile = readSettingsJson(profilePath);
       if (!profile || typeof profile !== 'object' || Array.isArray(profile) || !profile.root) return null;
       return { ...profile, profilePath };
     })
@@ -955,28 +966,31 @@ function listWorkspaceProfiles() {
     .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
 }
 
-function deleteWorkspaceProfile(root) {
+function deleteWorkspaceProfile(root, expected = loadWorkspaceProfile(root)) {
   const filePath = profilePathForRoot(root);
-  if (!fs.existsSync(filePath)) return false;
-  fs.rmSync(filePath, { force: true });
-  return true;
+  let removed = false;
+  updateSettingsJson(filePath, current => {
+    if (JSON.stringify(loadWorkspaceProfile(root)) !== JSON.stringify(expected)) throw new SettingsConflictError();
+    if (!current) return undefined;
+    removed = true;
+    return null;
+  });
+  return removed;
 }
 
-function saveWorkspaceProfile(root, profile) {
-  const dir = profileDir();
+function saveWorkspaceProfile(root, profile, expected = loadWorkspaceProfile(root)) {
   const filePath = profilePathForRoot(root);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const payload = {
-    version: 1,
-    root,
-    updatedAt: new Date().toISOString(),
-    ...userDefaultProfile(),
-    ...profile
-  };
-  fs.writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
-  try {
-    fs.chmodSync(filePath, 0o600);
-  } catch {}
+  updateSettingsJson(filePath, () => {
+    const existing = loadWorkspaceProfile(root);
+    if (JSON.stringify(existing) !== JSON.stringify(expected)) throw new SettingsConflictError();
+    return {
+      ...userDefaultProfile(),
+      ...(existing.accessProfile ? { accessProfile: existing.accessProfile } : {}),
+      ...(existing.hostScopeRoots !== undefined ? { hostScopeRoots: existing.hostScopeRoots } : {}),
+      ...profile,
+      version: 1, root, updatedAt: new Date().toISOString()
+    };
+  });
   return filePath;
 }
 
@@ -1275,20 +1289,28 @@ function sanitizedProfile(profile) {
   };
 }
 
-function reusableProfilePayload(profile, overrides = {}) {
+function reusableProfilePayload(profile, overrides = {}, destination = {}) {
   const {
     version,
     root,
     updatedAt,
     profilePath,
     allowedRoots,
+    accessProfile: _accessProfile,
+    hostScopeRoots: _hostScopeRoots,
     syncCallDeadlineMode: _obsoleteMode,
     syncCallDeadlineMs: _obsoleteMs,
     ...rest
   } = profile || {};
+  // Do not turn a reviewed workspace preference into a legacy Full Bash grant.
+  if (_accessProfile !== undefined && rest.bash === 'full') {
+    delete rest.bash;
+    if (destination.bash !== undefined) rest.bash = destination.bash;
+  }
   return {
     ...rest,
-    ...overrides
+    ...overrides,
+    ...(destination.allowedRoots?.length ? { allowedRoots: destination.allowedRoots } : {})
   };
 }
 
@@ -4105,6 +4127,7 @@ async function maybeConfigureFirstRun(root, args, profile) {
   if (profile.profilePath || args.headless || !process.stdin.isTTY || !process.stdout.isTTY || process.env.CI || hasExplicitTunnelInput(args)) {
     return profile;
   }
+  const expectedProfile = args.noProfile ? loadWorkspaceProfile(root) : profile;
 
   const reusableProfiles = listWorkspaceProfiles().filter((item) => item.root !== root);
   if (reusableProfiles.length) {
@@ -4124,8 +4147,8 @@ async function maybeConfigureFirstRun(root, args, profile) {
         const payload = reusableProfilePayload(selected, {
           port: String(optionValue(args, selected, 'port', ['CODEXPRO_PORT'], selected.port ?? '8787')),
           mode: optionValue(args, selected, 'mode', ['CODEXPRO_MODE'], selected.mode ?? 'agent')
-        });
-        const savedPath = saveWorkspaceProfile(root, payload);
+        }, expectedProfile);
+        const savedPath = saveWorkspaceProfile(root, payload, expectedProfile);
         statusLine('ok', `Saved workspace settings from ${selected.root}: ${savedPath}`);
         return loadWorkspaceProfile(root);
       }
@@ -4145,7 +4168,7 @@ async function maybeConfigureFirstRun(root, args, profile) {
     applyTunnelPreferenceToArgs(args, preference);
     const saveAnswer = await ask(rl, 'Save this as the default for this workspace?', 'yes');
     if (!['n', 'no'].includes(saveAnswer.trim().toLowerCase())) {
-      const savedPath = saveWorkspaceProfile(root, profileFromPreference(root, args, profile, preference));
+      const savedPath = saveWorkspaceProfile(root, profileFromPreference(root, args, profile, preference), expectedProfile);
       statusLine('ok', `Saved workspace settings: ${savedPath}`);
       return loadWorkspaceProfile(root);
     }
@@ -4175,7 +4198,8 @@ async function runSetupWizard(argv) {
   try {
     const rootInput = await ask(rl, 'Where is your project located?', defaultRoot);
     const root = realDir(rootInput);
-    const profile = defaults.noProfile ? {} : loadWorkspaceProfile(root);
+    const expectedProfile = loadWorkspaceProfile(root);
+    const profile = defaults.noProfile ? {} : expectedProfile;
     if (profile.profilePath) {
       statusLine('ok', `Loaded saved profile: ${profile.profilePath}`);
       printSavedProfileHint(profile);
@@ -4343,7 +4367,7 @@ async function runSetupWizard(argv) {
         ...capabilityProfileEntries(defaults, profile),
         ...(allowedRoots.length ? { allowedRoots } : {}),
         ...(defaults.noInstallCloudflared ? { noInstallCloudflared: true } : {})
-      });
+      }, expectedProfile);
       statusLine('ok', `Saved workspace profile: ${savedPath}`);
     }
 
@@ -4365,8 +4389,8 @@ async function runSetupWizard(argv) {
 
 function printProfile(root, profile) {
   const bash = optionValue({}, profile, 'bash', ['CODEXPRO_BASH_MODE'], 'safe');
-  const nextAccessProfile = bash === 'full' ? 'legacy-full' : ['safe', 'off'].includes(bash) ? 'safe' : 'invalid Bash setting';
-  const accessRows = [labelValue('Next-launch access profile', nextAccessProfile), 'Explicit profile selection: local launch only (--access-profile safe|full|unrestricted).'];
+  const nextAccessProfile = profile.accessProfile ?? (bash === 'full' ? 'legacy-full' : ['safe', 'off'].includes(bash) ? 'safe' : 'invalid Bash setting');
+  const accessRows = [labelValue('Next-launch access profile', nextAccessProfile), 'Set a persistent preference locally with settings set --access-profile safe|full|unrestricted; start flags override once.'];
   if (!profile.profilePath) {
     printBox('CodexPro settings', [
       labelValue('Workspace', root),
@@ -4381,6 +4405,7 @@ function printProfile(root, profile) {
     labelValue('Workspace', root),
     labelValue('Profile', profile.profilePath),
     ...accessRows,
+    ...(safe.accessProfile === 'unrestricted' ? [labelValue('Saved host scopes', [root,...(safe.hostScopeRoots ?? [])].join(', '))] : []),
     labelValue('Tunnel', safe.tunnel ?? 'openai'),
     ...(safe.openaiTunnelId ? [labelValue('OpenAI tunnel ID', safe.openaiTunnelId)] : []),
     ...(safe.tunnelClient ? [labelValue('Tunnel client', safe.tunnelClient)] : []),
@@ -4461,7 +4486,7 @@ function runProfiles(argv) {
   throw new Error(`Unknown profiles action: ${action}`);
 }
 
-async function saveSettingsFromArgs(root, args, profile) {
+async function saveSettingsFromArgs(root, args, profile, accessPreference, expectedProfile = profile) {
   if (args.cloudflareToken !== undefined) {
     throw new Error('codexpro settings set does not save raw --cloudflare-token. Save it to a local file and use --cloudflare-token-file <path>; start still accepts --cloudflare-token for a single launch.');
   }
@@ -4513,7 +4538,7 @@ async function saveSettingsFromArgs(root, args, profile) {
   const token = tunnel === 'none'
     ? optionValue(args, profile, 'token', ['CODEXPRO_HTTP_TOKEN', 'CODEBASE_BRIDGE_HTTP_TOKEN'], profile.token ?? '')
     : stableToken(optionValue(args, profile, 'token', ['CODEXPRO_HTTP_TOKEN', 'CODEBASE_BRIDGE_HTTP_TOKEN'], profile.token ?? ''));
-  const allowedRoots = configuredProjectRoots(root, args, profile);
+  const allowedRoots = configuredProjectRoots(root, accessPreference?.accessProfile === 'unrestricted' ? {...args,allowRoots:[],clearProjects:false} : args, expectedProfile);
   const ngrokFallbackHostname = tunnel === 'openai'
     ? (profile.tunnel === 'ngrok' ? profile.hostname : profile.ngrokFallbackHostname) ?? ''
     : profile.ngrokFallbackHostname ?? '';
@@ -4521,6 +4546,7 @@ async function saveSettingsFromArgs(root, args, profile) {
     ? (profile.tunnel === 'ngrok' ? profile.ngrokConfig : profile.ngrokFallbackConfig) ?? ''
     : profile.ngrokFallbackConfig ?? '';
   const savedPath = saveWorkspaceProfile(root, {
+    ...(accessPreference ?? {}),
     port,
     mode,
     tunnel,
@@ -4550,7 +4576,7 @@ async function saveSettingsFromArgs(root, args, profile) {
     ...capabilityProfileEntries(args, profile),
     ...(allowedRoots.length ? { allowedRoots } : {}),
     ...(args.noInstallCloudflared ?? profile.noInstallCloudflared ? { noInstallCloudflared: true } : {})
-  });
+  }, expectedProfile);
   statusLine('ok', `Saved workspace settings: ${savedPath}`);
   printProfile(root, loadWorkspaceProfile(root));
 }
@@ -4685,13 +4711,44 @@ async function runGlobalHooksCommand(argv) {
 async function runSettings(argv) {
   const action = argv[0] && !argv[0].startsWith('--') ? argv[0] : '';
   const args = parseArgs(action ? argv.slice(1) : argv);
-  if (args.accessProfile !== undefined) throw new Error('--access-profile is a local launch-only option; use codexpro start.');
+  if (args.accessProfile !== undefined && action !== 'set') throw new Error('--access-profile requires settings set or start.');
   if (args.help) {
     usage();
     return;
   }
   const root = realDir(args.root ?? process.env.CODEXPRO_ROOT ?? process.cwd());
   const profile = args.noProfile ? userDefaultProfile() : loadWorkspaceProfile(root);
+
+  if (action === 'access') {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Access settings require a local interactive terminal.');
+    printProfile(root, profile);
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const next = ['set', '--root', root];
+    try {
+      const selection = (await ask(rl, 'Access profile: safe, full, unrestricted, or cancel?', 'cancel')).toLowerCase();
+      if (selection === 'cancel') return;
+      const selected = validateChoice('access-profile', selection, ['safe','full','unrestricted']);
+      next.push('--access-profile', selected);
+      if (selected !== 'safe') {
+        const scopeMode = (await ask(rl, 'Additional directory scopes: keep or replace?', 'keep')).toLowerCase();
+        if (!['keep','replace'].includes(scopeMode)) throw new Error('Choose keep or replace.');
+        if (scopeMode === 'replace') next.push('--clear-projects');
+        console.log(selected === 'full'
+          ? 'Enter exact project directories. A blank answer finishes the list.'
+          : 'Enter explicitly authorized host directories. A blank answer finishes the list; no other directories are added automatically.');
+        for (let i = 0; i < 32; i++) {
+          const input = await ask(rl, 'Additional absolute directory (blank to finish)');
+          if (!input) break;
+          const expanded = expandHome(input);
+          if (!path.isAbsolute(expanded)) throw new Error('Use an absolute directory path.');
+          next.push('--allow-root', realDir(expanded));
+          if (i === 31) throw new Error('Too many directory entries. Review and use fewer scopes.');
+        }
+      }
+    } finally { rl.close(); }
+    await runSettings(next);
+    return;
+  }
 
   if (action === 'user-default') {
     if (args.autoUpdate !== undefined && !['on','off'].includes(args.autoUpdate)) throw new Error('--auto-update must be on or off.');
@@ -4738,13 +4795,36 @@ async function runSettings(argv) {
     } else if (!args.yes) {
       throw new Error('Use codexpro settings delete --yes in non-interactive shells.');
     }
-    deleteWorkspaceProfile(root);
+    deleteWorkspaceProfile(root, profile);
     statusLine('ok', 'Deleted saved settings for this workspace.');
     return;
   }
 
   if (action === 'set') {
-    await saveSettingsFromArgs(root, args, profile);
+    const persisted = args.noProfile ? loadWorkspaceProfile(root) : profile;
+    let accessPreference;
+    const scopeChange = args.allowRoots.length > 0 || args.allowHome;
+    const selectedPreference = args.accessProfile ?? (scopeChange && ['full','unrestricted'].includes(persisted.accessProfile) ? persisted.accessProfile : undefined);
+    if (selectedPreference !== undefined) {
+      const selected = validateChoice('access-profile', selectedPreference, ['safe','full','unrestricted']);
+      const previousScopes = selected === 'unrestricted' && persisted.accessProfile === 'unrestricted' && !args.clearProjects ? (persisted.hostScopeRoots ?? []) : [];
+      const hostScopeRoots = selected === 'unrestricted' ? [...new Set([...previousScopes.map(scope=>{if(realDir(scope)!==scope)throw new Error('Saved host scope identity changed; review local settings.');return scope;}), ...args.allowRoots.map(realDir), ...(args.allowHome ? [realDir(os.homedir())] : [])])].filter(dir=>dir!==root) : [];
+      const reviewedRoots = selected === 'full' ? configuredProjectRoots(root,args,persisted) : hostScopeRoots;
+      if (selected !== 'safe') {
+        if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Expanded profile persistence requires a local interactive terminal.');
+        printBox('Save local access preference', [labelValue('Workspace',root),labelValue('Access profile',selected),...(reviewedRoots.length?[labelValue(selected === 'full' ? 'Projects' : 'Host scopes',reviewedRoots.join(', '))]:[]),'This selection persists for future manual launches. Existing operation safeguards remain active.']);
+        const rl = createInterface({input:process.stdin,output:process.stdout});
+        try { if ((await ask(rl,'Save this exact preference? (yes/no)','no')).trim().toLowerCase() !== 'yes') return; } finally { rl.close(); }
+      }
+      accessPreference = { accessProfile: selected, hostScopeRoots };
+      if (selected === 'safe') {
+        if (args.bash === 'full') throw new Error('Safe access profile cannot use Full Bash.');
+        if (args.bash === undefined) args.bash = profile.bash === 'off' ? 'off' : 'safe';
+      }
+    } else if (persisted.accessProfile === 'unrestricted' && args.clearProjects) {
+      accessPreference = { accessProfile: 'unrestricted', hostScopeRoots: [] };
+    }
+    await saveSettingsFromArgs(root, args, profile, accessPreference, persisted);
     return;
   }
 
@@ -4767,7 +4847,8 @@ async function runSettings(argv) {
       statusLine('warn', 'No reusable saved settings found.');
       return;
     }
-    const savedPath = saveWorkspaceProfile(root, reusableProfilePayload(source));
+    const expectedProfile = args.noProfile ? loadWorkspaceProfile(root) : profile;
+    const savedPath = saveWorkspaceProfile(root, reusableProfilePayload(source, {}, expectedProfile), expectedProfile);
     statusLine('ok', `Saved workspace settings from ${source.root}: ${savedPath}`);
     printProfile(root, loadWorkspaceProfile(root));
     return;
@@ -4802,7 +4883,8 @@ async function runSettings(argv) {
         statusLine('warn', 'No reusable saved settings found.');
         return;
       }
-      const savedPath = saveWorkspaceProfile(root, reusableProfilePayload(source));
+      const expectedProfile = args.noProfile ? loadWorkspaceProfile(root) : profile;
+      const savedPath = saveWorkspaceProfile(root, reusableProfilePayload(source, {}, expectedProfile), expectedProfile);
       statusLine('ok', `Saved workspace settings from ${source.root}: ${savedPath}`);
       printProfile(root, loadWorkspaceProfile(root));
       return;
@@ -4817,14 +4899,14 @@ async function runSettings(argv) {
         statusLine('warn', 'Settings delete cancelled.');
         return;
       }
-      deleteWorkspaceProfile(root);
+      deleteWorkspaceProfile(root, profile);
       statusLine('ok', 'Deleted saved settings for this workspace.');
       return;
     }
 
     const preference = await collectTunnelPreference(rl, args, profile);
     const payload = profileFromPreference(root, args, profile, preference);
-    const savedPath = saveWorkspaceProfile(root, payload);
+    const savedPath = saveWorkspaceProfile(root, payload, args.noProfile ? loadWorkspaceProfile(root) : profile);
     statusLine('ok', `Saved workspace settings: ${savedPath}`);
     printProfile(root, loadWorkspaceProfile(root));
   } finally {
@@ -4836,7 +4918,10 @@ function writeControlPrompt() {
   process.stdout.write('codexpro> ');
 }
 
-function runControlPanel(details, cleanup = cleanupChildren) {
+function runControlPanel(details, cleanup = cleanupChildren, root) {
+  let localSettings;
+  let openingSettings = false;
+  process.once('exit', () => localSettings?.close());
   if (!process.stdin.isTTY) {
     process.stdin.setEncoding('utf8');
     process.stdin.resume();
@@ -4886,8 +4971,26 @@ function runControlPanel(details, cleanup = cleanupChildren) {
         if (!details.localStatusUrl) {
           console.log('\nNo local status page URL is available for this run.');
         } else {
-          const opened = openUrl(details.localStatusUrl);
-          console.log(opened ? '\nOpened local CodexPro setup/status page.' : `\nCould not open automatically. Open this URL:\n${details.localStatusUrl}`);
+          if (openingSettings) return;
+          openingSettings = true;
+          void (async () => {
+            try {
+              localSettings?.close();
+              localSettings = undefined;
+              const { startLocalProjectSettings } = await import('./local-project-settings.mjs');
+              localSettings = await startLocalProjectSettings(root);
+              const localUrl = new URL(localSettings.url);
+              const statusUrl = new URL(details.localStatusUrl);
+              statusUrl.hash = 'local-settings=' + localUrl.port + '.' + localUrl.hash.slice(1);
+              const opened = openUrl(statusUrl.href);
+              console.log(opened ? '\nOpened local CodexPro setup/status page. Manage projects in Settings.' : '\nCould not open the browser. Press o to try again.');
+            } catch (error) {
+              console.log('\nLocal settings unavailable: ' + error.message);
+              openUrl(details.localStatusUrl);
+            } finally { openingSettings = false; writeControlPrompt(); }
+          })();
+          return;
+
         }
         writeControlPrompt();
       } else if (normalized === 'p') {
@@ -4929,8 +5032,8 @@ function waitForUnexpectedRuntimeExit(server, cleanup = cleanupChildren, label =
   });
 }
 
-function holdRuntime(server, details, cleanup, headless) {
-  return headless ? waitForUnexpectedRuntimeExit(server, cleanup) : runControlPanel(details, cleanup);
+function holdRuntime(server, details, cleanup, headless, root) {
+  return headless ? waitForUnexpectedRuntimeExit(server, cleanup) : runControlPanel(details, cleanup, root);
 }
 
 async function main() {
@@ -5082,7 +5185,8 @@ async function main() {
   if (argv[0] === 'help') argv[0] = '--help';
   const args = parseArgs(argv);
   const headless = Boolean(args.headless);
-  const accessProfile = args.accessProfile === undefined ? undefined : validateChoice('access-profile', args.accessProfile, ['safe', 'full', 'unrestricted']);
+  const explicitAccessProfile = args.accessProfile === undefined ? undefined : validateChoice('access-profile', args.accessProfile, ['safe', 'full', 'unrestricted']);
+  let accessProfile = explicitAccessProfile;
   if (['full','unrestricted'].includes(accessProfile) && connectionTest) throw new Error('Connection tests must not select an expanded access profile.');
   if (connectionTest) {
     args.mode = 'agent';
@@ -5101,13 +5205,15 @@ async function main() {
     if (typeof args.root !== 'string' || !args.root.trim()) throw new Error('Unrestricted requires an explicit local --root.');
     if (args.noAuth) throw new Error('Unrestricted requires HTTP authentication.');
     if (args.allowRoots.some(value => !value.trim())) throw new Error('--allow-root requires an explicit directory.');
-    if (args.saveConfig) throw new Error('Unrestricted scope is launch-only; do not save it as a recurring workspace grant.');
+    if (args.saveConfig) throw new Error('Unrestricted start is a launch-only override; use local settings set --access-profile unrestricted to save a reviewed preference.');
     args.noSaveConfig = true;
   }
   const root = realDir(args.root ?? process.env.CODEXPRO_ROOT ?? process.cwd());
   let profile = args.noProfile ? userDefaultProfile() : loadWorkspaceProfile(root);
   // Unrestricted's broad scope must never enter the first-run profile save path.
   if (accessProfile !== 'unrestricted') profile = await maybeConfigureFirstRun(root, args, profile);
+  accessProfile = explicitAccessProfile ?? (connectionTest ? undefined : profile.accessProfile);
+  if (accessProfile === 'unrestricted' && args.noAuth) throw new Error('Unrestricted requires HTTP authentication.');
   if (!connectionTest && optionBool(args, profile, 'connectionTest', ['CODEXPRO_CONNECTION_TEST'], false)) {
     connectionTest = true;
     args.mode = 'agent';
@@ -5117,6 +5223,7 @@ async function main() {
     args.toolCards = 'off';
     args.logRequests = true;
   }
+  if (connectionTest && explicitAccessProfile === undefined) accessProfile = undefined;
   if (args.autoUpdate !== undefined && !['on','off'].includes(args.autoUpdate)) throw new Error('--auto-update must be on or off.');
   // A saved global opt-out always wins. Connection tests never initiate updates.
   const update = await runAutoUpdate({ packageRoot: projectRoot, userHome: codexProHome(),
@@ -5173,14 +5280,15 @@ async function main() {
   }
 
   const allowRoots = accessProfile === 'unrestricted'
-    ? [...new Set([root, ...args.allowRoots.map(realDir), ...(args.allowHome ? [realDir(os.homedir())] : [])])]
+    ? [...new Set([root, ...(explicitAccessProfile === undefined && !args.clearProjects ? (profile.hostScopeRoots ?? []).map(scope=>{if(realDir(scope)!==scope)throw new Error('Saved host scope identity changed; review local settings.');return scope;}) : []), ...args.allowRoots.map(realDir), ...(args.allowHome ? [realDir(os.homedir())] : [])])]
     : [root, ...configuredProjectRoots(root, args, profile)];
   const host = optionValue(args, profile, 'host', ['CODEXPRO_HOST'], '127.0.0.1');
   if (args.noAuth && (tunnel !== 'none' || !isLoopbackHost(host))) {
     throw new Error('--no-auth is only allowed with --tunnel none on a loopback host.');
   }
   const port = String(optionValue(args, profile, 'port', ['CODEXPRO_PORT'], '8787'));
-  const bash = optionValue(args, profile, 'bash', ['CODEXPRO_BASH_MODE'], ['full','unrestricted'].includes(accessProfile) ? 'full' : 'safe');
+  let bash = optionValue(args, profile, 'bash', ['CODEXPRO_BASH_MODE'], ['full','unrestricted'].includes(accessProfile) ? 'full' : 'safe');
+  if (accessProfile === 'safe' && args.bash === undefined && bash === 'full') bash = 'safe';
   if (accessProfile === 'safe' && bash === 'full') throw new Error('--access-profile safe cannot use full Bash; choose safe or off.');
   if (['full','unrestricted'].includes(accessProfile) && connectionTest) throw new Error('Connection tests must not select an expanded access profile.');
   const bashTranscript = bashTranscriptOption(args, profile);
@@ -5278,7 +5386,7 @@ async function main() {
     labelValue('Workspace', root),
     ...(allowRoots.length > 1 ? [labelValue(accessProfile === 'unrestricted' ? 'Authorized host scopes' : 'Projects', allowRoots.slice(1).join(', '))] : []),
     labelValue('Access profile', accessProfile ?? (bash === 'full' ? 'legacy-full' : 'safe')),
-    ...(accessProfile === 'unrestricted' ? ['Host scopes are launch-only; protected state, workspace policies and independent operation gates remain enforced. Shell execution is not an OS sandbox.'] : []),
+    ...(accessProfile === 'unrestricted' ? ['Host scopes are explicitly selected or locally saved; protected state, workspace policies and independent operation gates remain enforced. Shell execution is not an OS sandbox.'] : []),
     labelValue('Mode', `${mode}  tools=${toolMode}  write=${write}  bash=${bash}`),
     labelValue('Bash transcript', bashTranscript),
     labelValue('Bash runtime', `${bashRuntime}${bashExecutable ? ` (${bashExecutable})` : ''}`),
@@ -5366,7 +5474,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless);
+    await holdRuntime(server, details, cleanup, headless, root);
     return;
   }
 
@@ -5464,7 +5572,7 @@ async function main() {
       () => openAiSupervisorStopping
     );
     await Promise.race([
-      holdRuntime(server, details, cleanup, headless),
+      holdRuntime(server, details, cleanup, headless, root),
       supervisor
     ]);
     return;
@@ -5511,7 +5619,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless);
+    await holdRuntime(server, details, cleanup, headless, root);
     return;
   }
 
@@ -5557,7 +5665,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless);
+    await holdRuntime(server, details, cleanup, headless, root);
     return;
   }
 
@@ -5583,7 +5691,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless);
+    await holdRuntime(server, details, cleanup, headless, root);
     return;
   }
 
@@ -5627,7 +5735,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless);
+    await holdRuntime(server, details, cleanup, headless, root);
     return;
   }
 
@@ -5697,7 +5805,7 @@ async function main() {
     connectionTest
   });
   saveRuntimeConnection(root, details, runtimeOptions);
-  await holdRuntime(server, details, cleanup, headless);
+  await holdRuntime(server, details, cleanup, headless, root);
 }
 
 main().catch((error) => {

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { join, resolve } from "node:path";
 import { CODEXPRO_PACKAGE, assertCodexProReleaseEnvironment } from "./release-guard.mjs";
 
@@ -72,6 +73,10 @@ try {
     requireSuccess(result, `${command} --version`);
     assert.equal(result.stdout.trim(), release.version, `${command} reported the wrong version.`);
   }
+
+  const localSettingsModule = pathToFileURL(join(packageDir, "scripts", "local-project-settings.mjs")).href;
+  const localSettings = requireSuccess(spawnSync(process.execPath, ["--input-type=module", "-e", "const m = await import(" + JSON.stringify(localSettingsModule) + "); if (typeof m.startLocalProjectSettings !== 'function') process.exit(1);"], { cwd: consumerDir, encoding: "utf8" }), "installed local settings editor import");
+  assert.equal(localSettings.status, 0);
 
   const labs = requireSuccess(spawnSync(process.execPath, [resolve(packageDir, manifest.bin.codexpro), "labs", "--help"], { cwd: consumerDir, encoding: "utf8" }), "installed labs help");
   assert.match(labs.stdout, /challenge/);

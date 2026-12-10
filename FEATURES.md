@@ -28,7 +28,7 @@ The client is responsible for choosing appropriate tools and asking for authoriz
 
 The settings are independent: a larger tool surface does not automatically grant Bash, writes, Git push or access to additional roots.
 
-**v0.37.0 access profiles:** select an access profile locally for one launch with `--access-profile safe|full|unrestricted`. Existing Bash Full alone retains legacy file scope.
+**Access profiles (v0.37.0 and later):** select an access profile locally for one launch with `--access-profile safe|full|unrestricted`. Existing Bash Full alone retains legacy file scope. v0.37.1 additionally supports a locally saved per-workspace preference.
 
 | Access profile | Native filesystem scope | Shell behavior |
 | --- | --- | --- |
@@ -36,9 +36,9 @@ The settings are independent: a larger tool surface does not automatically grant
 | Full | Ordinary generated/dependency files inside exact configured workspace roots | Broad guarded Bash with informational advisories |
 | Unrestricted | Ordinary files inside explicitly authorized host-directory scopes; select descendant project directories without configuring each exact project separately | Same guarded Bash and independent operation gates as Full |
 
-Unrestricted requires an explicit `--root`; add any additional host directory with repeatable `--allow-root` or explicitly select `--allow-home`. It ignores saved/inherited allowed-root grants for that launch, requires HTTP authentication, and cannot be selected or persisted by Settings. Native tools remain scoped to the selected canonical workspace; switch workspace explicitly for a different project. Policy-bearing directories are separate native-access boundaries; select the governing workspace rather than a child to retain applicable restrictions and resource limits. Workspace access rules and both numeric ceiling families remain enforced in this supported implementation. Unrestricted describes broad operator-selected host scope, not unchecked shell or universal permission.
+An explicit Unrestricted start requires `--root`; add any additional host directory with repeatable `--allow-root` or explicitly select `--allow-home`. It ignores inherited and ordinary saved project-root grants and requires HTTP authentication. In v0.37.1, an explicitly reviewed local Settings selection can save the Unrestricted preference and its separate host scopes. The `o` status page exposes active and saved profiles and links to a temporary independently credentialed local editor for browsing, adding, removing and reviewing additional project roots and separate host scopes. Saved selections are restored per primary workspace on plain manual starts; ordinary HTTP Settings cannot grant access authority. The local editor also supports Bash runtime, custom Bash/Git executables and global auto-update/default service-probe preferences. The local `codexpro settings access` menu remains a CLI alternative. Native tools remain scoped to the selected canonical workspace; switch workspace explicitly for a different project. Policy-bearing directories are separate native-access boundaries; select the governing workspace rather than a child to retain applicable restrictions and resource limits. Workspace access rules and both numeric ceiling families remain enforced in this supported implementation. Unrestricted describes broad operator-selected host scope, not unchecked shell or universal permission.
 
-Both expanded profiles retain protected state, hardlink and identity validation, bounded guarded search, specialized readers, literal-file Git staging and bounded content-producing Git scope. Shell advisories on accepted commands are informational, not consent; hard denials and high-impact authorization remain. `settings show` reports next-launch defaults; `status` reports the active profile. No automatic host-wide grant, OS elevation or persistence. Check the installed version and running configuration before using these options. A saved or inherited Bash setting can take precedence over the expanded profile's Full Bash default; explicitly select `--bash full` only for trusted work.
+Both expanded profiles retain protected state, hardlink and identity validation, bounded guarded search, specialized readers, literal-file Git staging and bounded content-producing Git scope. Shell advisories on accepted commands are informational, not consent; hard denials and high-impact authorization remain. `settings show` reports next-launch defaults; `status` reports the active profile. No automatic host-wide grant or OS elevation. In v0.37.1, use `codexpro settings set --access-profile full` (or `unrestricted` with explicitly reviewed scopes) in a local terminal to remember the preference. Plain `codexpro start` restores it; an explicit start flag overrides it once. See [usage workflows](docs/usage-workflows.md). Check the installed version and running configuration before using these options. A saved or inherited Bash setting can take precedence over the expanded profile's Full Bash default; explicitly select `--bash full` only for trusted work.
 
 | Mode | Intended use | Boundary |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ Use the interactive setup or `settings set` for persisted workspace choices; use
 | --- | --- |
 | `--root` | Current working directory; choose the intended project |
 | `--project` | Additional explicit roots; `settings set --project` saves them |
-| `--allow-root` | Additional explicit roots for this launch only |
+| `--allow-root` | Additional explicit roots for this launch; v0.37.1 local `settings set --access-profile unrestricted` can save reviewed host scopes |
 | `--mode` | `agent`; alternatives `handoff`, `pro` |
 | `--tool-mode` | `standard`; alternatives `minimal`, `full` |
 | `--write` | `workspace` in agent mode; `handoff` otherwise; `off` disables writes |
@@ -164,7 +164,7 @@ Inspect `operation_status` after a lost or uncertain response. `revert_operation
 
 The shared accident-prevention guard checks direct commands in Safe and Full Bash, including recognized nested invocations and selected destructive operations. Workspace policy applies to each requested batch resource and to managed process, verification and Goal launches. Trusted project hooks can be created, reviewed, enabled and revoked locally; editing hook configuration does not grant trust. See [workspace policy](docs/workspace-policy.md) and [hooks](docs/hooks.md). These controls are bounded safeguards, not an OS sandbox.
 
-`bash` runs a bounded command in a workspace-relative directory. It reports structured termination, exit status, output and truncation evidence. Native Windows Bash rejects inline commands above 8,000 UTF-16 code units before launching; use a guarded file edit and an inspected script for longer work. Windows auto mode prefers Git for Windows; WSL is an explicit selection.
+`bash` runs a bounded command in a workspace-relative directory. It reports structured termination, exit status, output and truncation evidence. Native Windows Bash automatically uses a framed UTF-8 stdin transport for long or quote-heavy commands instead of passing them as oversized process arguments. Both `bash` and `start_workspace_process` accept at most 100,000 UTF-16 code units, subject to the existing safety inspection and execution limits. Incomplete or malformed frames are rejected before evaluation. Individual nested native executables still have their own argument limits; use heredocs or inspected workspace scripts for larger program bodies. The host result reports `commandTransport` (`argv` or `framed-stdin`). Windows auto mode prefers Git for Windows; WSL is an explicit selection.
 
 | Execution primitive | Suitable use | Evidence and recovery |
 | --- | --- | --- |

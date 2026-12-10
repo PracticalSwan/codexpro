@@ -13,6 +13,7 @@ export interface BackendStartRequest {
   cwdRel: string;
   hostExecutable?: string;
   hostArgs?: string[];
+  hostInput?: Buffer;
   hostEnv?: NodeJS.ProcessEnv;
 }
 

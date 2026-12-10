@@ -38,6 +38,10 @@
 
 在 v0.37.0 中，`--access-profile` 用于手动启动时选择原生访问范围。Full 扩大已明确授权的工作区内普通文件的访问范围；Unrestricted 还支持明确授权的主机目录范围及其子目录工作区选择。两者均保留 Bash 防护、工作区策略、受保护路径与资源上限。Bash 和工具模式相互独立，均不授予额外权限。具体选项和边界参见[访问模式](FEATURES.md#access-modes)。
 
+### 能否记住工作区的 Full 或 Unrestricted 配置？
+
+v0.37.0 的启动参数仅对当次启动有效。v0.37.1 支持在本地通过 `settings set --access-profile full` 或 `settings set --access-profile unrestricted` 保存访问配置，并明确确认额外目录范围。保存后，直接执行 `codexpro start` 会恢复该配置。启动参数仅覆盖当次启动。运行时按 `o` 打开状态与设置页面；普通设置可直接保存，访问配置区域提供 **Manage projects and access**，可浏览、添加、移除并确认保存额外项目目录。在同一主工作区直接执行 `codexpro start` 会恢复已保存的项目路径；Unrestricted 使用独立确认的主机目录范围。本地编辑器还支持 Bash 运行时、Bash/Git 可执行文件路径，以及全局自动更新和默认本地服务探测偏好。也可通过 `settings access` 交互菜单进行本地配置。共享 HTTP 接口不能直接授予更大的访问权限。详细说明参见[工作区配置与使用流程](docs/usage-workflows.md)；请安装 v0.37.1 或更高版本后使用此功能。
+
 ### 隧道断开时会怎样？
 
 启动器可能在不替换 MCP 服务的情况下恢复 tunnel-client。检查 `codexpro status` 和 `connection_diagnostics`。响应丢失不代表原操作失败。

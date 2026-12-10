@@ -7,7 +7,8 @@ import { CodexProError, type PathGuard, type Workspace } from "./guard.js";
 import {
   assertBashCommandAllowed,
   assertBashSession,
-  bashInvocationArgs,
+  prepareBashInvocation,
+  type BashInvocation,
   decodeBashOutput,
   makeRestrictedBashEnv,
   resolveBashRuntime
@@ -36,6 +37,7 @@ export interface WorkspaceProcessRecord {
   droppedOutputBytes: number;
   error?: string;
   cleanupError?: string;
+  commandTransport?: BashInvocation["transport"];
   safetyAdvisories?: SafetyAdvisory[];
 }export interface ProcessOutputPage {
   processId: string;
@@ -113,8 +115,8 @@ export class WorkspaceProcessManager {
 
   async start(request: StartWorkspaceProcessRequest, config = this.options.config, guard = this.options.guard): Promise<WorkspaceProcessRecord> {
     if (this.closing) throw new CodexProError("Workspace process manager is closing.");
-    const command = String(request.command ?? "").trim();
-    if (!command) throw new CodexProError("command is required.");
+    const command = String(request.command ?? "");
+    if (!command.trim()) throw new CodexProError("command is required.");
     assertBashSession(config, request.sessionId);
     const safetyAdvisories = assertBashCommandAllowed(config, command);
 
@@ -127,12 +129,12 @@ export class WorkspaceProcessManager {
 
     const backend = resolveExecutionBackend(config);
     let hostExecutable: string | undefined;
-    let hostArgs: string[] | undefined;
+    let invocation: BashInvocation | undefined;
     if (backend.kind === "host") {
       const runtime = resolveBashRuntime(config);
       if (!runtime.available || !runtime.executable) throw new CodexProError(runtime.error || "Bash is unavailable.");
       hostExecutable = runtime.executable;
-      hostArgs = bashInvocationArgs(runtime, command);
+      invocation = prepareBashInvocation(runtime, command);
     }
     const receipt = await this.options.operationManager.start({ kind: "workspace_process" });
     const id = `proc_${randomUUID()}`;    let resolveClosed!: () => void;
@@ -149,7 +151,7 @@ export class WorkspaceProcessManager {
         command,
         cwdAbs: cwdCanonical,
         cwdRel: relativeCwd(this.options.workspace, cwdResolved.absPath),
-        ...(backend.kind === "host" ? { hostExecutable, hostArgs, hostEnv: makeRestrictedBashEnv(config) } : {})
+        ...(backend.kind === "host" ? { hostExecutable, hostArgs: invocation!.args, hostInput: invocation!.input, hostEnv: makeRestrictedBashEnv(config) } : {})
       });
     } catch (error) {
       await this.options.operationManager.fail(receipt.id, error).catch(() => {});
@@ -173,6 +175,7 @@ export class WorkspaceProcessManager {
         observedOutputBytes: 0,
         retainedOutputBytes: 0,
         droppedOutputBytes: 0,
+        ...(invocation ? { commandTransport: invocation.transport } : {}),
         ...(hasExpandedNativeAccess(config.accessProfile) && config.bashMode === "full" ? { safetyAdvisories } : {})
       },
       chunks: [],

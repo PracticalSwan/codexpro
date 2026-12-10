@@ -24,13 +24,23 @@ export class HostExecutionBackend implements ExecutionBackend {
 
   start(request: BackendStartRequest): BackendProcessHandle {
     if (!request.hostExecutable) throw new CodexProError("Host Bash executable is unavailable.");
-    const child = spawn(request.hostExecutable, request.hostArgs ?? ["-lc", request.command], {
+    const options = {
       cwd: request.cwdAbs,
       env: request.hostEnv,
-      stdio: ["ignore", "pipe", "pipe"],
+
       detached: process.platform !== "win32",
       windowsHide: true
-    });
+    };
+    const args = request.hostArgs ?? ["-lc", request.command];
+    const child = request.hostInput
+      ? spawn(request.hostExecutable, args, { ...options, stdio: ["pipe", "pipe", "pipe"] })
+      : spawn(request.hostExecutable, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
+    if (request.hostInput && child.stdin) {
+      // A prematurely closed pipe cannot be retried safely: the child may have
+      // received the complete frame. The bootstrap rejects incomplete input.
+      child.stdin.on("error", () => {});
+      child.stdin.end(request.hostInput);
+    }
     return { kind: this.kind, child };
   }
 
