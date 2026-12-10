@@ -2,6 +2,10 @@
 
 **Maintainer reference.** Use this checklist to qualify releases and connectors, not for everyday installation or routine documentation changes. For user setup, see [Getting started](GETTING_STARTED.md). Preserve dated evidence and reconcile fresh evidence for each release.
 
+## v0.37.0 — three-profile qualification
+
+The implemented profile contract and outstanding release gates are tracked in the [access modes plan](docs/superpowers/plans/2026-12-10-access-modes-v0370.md). Unrestricted expands explicitly authorized native host-directory scope; it does not disable the shared shell guard or workspace access policy. Check the exact tag, artifact, CI and live-runtime evidence in that plan before treating this version as qualified. The historical checks below are not proof of v0.37.0 qualification.
+
 ## v0.36.1 stable maintenance release — engineering qualification passed
 
 | Area | Verified result |

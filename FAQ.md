@@ -34,6 +34,10 @@ Yes. Reuse the saved profile and tunnel ID. A runtime can allow multiple specifi
 
 Reopen the intended workspace if its ID is stale. Check `server_config`, `tool_surface_diagnostics` and `effective_policy`. Add only necessary roots or capabilities in settings, and manually relaunch when required.
 
+### What is the difference between access profiles and Bash or tool modes?
+
+In v0.37.0, `--access-profile` selects native access scope at manual launch. Full expands ordinary file access inside exact authorized workspace roots; Unrestricted also supports explicit host-directory scopes and descendant workspace selection. Both retain guarded Bash, workspace policy, protected paths and resource ceilings. Bash and tool modes remain independent; neither grants additional authority. See [access modes](FEATURES.md#access-modes) for version-specific options and boundaries.
+
 ### What happens when a tunnel disconnects?
 
 The launcher may recover the tunnel-client without replacing the MCP server. Check `codexpro status` and `connection_diagnostics`. A lost response does not mean the original operation failed.

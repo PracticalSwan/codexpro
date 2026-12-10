@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.37.0 (2026-12-10)
 
-Candidate 0.37.0 (not published or promoted):
+Qualification scope: three explicit launch-only access profiles. See the GitHub release status for prerelease/stable availability.
 
 - Introduce explicit launch-only Safe and Full access profiles without silently broadening legacy Full Bash permissions. Full permits ordinary generated and dependency files within exact authorized workspace roots, preserves independent write/shell/tool settings and workspace ceilings, and reports bounded informational command advisories without treating warnings as consent.
 - Add launch-only Unrestricted access for explicitly selected host-directory scopes, including additional drives or user-home scope when deliberately supplied. Allow descendant workspace selection without separate exact project grants; retain independent tool/write/shell gates, protected-state checks, governing policy boundaries and all resource ceilings. Require HTTP authentication and ignore inherited/saved root grants for this profile. Unchecked shell execution, repository access-policy removal and automatically recurring elevated authority remain unsupported.

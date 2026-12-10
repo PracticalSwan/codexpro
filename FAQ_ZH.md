@@ -34,6 +34,10 @@
 
 工作区 ID 失效时，重新打开目标工作区。检查 `server_config`、`tool_surface_diagnostics` 和 `effective_policy`。仅在配置中增加必要目录或能力，并在需要时手动重新启动。
 
+### 访问配置与 Bash 或工具模式有什么区别？
+
+在 v0.37.0 中，`--access-profile` 用于手动启动时选择原生访问范围。Full 扩大已明确授权的工作区内普通文件的访问范围；Unrestricted 还支持明确授权的主机目录范围及其子目录工作区选择。两者均保留 Bash 防护、工作区策略、受保护路径与资源上限。Bash 和工具模式相互独立，均不授予额外权限。具体选项和边界参见[访问模式](FEATURES.md#access-modes)。
+
 ### 隧道断开时会怎样？
 
 启动器可能在不替换 MCP 服务的情况下恢复 tunnel-client。检查 `codexpro status` 和 `connection_diagnostics`。响应丢失不代表原操作失败。

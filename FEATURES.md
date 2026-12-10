@@ -28,7 +28,7 @@ The client is responsible for choosing appropriate tools and asking for authoriz
 
 The settings are independent: a larger tool surface does not automatically grant Bash, writes, Git push or access to additional roots.
 
-**Development candidate (v0.37.0, not yet released):** select an access profile locally for one launch with `--access-profile safe|full|unrestricted`. Existing Bash Full alone retains legacy file scope.
+**v0.37.0 access profiles:** select an access profile locally for one launch with `--access-profile safe|full|unrestricted`. Existing Bash Full alone retains legacy file scope.
 
 | Access profile | Native filesystem scope | Shell behavior |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ The settings are independent: a larger tool surface does not automatically grant
 
 Unrestricted requires an explicit `--root`; add any additional host directory with repeatable `--allow-root` or explicitly select `--allow-home`. It ignores saved/inherited allowed-root grants for that launch, requires HTTP authentication, and cannot be selected or persisted by Settings. Native tools remain scoped to the selected canonical workspace; switch workspace explicitly for a different project. Policy-bearing directories are separate native-access boundaries; select the governing workspace rather than a child to retain applicable restrictions and resource limits. Workspace access rules and both numeric ceiling families remain enforced in this supported implementation. Unrestricted describes broad operator-selected host scope, not unchecked shell or universal permission.
 
-Both expanded profiles retain protected state, hardlink and identity validation, bounded guarded search, specialized readers, literal-file Git staging and bounded content-producing Git scope. Shell advisories on accepted commands are informational, not consent; hard denials and high-impact authorization remain. `settings show` reports next-launch defaults; `status` reports the active profile. No automatic host-wide grant, OS elevation or persistence. The installed release remains authoritative until qualification.
+Both expanded profiles retain protected state, hardlink and identity validation, bounded guarded search, specialized readers, literal-file Git staging and bounded content-producing Git scope. Shell advisories on accepted commands are informational, not consent; hard denials and high-impact authorization remain. `settings show` reports next-launch defaults; `status` reports the active profile. No automatic host-wide grant, OS elevation or persistence. Check the installed version and running configuration before using these options. A saved or inherited Bash setting can take precedence over the expanded profile's Full Bash default; explicitly select `--bash full` only for trusted work.
 
 | Mode | Intended use | Boundary |
 | --- | --- | --- |
