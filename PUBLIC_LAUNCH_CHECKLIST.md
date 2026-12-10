@@ -4,7 +4,7 @@
 
 ## v0.37.0 — three-profile qualification
 
-The implemented profile contract and outstanding release gates are tracked in the [access modes plan](docs/superpowers/plans/2026-12-10-access-modes-v0370.md). Unrestricted expands explicitly authorized native host-directory scope; it does not disable the shared shell guard or workspace access policy. Check the exact tag, artifact, CI and live-runtime evidence in that plan before treating this version as qualified. The historical checks below are not proof of v0.37.0 qualification.
+The implemented profile contract and outstanding release gates are tracked in the [access modes plan](docs/superpowers/plans/2026-12-10-access-modes-v0370.md). Unrestricted expands explicitly authorized native host-directory scope; it does not disable the shared shell guard or workspace access policy. The [v0.37.0 prerelease](https://github.com/PracticalSwan/codexpro/releases/tag/v0.37.0) at `5a1539025bdb617c6e36814a6b7bbd16cb44822d` passed four-platform CI, signed artifact provenance and exact public-URL isolated installation. Global installation, operator-started live ChatGPT qualification and stable promotion remain pending. v0.36.1 remains GitHub Latest. See the plan for artifact and lifecycle evidence; historical checks below do not qualify v0.37.0.
 
 ## v0.36.1 stable maintenance release — engineering qualification passed
 
