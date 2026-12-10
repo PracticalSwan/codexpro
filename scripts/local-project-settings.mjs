@@ -103,7 +103,7 @@ function readBody(req) {
   return new Promise((resolve,reject)=>{
     let size=0; const chunks=[];
     req.on('data',chunk=>{ size+=chunk.length; if(size<=BODY_LIMIT)chunks.push(chunk); });
-    req.on('end',()=>{ try { if(size>BODY_LIMIT)fail('Request is too large.',413); resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch(error){reject(error);} });
+    req.on('end',()=>{ try { if(size>BODY_LIMIT)fail('Request is too large.',413); let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks))}catch{fail('Invalid UTF-8 request body.')};resolve(JSON.parse(text)); } catch(error){reject(error);} });
     req.on('error',reject);
   });
 }
@@ -111,17 +111,19 @@ const page = String.raw`<!doctype html><html lang="en"><head><meta charset="utf-
 :root{color-scheme:light dark;--bg:#f5f6f8;--card:#fff;--ink:#172230;--muted:#536477;--line:#d5dce5;--accent:#245dcc;--button:#fff;--hover:#eef3ff}
 @media(prefers-color-scheme:dark){:root{--bg:#11161e;--card:#1c2531;--ink:#eef3fa;--muted:#acbacb;--line:#374353;--accent:#83adff;--button:#111b2d;--hover:#263850}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:24px 16px 40px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}h1{font-size:22px;margin:0;letter-spacing:-.5px}h2{font-size:16px;margin:0 0 5px}p{margin:4px 0 12px;color:var(--muted)}.tag{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:5px 10px;color:var(--muted)}section{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px;margin-bottom:12px;min-width:0}label{display:block;font-weight:600;margin-bottom:6px}input,select,button{font:inherit;border:1px solid var(--line);border-radius:7px;min-height:40px;padding:8px 12px;background:var(--card);color:var(--ink)}input,select{width:100%;min-width:0}button{cursor:pointer;white-space:normal;font-weight:600}button:hover{background:var(--hover)}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:var(--accent);color:var(--button);border-color:var(--accent)}.primary:hover{filter:brightness(.93);background:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.row{display:flex;gap:8px;align-items:center;margin:8px 0;min-width:0}.row input{flex:1}.check{display:flex;align-items:center;gap:8px}.check input{width:16px;min-height:16px;flex-shrink:0}#bash-runtime,#bash-executable,#git-executable{margin-bottom:10px}.paths{list-style:none;padding:0;margin:10px 0}.paths li{display:flex;align-items:center;gap:12px;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}.paths code,code{overflow-wrap:anywhere;min-width:0;font-size:12px}.paths button{flex-shrink:0;min-height:34px;padding:5px 10px}.empty{color:var(--muted);font-size:13px}.actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.error{color:var(--ink);border-left:3px solid #c34f36;padding-left:8px}dialog{max-width:min(720px,calc(100% - 24px));width:100%;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}dialog::backdrop{background:#0008}.browse-list{max-height:40vh;overflow:auto;display:grid;gap:5px;margin:10px 0}.browse-list button{text-align:left;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);padding:12px;border-radius:8px;max-height:45vh;overflow:auto;font-size:12px}[hidden]{display:none!important}@media(max-width:480px){main{padding:15px 12px}.row{flex-wrap:wrap}.row input{flex:1 1 100%}.row button{flex:1}header{align-items:flex-start}.tag{white-space:nowrap}.actions button{flex:1}}
+ .locations{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.locations button{max-width:100%;overflow-wrap:anywhere;text-align:left;min-height:34px;padding:5px 9px}#running-profile{font-weight:600}#running-projects{margin-bottom:12px}dialog{max-height:calc(100dvh - 24px);overflow:auto}
 </style></head><body><main><header><div><h1>Workspace settings</h1><p>Choose what this launcher can access on its next start.</p></div><span class="tag">Local operator</span></header>
 <section><h2>Primary workspace</h2><code id="root">Loading…</code><p id="current"></p></section>
+<section id="running-section" hidden><h2>Running connector — additional roots</h2><p id="running-profile"></p><p id="running-help">These folders are available now. Launch-only arguments are not automatically saved. Import them into the next-launch draft, then review and save.</p><ul class="paths" id="running-projects"></ul><button id="import-running" type="button">Include running project roots in draft</button></section>
 <div id="editor" hidden>
 <section><label for="profile">Next-launch access profile</label><select id="profile"><option value="">Keep existing default</option><option value="safe">Safe</option><option value="full">Full</option><option value="unrestricted">Unrestricted</option></select><p id="profile-help"></p></section>
-<section><h2 id="projects-title">Additional projects</h2><p id="projects-help">Exact project directories, restored when you run codexpro start in this workspace using Safe, Full or legacy access.</p><ul class="paths" id="projects"></ul><div class="row"><input id="project-input" aria-label="Project directory" placeholder="Absolute project path"><button id="project-browse">Browse</button><button id="project-add">Add project</button></div></section>
+<section><h2 id="projects-title">Additional projects</h2><p id="projects-help">Saved independent absolute project folder roots, on any accessible drive. These are restored on the next Safe, Full or legacy launch.</p><ul class="paths" id="projects"></ul><div class="row"><input id="project-input" aria-label="Project directory" placeholder="Absolute project path"><button id="project-browse">Browse</button><button id="project-add">Add project</button></div></section>
 <section><h2 id="hosts-title">Unrestricted host scopes</h2><p id="hosts-help">Used only in Unrestricted. Ordinary project grants do not automatically become broad host scopes. Add the directories you intend to authorize here.</p><ul class="paths" id="hosts"></ul><div class="row"><input id="host-input" aria-label="Host directory" placeholder="Absolute directory path"><button id="host-browse">Browse</button><button id="host-add">Add scope</button></div></section>
 <section><h2>Shell and Git runtime</h2><p>Use automatic platform discovery or configure exact executable files. These settings do not enable Bash or unrestricted environment inheritance.</p><label for="bash-runtime">Bash runtime</label><select id="bash-runtime"><option value="auto">Automatic</option><option value="native-bash">Native Bash</option><option value="wsl">WSL (Windows)</option></select><label for="bash-executable">Custom Bash executable (optional)</label><input id="bash-executable" placeholder="Automatic discovery"><label for="git-executable">Custom Git executable (optional)</label><input id="git-executable" placeholder="Automatic discovery"></section>
 <section><p id="dirty">No unsaved changes.</p><div class="actions"><button id="discard">Discard</button><button id="review" class="primary">Review changes</button></div></section></div>
 <p role="status" aria-live="polite" id="message"></p><button id="reload" hidden>Reload saved settings</button>
 <section id="global-editor" hidden><h2>Global preferences</h2><p>These defaults apply to this OS user across workspaces. Existing workspace overrides and capability gates still apply.</p><label class="check"><input type="checkbox" id="auto-update"> Check for stable updates at startup</label><label class="check"><input type="checkbox" id="default-probe"> Enable the default local service probe for eligible workspaces</label><div class="actions"><button id="global-discard">Discard</button><button id="global-save" class="primary">Save global preferences</button></div><p id="global-message" role="status" aria-live="polite"></p></section></main>
-<dialog id="folder" aria-labelledby="folder-title"><h2 id="folder-title">Select directory</h2><label for="folder-path">Location</label><div class="row"><input id="folder-path"><button id="folder-go">Go</button><button id="folder-up">Up</button></div><p id="folder-error" role="status"></p><div class="browse-list" id="folder-list"></div><div class="actions"><button id="folder-cancel">Cancel</button><button id="folder-select" class="primary">Select this folder</button></div></dialog>
+<dialog id="folder" aria-labelledby="folder-title"><h2 id="folder-title">Select directory</h2><div id="folder-locations" class="locations" aria-label="Drives and locations"></div><label for="folder-path">Location</label><div class="row"><input id="folder-path"><button id="folder-go">Go</button><button id="folder-up">Up</button></div><p id="folder-error" role="status"></p><div class="browse-list" id="folder-list"></div><div class="actions"><button id="folder-cancel">Cancel</button><button id="folder-select" class="primary">Select this folder</button></div></dialog>
 <dialog id="confirm" aria-labelledby="review-title"><h2 id="review-title">Review exact changes</h2><p>These canonical directories will be saved for the next manual start. The running connector will not change.</p><pre id="review-text"></pre><div class="actions"><button id="cancel">Cancel</button><button id="save" class="primary">Save reviewed settings</button></div></dialog>
 <script nonce="NONCE">
 const sessionKey='codexpro-local-operator';
@@ -132,7 +134,7 @@ try{
 }catch{}
 history.replaceState(null,'',location.pathname);
 const $=id=>document.getElementById(id);
-let saved, draft, reviewId, folderTarget, folderPath, busy=false, globalSaved, globalBusy=false, folderRevision=0;
+let saved, draft, reviewId, folderTarget, folderPath, busy=false, globalSaved, globalBusy=false, folderRevision=0, folderSession=0;
 const tell=(msg,error=false)=>{$('message').textContent=msg;$('message').classList.toggle('error',error)};
 async function api(route,body){const options={headers:{Authorization:'Bearer '+key}};if(body!==undefined){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(body)}const res=await fetch('/api/'+route,options);const value=await res.json();if(res.status===401){key='';try{sessionStorage.removeItem(sessionKey)}catch{}}if(!res.ok)throw Error(value.error||'Request failed');return value}
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -144,7 +146,9 @@ $('projects-title').textContent=draft.profile==='unrestricted'?'Projects saved f
 $('hosts-title').textContent=draft.profile==='unrestricted'?'Additional projects and host directories (active)':'Unrestricted host scopes';
 $('hosts-help').textContent=draft.profile==='unrestricted'?'Add your extra project folders here. This exact list is restored on the next Unrestricted start.':'Used only in Unrestricted. Ordinary project grants do not automatically become broad host scopes.';
 $('profile-help').textContent=draft.profile==='unrestricted'?'Use the host scopes below to authorize additional directories. Saved projects are retained for other profiles.':draft.profile==='full'?'Expanded native access within exact project roots.':draft.profile==='safe'?'Restricted access within configured workspaces.':'Keep the existing default and its independent Bash settings.';
-const dirty=JSON.stringify(draft)!==JSON.stringify(saved.selection);$('dirty').textContent=dirty?'Unsaved changes.':'No unsaved changes.';$('review').disabled=busy||!dirty;$('discard').disabled=busy||!dirty}
+const dirty=JSON.stringify(draft)!==JSON.stringify(saved.selection);$('dirty').textContent=dirty?'Unsaved changes.':'No unsaved changes.';$('review').disabled=busy||!dirty;$('discard').disabled=busy||!dirty;renderRunning()}
+function renderRunning(){const live=saved.running;$('running-section').hidden=!live;if(!live)return;$('running-profile').textContent='Active access profile: '+live.profile;const list=$('running-projects');list.replaceChildren();for(const value of live.projects){const li=document.createElement('li'),code=document.createElement('code');code.textContent=value;li.append(code);list.append(li)}if(!live.projects.length){const li=document.createElement('li');li.textContent='No running additional roots';list.append(li)}$('running-help').textContent=live.profile==='unrestricted'?'These are running host scopes, not ordinary project grants. Review the separate host-scope list below; no scope is copied automatically.':'These folders are available now. Launch-only arguments are not automatically saved. Include them in the next-launch draft, then review and save.';$('import-running').hidden=live.profile==='unrestricted';$('import-running').disabled=live.profile==='unrestricted'||!live.projects.some(value=>!draft.projects.includes(value));}
+$('import-running').onclick=()=>{if(!saved.running||saved.running.profile==='unrestricted')return;const merged=[...new Set([...draft.projects,...saved.running.projects])];if(merged.length>32)return tell('At most 32 directories. Remove unwanted entries first.',true);draft.projects=merged;render();tell('Running project roots added to draft. Review and save to persist them.')};
 async function load(){try{saved=await api('state');draft=copy(saved.selection);$('root').textContent=saved.root;$('current').textContent='Saved profile: '+(draft.profile||'Default / legacy')+' · Changes apply on next start.';$('editor').hidden=false;$('reload').hidden=true;render();tell('')}catch(e){tell(e.message+' Open a new local settings session from the launcher (o).',true)}}
 function add(field,id){const input=$(id),value=input.value.trim();if(!value)return tell('Enter a directory or choose Browse.',true);if(draft[field].includes(value))return tell('Directory is already listed.',true);if(draft[field].length>=32)return tell('At most 32 directories.',true);draft[field].push(value);input.value='';render();tell('')}
 $('project-add').onclick=()=>add('projects','project-input');$('host-add').onclick=()=>add('hosts','host-input');
@@ -152,20 +156,30 @@ $('profile').onchange=()=>{draft.profile=$('profile').value;render()};
 $('bash-runtime').onchange=()=>{draft.runtime.bashRuntime=$('bash-runtime').value;render()};
 for(const [id,field] of [['bash-executable','bashExecutable'],['git-executable','gitExecutable']])$(id).oninput=()=>{draft.runtime[field]=$(id).value;render()};
 $('discard').onclick=()=>{draft=copy(saved.selection);render();tell('Edits discarded.')};
+function invalidateFolder(message){
+  folderRevision++;folderPath=undefined;
+  $('folder-select').disabled=true;$('folder-up').disabled=true;
+  $('folder-list').replaceChildren();$('folder-error').textContent=message;
+}
 async function browse(value){
-  const request=++folderRevision;
+  invalidateFolder('Loading directories…');
+  const request=folderRevision;
   const current=()=>request===folderRevision&&$('folder').open;
-  $('folder-select').disabled=true;$('folder-up').disabled=true;$('folder-error').textContent='Loading directories…';
   try{
     const data=await api('folders?path='+encodeURIComponent(value||''));
     if(!current())return;
     folderPath=data.path;$('folder-path').value=data.path;$('folder-up').disabled=!data.parent;$('folder-up').onclick=()=>browse(data.parent);$('folder-list').replaceChildren();
     for(const dir of data.directories){const button=document.createElement('button');button.textContent=dir.name;button.onclick=()=>browse(dir.path);$('folder-list').append(button)}
-    $('folder-error').textContent=data.truncated?'Showing the first 200 directories. Enter a more specific location.':'';$('folder-select').disabled=false;
+    const ineligible=data.path===saved.root||(folderTarget==='project-input'&&(data.path===data.driveRoot||data.path===data.home));
+    $('folder-error').textContent=ineligible?'Choose a different, exact directory.':data.truncated?'Showing the first 200 directories. Enter a more specific location.':'';$('folder-select').disabled=ineligible;
   }catch(e){if(current()){$('folder-error').textContent=e.message;$('folder-select').disabled=true}}
 }
-function openFolder(id){folderTarget=id;folderPath=undefined;$('folder-list').replaceChildren();$('folder-path').value=$(id).value||saved.root;$('folder').showModal();browse($(id).value)}
-$('project-browse').onclick=()=>openFolder('project-input');$('host-browse').onclick=()=>openFolder('host-input');$('folder-go').onclick=()=>browse($('folder-path').value);$('folder-cancel').onclick=()=>$('folder').close();$('folder-select').onclick=()=>{$(folderTarget).value=folderPath;$('folder').close()};
+async function openFolder(id){folderTarget=id;folderPath=undefined;const session=++folderSession;const current=()=>session===folderSession&&$('folder').open;$('folder-list').replaceChildren();$('folder-locations').replaceChildren();$('folder-path').value=$(id).value||'';$('folder').showModal();invalidateFolder('Choose a drive or location, or enter an absolute folder path.');const locationRequest=folderRevision;try{const data=await api('locations');if(!current())return;for(const dir of data.locations){const button=document.createElement('button');button.textContent=dir.name;button.onclick=()=>browse(dir.path);$('folder-locations').append(button)}}catch(e){if(current()&&locationRequest===folderRevision)$('folder-error').textContent=e.message}if(current()&&locationRequest===folderRevision&&$(id).value)browse($(id).value)}
+$('project-browse').onclick=()=>openFolder('project-input');$('host-browse').onclick=()=>openFolder('host-input');$('folder-go').onclick=()=>browse($('folder-path').value);
+$('folder-path').oninput=()=>invalidateFolder('Resolve the entered location with Go or Enter.');
+$('folder-path').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();browse($('folder-path').value)}};
+$('folder').addEventListener('close',()=>{if(!$('folder').open){folderSession++;folderRevision++;folderPath=undefined}});
+$('folder-cancel').onclick=()=>$('folder').close();$('folder-select').onclick=()=>{if(!folderPath||$('folder-select').disabled)return;$(folderTarget).value=folderPath;$('folder').close()};
 $('review').onclick=async()=>{busy=true;render();try{const result=await api('review',{revision:saved.revision,...draft});reviewId=result.id;$('review-text').textContent='Profile: '+(result.selection.profile||'Default / legacy')+'\n\nProjects:\n'+(result.selection.projects.join('\n')||'(none)')+'\n\nUnrestricted scopes:\n'+(result.selection.hosts.join('\n')||'(none)');$('review-text').textContent+='\n\nBash runtime: '+result.selection.runtime.bashRuntime+'\nBash executable: '+(result.selection.runtime.bashExecutable||'Automatic')+'\nGit executable: '+(result.selection.runtime.gitExecutable||'Automatic');$('confirm').showModal();tell('')}catch(e){tell(e.message,true);$('reload').hidden=false}finally{busy=false;render()}};
 $('cancel').onclick=()=>{$('confirm').close();reviewId=null};
 $('save').onclick=async()=>{$('save').disabled=true;try{await api('save',{id:reviewId});$('confirm').close();await load();tell('Saved. Your next manual codexpro start restores these selections. Press o again to refresh the main dashboard.')}catch(e){$('confirm').close();tell(e.message,true);$('reload').hidden=false}finally{$('save').disabled=false;reviewId=null}};
@@ -180,9 +194,11 @@ $('reload').onclick=load;window.addEventListener('beforeunload',e=>{if((saved&&d
 load();loadGlobals();
 </script></body></html>`;
 
-export async function startLocalProjectSettings(rootInput) {
+export async function startLocalProjectSettings(rootInput, runningAccess) {
   const root=canonical(rootInput);
   const rootIdentity=directoryIdentity(root);
+  // Runtime roots are display/import candidates only, never implicit saved grants.
+  const running=runningAccess && Array.isArray(runningAccess.allowedRoots) ? {profile:runningAccess.accessProfile??'unknown',projects:[...new Set(runningAccess.allowedRoots.filter(dir=>typeof dir==='string'&&path.isAbsolute(dir)&&!samePath(dir,root)))]} : null;
   const key=randomBytes(32).toString('hex');
   const nonce=randomBytes(16).toString('hex');
   const expires=Date.now()+30*60_000;
@@ -190,7 +206,7 @@ export async function startLocalProjectSettings(rootInput) {
   let base;
   function state() {
     const profile=readWorkspaceProfile(root);
-    return {root,platform:process.platform,revision:revision(profile),selection:{profile:profile.accessProfile??'',projects:profile.allowedRoots??[],hosts:profile.hostScopeRoots??[],runtime:runtimeSelection(profile)}};
+    return {root,platform:process.platform,running,revision:revision(profile),selection:{profile:profile.accessProfile??'',projects:profile.allowedRoots??[],hosts:profile.hostScopeRoots??[],runtime:runtimeSelection(profile)}};
   }
   function validate(body) {
     if(directoryIdentity(root)!==rootIdentity)fail('Primary workspace identity changed. Reopen the launcher.',409);
@@ -216,13 +232,22 @@ export async function startLocalProjectSettings(rootInput) {
       if(req.headers.origin&&req.headers.origin!==base)fail('Untrusted browser origin.',403);
       if(req.method==='GET'&&url.pathname==='/api/state'){send(res,200,state());return;}
       if(req.method==='GET'&&url.pathname==='/api/global'){const {revision,selection}=globalPreferences();send(res,200,{revision,selection});return;}
+      if(req.method==='GET'&&url.pathname==='/api/locations'){
+        const current=readWorkspaceProfile(root);
+        const candidates=process.platform==='win32'?Array.from({length:26},(_,i)=>String.fromCharCode(65+i)+':'+path.sep):[path.parse(root).root];
+        const locations=[];
+        for(const candidate of [...candidates,os.homedir(),path.dirname(root),root]){
+          try{const dir=canonical(candidate);if(!protectedDirectory(dir,current)&&!locations.some(item=>samePath(item.path,dir)))locations.push({name:dir,path:dir});}catch{/* unavailable location */}
+        }
+        send(res,200,{locations});return;
+      }
       if(req.method==='GET'&&url.pathname==='/api/folders'){
         const current=readWorkspaceProfile(root), dir=canonical(url.searchParams.get('path')||root);
         if(protectedDirectory(dir,current))fail('Protected directory cannot be browsed.');
         const result=[];let truncated=false,seen=0;const handle=fs.opendirSync(dir);
         try{for(let entry;(entry=handle.readSync())!==null;){if(++seen>5000||result.length>=200){truncated=true;break;}if(entry.isDirectory()&&!entry.isSymbolicLink()){const candidate=path.join(dir,entry.name);if(!protectedDirectory(candidate,current))result.push({name:entry.name,path:candidate});}}}finally{handle.closeSync()}
         result.sort((a,b)=>a.name.localeCompare(b.name));
-        send(res,200,{path:dir,parent:path.dirname(dir)===dir?null:path.dirname(dir),directories:result,truncated});return;
+        send(res,200,{path:dir,parent:path.dirname(dir)===dir?null:path.dirname(dir),driveRoot:path.parse(dir).root,home:os.homedir(),directories:result,truncated});return;
       }
       if(req.method!=='POST'||req.headers.origin!==base||!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))fail('Invalid local request.',403);
       const body=await readBody(req);

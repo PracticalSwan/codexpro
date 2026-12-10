@@ -24,6 +24,9 @@ try {
     const dir=path.join(scratch.root,name);await fs.mkdir(dir);dirs[name]=await fs.realpath(dir);
   }
   const root=dirs.primary, project=dirs['project with spaces'], other=dirs['other-project'], home=dirs['private-state'], host=dirs['host-scope'];
+  const extraProjects=[];
+  for(let i=1;i<=5;i++){const dir=path.join(scratch.root,'external project '+i+(i===5?path.delimiter+' literal':''));await fs.mkdir(dir);extraProjects.push(await fs.realpath(dir));}
+  const runningProjects=[project,other,...extraProjects];
   process.env.CODEXPRO_HOME=home;
   await fs.writeFile(path.join(home,'user-preferences.json'),JSON.stringify({autoUpdateEnabled:false,examplePreservedPreference:42}));
   const port=await new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
@@ -118,7 +121,9 @@ try {
     assert.deepEqual(reused.allowedRoots,[project]);
   }finally{saveWorkspaceProfile(root,sourceBeforeReuse,readWorkspaceProfile(root));}
   console.log('Explicit expanded-profile reuse does not transfer Full Bash or change destination scope');
-  editor=await startLocalProjectSettings(root);
+  const runningHealth=await checkStart([root,...runningProjects],runningProjects.flatMap(dir=>['--project',dir]));
+  assert.deepEqual(readWorkspaceProfile(root).allowedRoots??[],[],'launch-only projects must not mutate saved settings');
+  editor=await startLocalProjectSettings(root,runningHealth);
   const url=new URL(editor.url),base=url.origin,operatorKey=url.hash.slice(1);
   const get=async(route,auth=operatorKey,origin)=>fetch(base+'/api/'+route,{headers:{Authorization:'Bearer '+auth,...(origin?{Origin:origin}:{})}});
   const post=async(route,body,auth=operatorKey,origin=base)=>fetch(base+'/api/'+route,{method:'POST',headers:{Authorization:'Bearer '+auth,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -126,6 +131,13 @@ try {
   assert.equal((await get('state',operatorKey,'https://untrusted.example')).status,403);
   const initial=await (await get('state')).json();
   assert.equal(initial.root,root);
+  assert.deepEqual(initial.running,{profile:'full',projects:runningProjects});
+  const locations=await (await get('locations')).json();
+  assert.ok(locations.locations.some(item=>item.path===path.parse(root).root));
+  assert.ok(locations.locations.some(item=>item.path===root));
+  assert.equal((await get('locations',fixtureCredential)).status,401);
+  const malformed=await fetch(base+'/api/review',{method:'POST',headers:{Authorization:'Bearer '+operatorKey,Origin:base,'Content-Type':'application/json'},body:Buffer.from([123,34,120,34,58,34,0xff,34,125])});
+  assert.equal(malformed.status,400);assert.match((await malformed.json()).error,/UTF-8/);
   assert.deepEqual(initial.selection,{profile:'full',projects:[],hosts:[host],runtime:{bashRuntime:'auto',bashExecutable:'',gitExecutable:''}});
   assert.equal(JSON.stringify(initial).includes(fixtureCredential),false);
   for(const invalid of [[root],['relative'],[home],[project,project],[path.join(scratch.root,'missing')]]){
@@ -186,12 +198,20 @@ try {
           assert.equal(new URL(p.url()).hash,'#profile');
           assert.equal(new URL(p.url()).searchParams.has('codexpro_token'),false);
           assert.equal(await p.locator('[data-access-editor]').isVisible(),false);
+          const refreshed=p.waitForNavigation({waitUntil:'domcontentloaded'});
+          await p.locator('[data-refresh-profile]').click();
+          await refreshed;
+          await link.waitFor();
+          assert.equal(await link.getAttribute('href'),editor.url,'refresh must retain the launcher-issued local editor handoff');
+          assert.equal(new URL(p.url()).hash,'#profile');
+          assert.equal(new URL(p.url()).searchParams.has('codexpro_token'),false);
           const popup=p.waitForEvent('popup');await link.click();const localPage=await popup;
           await localPage.locator('#editor').waitFor();
           assert.equal(await localPage.locator('#projects li').count(),2);
           console.log('Launcher status page local-editor handoff passed');
         }finally{await b.close()}
       }
+      return health;
     } finally {
       if(child.exitCode===null)child.stdin.end('q\n');
       const timer=setTimeout(()=>{if(child.exitCode===null)child.kill('SIGTERM')},5000);
@@ -209,6 +229,17 @@ try {
     assert.equal(await page.locator('#projects li').count(),2);
     await page.reload();
     await page.locator('#editor').waitFor({timeout:5000});
+    assert.equal(await page.locator('#running-projects li').count(),7);
+    assert.equal(await page.locator('#import-running').isDisabled(),false);
+    await page.locator('#project-input').fill('');
+    await page.locator('#project-browse').click();
+    await page.locator('#folder-locations button').first().waitFor();
+    assert.equal(await page.locator('#folder-select').isDisabled(),true);
+    await page.locator('#folder-path').fill(other);
+    await page.locator('#folder-path').press('Enter');
+    await page.waitForFunction(()=>!document.querySelector('#folder-select').disabled);
+    await page.locator('#folder-select').click();
+    assert.equal(await page.locator('#project-input').inputValue(),other);
     assert.equal(new URL(page.url()).hash,'');
     assert.equal(await page.locator('#projects li').count(),2);
     assert.equal(await page.evaluate(()=>localStorage.length),0);
@@ -246,17 +277,40 @@ try {
       await page.locator('#folder-select').click();
       assert.equal(await page.locator('#project-input').inputValue(),other);
     }finally{releaseOlder();await page.unroute(folderPattern,reorderFolders);}
+    // Editing the address must invalidate the previous canonical selection.
+    // Enter should resolve the typed path, not silently select the old folder.
+    await page.locator('#project-input').fill(project);
+    await page.locator('#project-browse').click();
+    await page.waitForFunction(()=>!document.querySelector('#folder-select').disabled);
+    await page.locator('#folder-path').fill(other);
+    assert.equal(await page.locator('#folder-select').isDisabled(),true,'unresolved address must not select the previous directory');
+    await page.locator('#folder-path').press('Enter');
+    await page.waitForFunction(expected=>document.querySelector('#folder-path').value===expected&&!document.querySelector('#folder-select').disabled,other);
+    await page.locator('#folder-select').click();
+    assert.equal(await page.locator('#project-input').inputValue(),other);
     await page.locator('#projects button').first().click();
-    await page.locator('#discard').click();
+    assert.equal(await page.locator('#import-running').isDisabled(),false);
+    await page.locator('#import-running').click();
+    assert.equal(await page.locator('#projects li').count(),7);
+    assert.deepEqual(readWorkspaceProfile(root).allowedRoots,[project,other],'import must never persist before review');
+    await page.locator('#review').click();await page.locator('#confirm').waitFor();
+    for(const dir of runningProjects)assert.ok((await page.locator('#review-text').textContent()).includes(dir));
+    await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#message').textContent.startsWith('Saved.'));
+    assert.deepEqual([...readWorkspaceProfile(root).allowedRoots].sort(),[...runningProjects].sort());
+    await checkStart([root,...runningProjects]);
+    console.log('Seven launch-only independent roots, including a literal path delimiter, imported, reviewed, persisted and restored');
+    for(const dir of extraProjects)await page.getByRole('button',{name:'Remove '+dir,exact:true}).click();
+    await page.locator('#review').click();await page.locator('#confirm').waitFor();await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#message').textContent.startsWith('Saved.'));
+
     assert.equal(await page.locator('#projects li').count(),2);
-    await page.locator('#projects button').first().click();
+    await page.getByRole('button',{name:'Remove '+project,exact:true}).click();
     await page.locator('#project-input').fill(project);
     await page.locator('#project-browse').click();
     await page.waitForFunction(()=>!document.querySelector('#folder-select').disabled&&document.querySelector('#folder-path').value.length>0);
     await page.locator('#folder-select').click();
     await page.locator('#project-add').click();
     assert.equal(await page.locator('#projects li').count(),2);
-    await page.locator('#projects button').last().click();
+    await page.getByRole('button',{name:'Remove '+project,exact:true}).click();
     const native=resolveBashRuntime({bashRuntime:'auto'});
     assert.ok(native.available);
     await page.locator('#bash-runtime').selectOption('native-bash');

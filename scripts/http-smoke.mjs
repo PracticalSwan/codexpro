@@ -781,7 +781,10 @@ try {
       assert.equal((await conflict).status(), 409);
       await stalePage.waitForFunction(() => document.querySelector('[data-profile-status]').textContent.includes('changed elsewhere'));
       await stalePage.close();
-      await open(page);
+      await page.locator('[data-refresh-profile]').click();
+      await page.locator('[data-access-choice]').waitFor();
+      assert.equal(new URL(page.url()).searchParams.has('codexpro_token'), false);
+      assert.equal(new URL(page.url()).hash, '#profile');
       assert.equal(await page.locator('[name="toolCards"]').isChecked(), false);
       assert.equal(await page.locator('[name="analysisEnabled"]').isChecked(), true);
       assert.equal(await page.locator('[data-theme-choice]').inputValue(), 'light');
@@ -792,17 +795,24 @@ try {
       await page.waitForFunction(() => document.querySelector('[data-profile-status]').textContent.includes('Profile saved'));
       await page.locator('[href="#overview"]').click();
       assert.equal(await page.locator('#overview').isVisible(), true);
+      // Four related runtime controls must form a single aligned row on desktop.
+      const runtimeRows = await page.locator('#overview > .status .row').evaluateAll(rows => rows.slice(-4).map(row => ({top:row.getBoundingClientRect().top,width:row.getBoundingClientRect().width})));
+      assert.equal(new Set(runtimeRows.map(row=>row.top)).size,1,'desktop access/tool/write/bash cards must share a row');
+      assert.ok(Math.max(...runtimeRows.map(row=>row.width))-Math.min(...runtimeRows.map(row=>row.width))<1,'desktop runtime cards must have equal widths');
       await page.locator('[href="#connect"]').click();
       assert.equal(await page.locator('#connect').isVisible(), true);
       await page.locator('[href="#diagnostics"]').click();
       assert.equal(await page.locator('#diagnostics').isVisible(), true);
       await page.locator('.section-tabs [href="#profile"]').click();
-      for (const width of [1280, 768, 390]) {
+      for (const width of [1280, 768, 390, 320]) {
         await page.setViewportSize({width, height: 900});
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-        assert.equal(overflow, false, 'Settings horizontal overflow at ' + width);
-        const shot = await page.screenshot();
-        assert.ok(shot.length > 1000);
+        for (const view of ['overview', 'profile', 'connect', 'diagnostics']) {
+          await page.locator('.section-tabs [href="#'+view+'"]').click();
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+          assert.equal(overflow, false, view + ' horizontal overflow at ' + width);
+          const shot = await page.screenshot();
+          assert.ok(shot.length > 1000);
+        }
       }
       assert.deepEqual(errors, []);
       console.log('[settings browser] navigation, search, themes, scoped drafts, save/discard, stale conflict, persistence and responsive screenshots passed');
@@ -1259,6 +1269,22 @@ const cliChild = spawn(process.execPath, [
 try {
   const cliHealth = await waitForHealthJson(`http://127.0.0.1:${cliPort}/healthz`);
   if (cliHealth.accessProfile !== 'full') throw new Error('explicit local Full launch not reported by healthz');
+  if (process.env.CODEXPRO_SETTINGS_PLAYWRIGHT) {
+    const { pathToFileURL } = await import('node:url');
+    const assert = (await import('node:assert/strict')).default;
+    const { chromium } = await import(pathToFileURL(process.env.CODEXPRO_SETTINGS_PLAYWRIGHT).href);
+    const browser = await chromium.launch({ executablePath: process.env.CODEXPRO_SETTINGS_CHROMIUM || undefined, headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.goto(`http://127.0.0.1:${cliPort}/#profile`);
+      const navigation = page.waitForNavigation({waitUntil:'domcontentloaded',timeout:5000});
+      await page.locator('[data-refresh-profile]').click();
+      await navigation;
+      await page.locator('[data-access-choice]').waitFor();
+      assert.equal(new URL(page.url()).search,'');
+      assert.equal(new URL(page.url()).hash,'#profile');
+    } finally { await browser.close(); }
+  }
   // Tokenless mode must not trust a browser-supplied rebinding Host.
   const { request } = await import('node:http');
   for (const route of ['/healthz', '/mcp', '/admin/profile']) {

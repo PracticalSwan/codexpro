@@ -63,7 +63,7 @@ Use the interactive setup or `settings set` for persisted workspace choices; use
 | --- | --- |
 | `--root` | Current working directory; choose the intended project |
 | `--project` | Additional explicit roots; `settings set --project` saves them |
-| `--allow-root` | Additional explicit roots for this launch; v0.37.1 local `settings set --access-profile unrestricted` can save reviewed host scopes |
+| `--allow-root` | Additional explicit roots for this launch; local `settings set --access-profile full --project <dir>` saves reviewed independent project roots, and `settings set --access-profile unrestricted --allow-root <dir>` saves separately reviewed host scopes |
 | `--mode` | `agent`; alternatives `handoff`, `pro` |
 | `--tool-mode` | `standard`; alternatives `minimal`, `full` |
 | `--write` | `workspace` in agent mode; `handoff` otherwise; `off` disables writes |

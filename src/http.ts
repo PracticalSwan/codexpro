@@ -275,6 +275,8 @@ const OPTION_LABELS: Record<string, string> = {
   safe: "Safe",
   off: "Off",
   full: "Full",
+  "legacy-full": "Legacy Full Bash",
+  unrestricted: "Unrestricted",
   compact: "Compact",
   metadata: "Metadata",
   read: "Read",
@@ -330,9 +332,10 @@ function profileForm(config: CodexProConfig, currentConfig = config): { settings
   const localRoot = process.platform === "win32" ? "'" + config.defaultRoot.replaceAll("'", "''") + "'" : shellQuote(config.defaultRoot);
   const localRootFlag = " --root " + localRoot;
   const localProfileCommand = (name: string) => "codexpro settings set --access-profile " + name + localRootFlag;
-  const savedScopeText = savedAccessProfile === "unrestricted"
-    ? [config.defaultRoot, ...(profile.hostScopeRoots ?? [])].join(", ")
-    : [config.defaultRoot, ...(profile.allowedRoots ?? [])].join(", ");
+  const savedScopeRoots = savedAccessProfile === "unrestricted"
+    ? [config.defaultRoot, ...(profile.hostScopeRoots ?? [])]
+    : [config.defaultRoot, ...(profile.allowedRoots ?? [])];
+  const rootList = (roots: string[]) => `<ul class="roots">${roots.map(root => `<li>${escapeHtml(root)}</li>`).join("")}</ul>`;
   const runtime = readRuntimeConnection(config.defaultRoot);
   const profilePath = profile.profilePath ?? profilePathForRoot(config.defaultRoot);
   const savedLabel = profile.profilePath ? "saved" : "not saved yet";
@@ -380,7 +383,7 @@ function profileForm(config: CodexProConfig, currentConfig = config): { settings
           <h2>Settings</h2>
           <p>Connection profile for the next manual launch. The running server is not changed.</p>
         </div>
-        <span class="pill ${profile.profilePath ? "" : "neutral"}" data-profile-badge>${escapeHtml(savedLabel)}</span>
+        <div class="actions profile-heading-actions"><span class="pill ${profile.profilePath ? "" : "neutral"}" data-profile-badge>${escapeHtml(savedLabel)}</span><button type="button" class="resource-link" data-refresh-profile>Refresh saved settings</button></div>
       </div>
       <div class="settings-filter">
         <input type="search" data-settings-query aria-label="Search settings" placeholder="Find a setting…">
@@ -391,15 +394,17 @@ function profileForm(config: CodexProConfig, currentConfig = config): { settings
           <legend>Access profile</legend>
           <div class="access-review">
             <strong>Workspace projects and access</strong>
-            <p>Add, browse or remove persistent project directories and review access changes in the local operator editor.</p>
+            <p>Add independent absolute folder roots on any accessible drive. Review saved project roots and import launch-only roots in the local operator editor.</p>
             <a class="action-link" data-local-settings-link hidden target="_blank" rel="noopener noreferrer">Manage projects and access</a>
             <p data-local-settings-hint>Press o in your local launcher to enable the independently authenticated editor.</p>
           </div>
           <div class="status">
-            <div class="row"><span class="label">Current access profile</span><strong>${escapeHtml(activeProfile)}</strong></div>
-            <div class="row"><span class="label">Saved next-launch access profile</span><strong>${escapeHtml(savedAccessProfile)}</strong></div>
-            <div class="row"><span class="label">Saved directory scopes</span><span class="mono">${escapeHtml(savedScopeText)}</span></div>
+            <div class="row"><span class="label">Current access profile</span><strong>${escapeHtml(optionLabel(activeProfile))}</strong></div>
+            <div class="row"><span class="label">Saved next-launch access profile</span><strong>${escapeHtml(optionLabel(savedAccessProfile))}</strong></div>
+            <div class="row"><span class="label">Running directory roots</span>${rootList(config.allowedRoots)}</div>
+            <div class="row"><span class="label">Saved next-launch roots</span>${rootList(savedScopeRoots)}</div>
           </div>
+          ${savedAccessProfile === "legacy-full" ? `<p class="note">Legacy Full Bash is not the explicit Full access profile. Select Full in the local editor to preserve expanded native project access on future manual starts.</p>` : activeProfile !== savedAccessProfile ? `<p class="note">The saved profile differs from the running profile. Apply it on your next manual start.</p>` : ""}
           <div class="access-editor" data-access-editor data-root="${escapeHtml(config.defaultRoot)}" data-platform="${process.platform}" data-full-roots="${escapeHtml(JSON.stringify(profile.allowedRoots ?? []))}" data-host-roots="${escapeHtml(JSON.stringify(profile.hostScopeRoots ?? []))}" data-saved-profile="${escapeHtml(savedAccessProfile)}">
             <label for="access-choice">Select next-launch profile</label>
             <select id="access-choice" data-access-choice>
@@ -418,7 +423,7 @@ function profileForm(config: CodexProConfig, currentConfig = config): { settings
             </div>
             <div data-access-review hidden class="access-review">
               <strong>Local approval required</strong>
-              <p>Run this exact command in ${process.platform === "win32" ? "PowerShell" : "your shell"}, review the canonical selection, then reload this page. Preparing a review does not save or activate access.</p>
+              <p>Run this exact command in ${process.platform === "win32" ? "PowerShell" : "your shell"}, review the canonical selection, then use Refresh saved settings. Preparing a review does not save or activate access.</p>
               <code data-access-command></code>
               <button type="button" class="copy-mini" data-copy-access>Copy review command</button>
             </div>
@@ -1600,12 +1605,13 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
     .section-tabs a[aria-current="page"] { box-shadow: none; }
     .panel { border-radius: 12px; padding: 20px; box-shadow: 0 2px 6px rgba(20,34,54,.04); }
     .panel h2 { font-size: 17px; font-weight: 650; }
-    #overview > .status { grid-template-columns: repeat(6, minmax(0,1fr)); }
-    #overview > .status .row { border: 1px solid var(--color-rule); border-radius: 8px; padding: 10px 12px; }
+    #overview > .status { grid-template-columns: repeat(12, minmax(0,1fr)); }
+    #overview > .status .row { border: 1px solid var(--color-rule); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; }
     #overview > .status .row:nth-child(3) { grid-column: 1 / -1; }
-    #overview > .status .row:nth-child(1), #overview > .status .row:nth-child(n+6) { grid-column: span 2; }
-    #overview > .status .row:nth-child(2) { grid-column: span 4; }
-    #overview > .status .row:nth-child(4), #overview > .status .row:nth-child(5) { grid-column: span 3; }
+    #overview > .status .row:nth-child(1) { grid-column: span 4; }
+    #overview > .status .row:nth-child(2) { grid-column: span 8; }
+    #overview > .status .row:nth-child(4), #overview > .status .row:nth-child(5) { grid-column: span 6; }
+    #overview > .status .row:nth-child(n+6) { grid-column: span 3; }
     .label { color: var(--color-muted); font-weight: 650; text-transform: none; font-size: 12px; }
     .pill { max-width: 100%; min-height: 24px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; font-weight: 650; }
     .pill.neutral { color: var(--color-muted); border-color: var(--color-rule); background: var(--color-panel-2); }
@@ -1635,6 +1641,8 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
     .access-fallback { grid-column: 1 / -1; width: 100%; }
     .access-fallback > summary { min-height: 32px; font-size: 12px; color: var(--color-muted); }
     .access-fallback .control { min-height: 0; padding: 12px; border-radius: 8px; box-shadow: none; }
+    .profile-heading-actions { justify-content: flex-end; flex-shrink: 0; gap: 8px; }
+    .profile-heading-actions > button { white-space: normal; padding: 8px 12px; }
     .settings-filter { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
     .settings-filter input { width: 100%; min-width: 0; border: 1px solid var(--color-rule); border-radius: 8px; background: var(--color-surface); color: var(--color-ink); padding: 8px 12px; }
     .settings-filter p { margin: 0; flex: 0 0 auto; color: var(--color-muted); font-size: 12px; }
@@ -1663,7 +1671,8 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
     .foot { line-height: 1.45; }
     @media (max-width: 720px) {
       main { width: calc(100% - 24px); }
-      .topbar { flex-direction: row; align-items: center; }
+      .topbar { flex-direction: row; align-items: center; flex-wrap: wrap; }
+      .quick-links { min-width: 0; }
       #overview > .status { grid-template-columns: repeat(2,minmax(0,1fr)); }
       #overview > .status .row:not(:nth-child(3)) { grid-column: auto; }
       .feature-grid { grid-template-columns: 1fr; }
@@ -1673,6 +1682,10 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
     }
     @media (max-width: 480px) {
       .panel { padding: 14px; }
+      .topbar { align-items: flex-start; gap: 10px; }
+      .quick-links { width: 100%; justify-content: space-between; }
+      .profile-heading-actions { flex-direction: row; align-items: center; justify-content: flex-start; max-width: 100%; }
+      .save-bar .actions > button, .review-actions > button, .access-review .action-link { white-space: normal; text-align: center; min-width: 0; }
       .section-tabs a { flex: 1 1 40%; padding: 0 8px; }
       .section-head { gap: 8px; }
       #overview > .status { grid-template-columns: minmax(0,1fr); }
@@ -1723,7 +1736,7 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
         <div class="row"><span class="label">Workspace</span><span class="mono">${escapeHtml(config.defaultRoot)}</span></div>
         <div class="row"><span class="label">Transport</span><span>${escapeHtml(transportLabel)} <span class="pill ${transportStatus === "Ready" ? "" : "neutral"}">${escapeHtml(transportStatus)}</span></span><span class="mono">${escapeHtml(config.host)}:${escapeHtml(config.port)}</span></div>
         <div class="row"><span class="label">Authentication</span><span class="pill ${config.authToken ? "" : "warn"}">${escapeHtml(authLabel)}</span></div>
-        <div class="row"><span class="label">Access profile</span><strong>${escapeHtml(currentConfig.accessProfile ?? (currentConfig.bashMode === "full" ? "legacy-full" : "safe"))}</strong><a href="#profile">Edit settings and access profile</a></div>
+        <div class="row"><span class="label">Access profile</span><strong>${escapeHtml(optionLabel(currentConfig.accessProfile ?? (currentConfig.bashMode === "full" ? "legacy-full" : "safe")))}</strong><a href="#profile">Edit settings and access profile</a></div>
         <div class="row"><span class="label">Tool mode</span><strong>${escapeHtml(optionLabel(config.toolMode))}</strong></div>
         <div class="row"><span class="label">Write mode</span><strong>${escapeHtml(optionLabel(config.writeMode))}</strong></div>
         <div class="row"><span class="label">Bash mode</span><strong>${escapeHtml(optionLabel(config.bashMode))}</strong></div>
@@ -1814,9 +1827,10 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
       history.replaceState(null, "", initialUrl.pathname + initialUrl.search + initialUrl.hash);
     }
     const connectorToken = initialUrl.searchParams.get("codexpro_token") || initialUrl.searchParams.get("token") || "";
-    if (connectorToken) {
+    if (connectorToken || initialUrl.searchParams.has("codexpro_refresh")) {
       initialUrl.searchParams.delete("codexpro_token");
       initialUrl.searchParams.delete("token");
+      initialUrl.searchParams.delete("codexpro_refresh");
       const cleanSearch = initialUrl.searchParams.toString();
       history.replaceState(null, "", initialUrl.pathname + (cleanSearch ? "?" + cleanSearch : "") + initialUrl.hash);
     }
@@ -2006,6 +2020,21 @@ function onboardingPage(config: CodexProConfig, nonce: string, providerStatuses?
     const resetButton = document.querySelector("[data-profile-reset]");
     const dirtyLabel = document.querySelector("[data-profile-dirty]");
     const tokenEnabled = ${config.authToken ? "true" : "false"};
+    const refreshProfile = document.querySelector("[data-refresh-profile]");
+    if (refreshProfile) {
+      if (tokenEnabled && !connectorToken) {
+        refreshProfile.disabled = true;
+        refreshProfile.title = "Reopen Settings from the authenticated local launcher.";
+      }
+      refreshProfile.addEventListener("click", () => {
+        const target = new URL(location.href);
+        if (connectorToken) target.searchParams.set("codexpro_token", connectorToken);
+        else target.searchParams.set("codexpro_refresh", "1"); // Force document navigation even in tokenless local mode.
+        const localLink = document.querySelector("[data-local-settings-link]");
+        target.hash = localSession && localLink && !localLink.hidden ? localSession[0] : "profile";
+        location.replace(target.href);
+      });
+    }
     const serializeProfile = () => JSON.stringify(Array.from(profileForm?.elements || [])
       .filter((control) => control.name)
       .map((control) => [control.name, control.type === "checkbox" ? control.checked : control.value]));

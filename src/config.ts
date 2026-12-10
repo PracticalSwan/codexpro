@@ -206,6 +206,17 @@ function splitRoots(value: string | undefined): string[] {
   return splitList(value, path.delimiter);
 }
 
+// The launcher passes a lossless array; retain the legacy delimited input for direct servers.
+function exactEnvRoots(json: string | undefined, legacy: string | undefined): string[] {
+  if (json === undefined) return splitRoots(legacy);
+  let values: unknown;
+  try { values = JSON.parse(json); } catch { throw new Error("Invalid CODEXPRO_ALLOWED_ROOTS_JSON: expected an array of absolute directories."); }
+  if (!Array.isArray(values) || values.some(value => typeof value !== "string" || !path.isAbsolute(value))) {
+    throw new Error("Invalid CODEXPRO_ALLOWED_ROOTS_JSON: expected an array of absolute directories.");
+  }
+  return values;
+}
+
 function toRealDir(input: string): string {
   const expanded = expandHome(input);
   const resolved = path.resolve(expanded);
@@ -427,8 +438,8 @@ export function loadConfig(argv = process.argv.slice(2)): CodexProConfig {
     : typeof args["allow-root"] === "string"
       ? [args["allow-root"]]
       : [];
-  const envAllowedRoots = [
-    ...splitRoots(process.env.CODEXPRO_ALLOWED_ROOTS),
+  const envAllowedRoots = selectedProfile === "unrestricted" ? [] : [
+    ...exactEnvRoots(process.env.CODEXPRO_ALLOWED_ROOTS_JSON, process.env.CODEXPRO_ALLOWED_ROOTS),
     ...splitRoots(process.env.CODEBASE_BRIDGE_ALLOWED_ROOTS)
   ];
 

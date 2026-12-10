@@ -4978,7 +4978,7 @@ function runControlPanel(details, cleanup = cleanupChildren, root) {
               localSettings?.close();
               localSettings = undefined;
               const { startLocalProjectSettings } = await import('./local-project-settings.mjs');
-              localSettings = await startLocalProjectSettings(root);
+              localSettings = await startLocalProjectSettings(root, details.runningAccess);
               const localUrl = new URL(localSettings.url);
               const statusUrl = new URL(details.localStatusUrl);
               statusUrl.hash = 'local-settings=' + localUrl.port + '.' + localUrl.hash.slice(1);
@@ -5032,8 +5032,8 @@ function waitForUnexpectedRuntimeExit(server, cleanup = cleanupChildren, label =
   });
 }
 
-function holdRuntime(server, details, cleanup, headless, root) {
-  return headless ? waitForUnexpectedRuntimeExit(server, cleanup) : runControlPanel(details, cleanup, root);
+function holdRuntime(server, details, cleanup, headless, root, runningAccess) {
+  return headless ? waitForUnexpectedRuntimeExit(server, cleanup) : runControlPanel({...details, runningAccess}, cleanup, root);
 }
 
 async function main() {
@@ -5329,7 +5329,8 @@ async function main() {
   const serverEnv = {
     ...process.env,
     CODEXPRO_ROOT: root,
-    CODEXPRO_ALLOWED_ROOTS: allowRoots.join(path.delimiter),
+    CODEXPRO_ALLOWED_ROOTS: '',
+    CODEXPRO_ALLOWED_ROOTS_JSON: JSON.stringify(allowRoots),
     CODEXPRO_HOST: host,
     CODEXPRO_PORT: port,
     CODEXPRO_BASH_MODE: bash,
@@ -5423,7 +5424,7 @@ async function main() {
   process.on('SIGTERM', () => { cleanup(); process.exit(143); });
 
   const localBase = `http://${host}:${port}`;
-  await waitForHealth(`${localBase}/healthz`, token);
+  const runningAccess = await waitForHealth(`${localBase}/healthz`, token);
   statusLine('ok', `Local MCP ready at ${localBase}/mcp`);
   const runtimeOptions = {
     localBase,
@@ -5474,7 +5475,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless, root);
+    await holdRuntime(server, details, cleanup, headless, root, runningAccess);
     return;
   }
 
@@ -5572,7 +5573,7 @@ async function main() {
       () => openAiSupervisorStopping
     );
     await Promise.race([
-      holdRuntime(server, details, cleanup, headless, root),
+      holdRuntime(server, details, cleanup, headless, root, runningAccess),
       supervisor
     ]);
     return;
@@ -5619,7 +5620,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless, root);
+    await holdRuntime(server, details, cleanup, headless, root, runningAccess);
     return;
   }
 
@@ -5665,7 +5666,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless, root);
+    await holdRuntime(server, details, cleanup, headless, root, runningAccess);
     return;
   }
 
@@ -5691,7 +5692,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless, root);
+    await holdRuntime(server, details, cleanup, headless, root, runningAccess);
     return;
   }
 
@@ -5735,7 +5736,7 @@ async function main() {
       connectionTest
     });
     saveRuntimeConnection(root, details, runtimeOptions);
-    await holdRuntime(server, details, cleanup, headless, root);
+    await holdRuntime(server, details, cleanup, headless, root, runningAccess);
     return;
   }
 
@@ -5805,7 +5806,7 @@ async function main() {
     connectionTest
   });
   saveRuntimeConnection(root, details, runtimeOptions);
-  await holdRuntime(server, details, cleanup, headless, root);
+  await holdRuntime(server, details, cleanup, headless, root, runningAccess);
 }
 
 main().catch((error) => {

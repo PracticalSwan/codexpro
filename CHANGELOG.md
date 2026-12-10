@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.2 (unreleased candidate)
+
+- Show every running project root separately from saved next-launch roots; import launch-only roots into the reviewed local selection, and browse independent directories across drives and locations. Preserve literal project paths including spaces and platform list delimiters through launcher/server transport. Reject malformed UTF-8 local review requests. No remote authority grant or implicit persistence.
+- Correct local folder selection when an address is edited or a prior request is still loading; resolve the typed address with Enter and disable selection until its canonical result is available.
+- Align runtime overview cards, improve narrow-screen layout and distinguish legacy Full Bash from explicit Full and Unrestricted access profiles. Add an explicit Refresh saved settings action for authenticated and tokenless dashboards; preserve the local operator-editor handoff without storing persistent browser credentials. Existing access-review and restart boundaries remain unchanged.
+
 ## 0.37.1 (2026-12-10)
 
 - Remember an explicitly reviewed per-workspace access profile and, for Unrestricted, its separately reviewed host-directory scopes. A normal launch restores the saved preference; an explicit start flag overrides it only for that invocation. A launcher-initiated local GUI review or the interactive local terminal is required for expanded preferences and additional saved scope. Settings copy/reuse does not transfer the expanded preference or its Full Bash grant to another workspace.
@@ -9,7 +15,7 @@
 - Preserve validated standard Windows installation and temporary-directory environment variables in restricted host subprocesses. Fix NVIDIA NVML initialization without enabling unrestricted environment inheritance or changing Docker GPU access.
 - Replace the native Windows Bash 8,000-unit inline rejection with bounded, exact-length framed stdin delivery for larger or quote-heavy commands. Retain direct argv for small commands, apply existing safety checks to the complete original source, reject malformed Unicode/NUL and incomplete frames, and align both Bash APIs at 100,000 UTF-16 units. Nested native executable argument limits remain independent.
 - Serialize cooperating Settings writers through exclusive per-file locks and compare expected revisions before atomically replacing JSON; reject malformed/non-regular storage and preserve destination project roots on profile reuse. Stale review IDs cannot consume a newer local review. A crash-retained lock requires deliberate local recovery rather than automatic takeover. Retry transient Windows snapshot-read and atomic replacement failures for up to five seconds per retry operation with ownership and identity/snapshot revalidation where applicable. Ignore stale folder-browser responses so an older navigation cannot replace the current selection; reject malformed UTF-8 rather than silently replacing bytes. Preserve the temporary local operator credential in tab-scoped session storage so page reload works without retaining it in the URL or persistent browser storage.
-- Qualification release; see GitHub release status for prerelease/stable availability. The v0.37.0 signed prerelease remains unchanged.
+- Qualification prerelease subsequently withdrawn to draft following operator-reported Settings defects. The signed v0.37.0 and v0.37.1 tags and artifacts remain unchanged.
 
 ## 0.37.0 (2026-12-10)
 

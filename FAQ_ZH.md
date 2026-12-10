@@ -40,7 +40,7 @@
 
 ### 能否记住工作区的 Full 或 Unrestricted 配置？
 
-v0.37.0 的启动参数仅对当次启动有效。v0.37.1 支持在本地通过 `settings set --access-profile full` 或 `settings set --access-profile unrestricted` 保存访问配置，并明确确认额外目录范围。保存后，直接执行 `codexpro start` 会恢复该配置。启动参数仅覆盖当次启动。运行时按 `o` 打开状态与设置页面；普通设置可直接保存，访问配置区域提供 **Manage projects and access**，可浏览、添加、移除并确认保存额外项目目录。在同一主工作区直接执行 `codexpro start` 会恢复已保存的项目路径；Unrestricted 使用独立确认的主机目录范围。本地编辑器还支持 Bash 运行时、Bash/Git 可执行文件路径，以及全局自动更新和默认本地服务探测偏好。也可通过 `settings access` 交互菜单进行本地配置。共享 HTTP 接口不能直接授予更大的访问权限。详细说明参见[工作区配置与使用流程](docs/usage-workflows.md)；请安装 v0.37.1 或更高版本后使用此功能。
+v0.37.0 的启动参数仅对当次启动有效。v0.37.1 支持在本地通过 `settings set --access-profile full` 或 `settings set --access-profile unrestricted` 保存访问配置，并明确确认额外目录范围。保存后，直接执行 `codexpro start` 会恢复该配置。启动参数仅覆盖当次启动。运行时按 `o` 打开状态与设置页面；普通设置可直接保存，访问配置区域提供 **Manage projects and access**，可跨驱动器浏览独立目录，分别显示运行中与已保存的目录范围，将仅当次启动授权的项目导入待确认列表，并添加、移除及确认保存额外项目目录。在同一主工作区直接执行 `codexpro start` 会恢复已保存的项目路径；Unrestricted 使用独立确认的主机目录范围。本地编辑器还支持 Bash 运行时、Bash/Git 可执行文件路径，以及全局自动更新和默认本地服务探测偏好。也可通过 `settings access` 交互菜单进行本地配置。共享 HTTP 接口不能直接授予更大的访问权限。详细说明参见[工作区配置与使用流程](docs/usage-workflows.md)；请使用支持此功能且已通过验证的版本；v0.37.1 已撤回，v0.37.2 在正式发布前仍为修复候选版本。
 
 ### 隧道断开时会怎样？
 
